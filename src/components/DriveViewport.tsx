@@ -6,9 +6,10 @@ import {DriveOptions,loadViewSettings} from './DriveOptions';
 import {loadVehicle,stockPaint} from '../three/vehicleAsset';
 import {createGhost} from '../three/ghost';
 import {daylight} from '../three/daylight';
+import {PhotoPanel} from './PhotoPanel';
 import {Pedals} from './ReplayControls';
 import { useI18n } from '../i18n';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { LapFrame, LapResult, TrackDefinition, VehicleProfile } from '../model';
 import { createCarModel } from '../three/carModel';
@@ -33,6 +34,7 @@ interface Props {
   cameraMode: DriveCameraMode;
   playing: boolean;
   onMapView?: () => void;
+  onPause?: () => void;
 }
 
 interface SceneRuntime {
@@ -63,20 +65,34 @@ const chaseViewName = 'Car-following chase perspective';
 
 /** The existing lap clock owns animation. Every frame, including a paused seek,
  * places the car and its rigidly attached camera from that exact sample. */
-export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVisibility,track, lap, frame, vehicle, cameraMode, playing, onMapView }: Props) {
+export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVisibility,track, lap, frame, vehicle, cameraMode, playing, onPause, onMapView }: Props) {
   const {t} = useI18n();
   const canvasHost = useRef<HTMLDivElement>(null);
   const [initialOrbit]=useState(startingInspection);
   const orbit = useRef(initialOrbit);
+  const [photoOpen,setPhotoOpen]=useState(false);
+  const invalidate=useRef<(()=>void)|undefined>(undefined);
+  const photoToggle=useRef<HTMLButtonElement>(null);
+  const closePhoto=useCallback(()=>{
+    setPhotoOpen(false);
+    requestAnimationFrame(()=>photoToggle.current?.focus({preventScroll:true}));
+  },[]);
   const [angle,setAngle]=useState(()=>inspectionAngle(orbit.current));
   const runtime = useRef<SceneRuntime | null>(null);
-  const [settings,changeSettings]=useState(loadViewSettings);
+  const [preferences,changeSettings]=useState(loadViewSettings);
+  // The photograph contains just the scene. Restore line and instrument
+  // preferences when leaving the shutter, including on resume or a camera change.
+  const clean=photoOpen&&cameraMode==='orbit'&&!playing;
+  const settings=useMemo(()=>clean?{...preferences,guides:false,instruments:false}:preferences,[preferences,clean]);
   const [retry,setRetry]=useState(0);
   const latest = useRef({ lap, frame, cameraMode, playing,baseline,baselineFrame,showBaseline,settings,trackLengthM:track.lengthM });
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [rendererKind, setRendererKind] = useState<DriveRenderer['kind'] | null>(null);
   latest.current = { lap, frame, cameraMode, playing,baseline,baselineFrame,showBaseline,settings,trackLengthM:track.lengthM };
 
+  useLayoutEffect(()=>{
+    if(cameraMode!=='orbit'||playing||status!=='ready')setPhotoOpen(false);
+  },[cameraMode,playing,status]);
   // Keep the WebGL canvas alive across seeks, camera switches and setup edits.
   useLayoutEffect(() => {
     const host = canvasHost.current;
@@ -160,6 +176,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       if (renderer.kind === 'svg') updateSoftwareBoardOrder(current.road.group, camera);
       const renderStarted = performance.now();
       renderer.render(scene, camera,input.playing,isDriver?car.mirrors:undefined);
+      invalidate.current?.();
       const renderMs = performance.now() - renderStarted;
       const previousMs = Number(renderer.domElement.getAttribute('data-render-ms')) || renderMs;
       renderer.domElement.setAttribute('data-render-ms', (previousMs * .85 + renderMs * .15).toFixed(1));
@@ -285,13 +302,18 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
     runtime.current?.refresh();
   }
 
+  const active=runtime.current;
+  const photo=photoOpen&&cameraMode==='orbit'&&!playing&&status==='ready'&&active?.car&&active.renderer.photo;
   const wheel = frame.steeringWheelDeg;
   const steeringDirection = Math.abs(wheel) < .5 ? '·' : t(wheel > 0 ? 'L' : 'R');
   return <div className="drive-viewport" data-camera={cameraMode} data-render-status={status} data-instruments={settings.instruments} data-renderer={rendererKind ?? 'initializing'} data-progress={frame.progress.toFixed(6)}
     aria-label={t(cameraMode==='onboard'?'Onboard perspective':cameraMode === 'orbit'?'Orbit camera':cameraMode === 'driver' ? driverViewName : chaseViewName)}>
     <div className="drive-canvas-host" ref={canvasHost} tabIndex={0} aria-keyshortcuts="F Space"
       aria-label={cameraMode==='orbit'?t("Drag or use the arrow keys to rotate the camera"):undefined}/>
-    {status==='ready'&&cameraMode==='orbit'&&<div className="orbit-lens">
+    {photo&&active?.car&&<PhotoPanel camera={active.camera} renderer={photo} car={active.car}
+      scene={active.scene} close={closePhoto} invalidate={invalidate}
+      filename={['smartplay',track.id,vehicle.id,lap.direction,Math.round(frame.trackSM)+'m'].join('-')}/>}
+    {status==='ready'&&cameraMode==='orbit'&&!photo&&<div className="orbit-lens">
       <select aria-label={t("Inspection angle")} title={t("Inspection angle")} value={angle}
         onChange={e=>inspect(0,e.currentTarget.value)}>
         {angle==='custom'&&<option value="custom" disabled>{t('Free orbit')}</option>}
@@ -308,9 +330,15 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
         </svg>
       </button>
       <button type="button" aria-label={t("Zoom in")} onClick={()=>inspect(1.15)}>+</button>
+      {active?.renderer.photo&&<button className="photo-toggle" ref={photoToggle} type="button" aria-label={t('Photo mode')}
+        title={t('Photo mode')} onClick={()=>{if(playing)onPause?.();setPhotoOpen(true)}}>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 7h4l2-3h6l2 3h4q1 0 1 1v11q0 1-1 1H3q-1 0-1-1V8q0-1 1-1Z"/><circle cx="12" cy="13" r="4"/>
+        </svg>
+      </button>}
     </div>}
-    {rendererKind==='webgl'&&status==='ready'&&<DriveOptions settings={settings} model={vehicle.id} change={changeSettings} driver={cameraMode==='driver'} onboard={cameraMode==='onboard'}/>}
-    {status === 'ready' && settings.instruments && <DriveMinimap track={track} lap={lap} frame={frame} />}
+    {!photo&&rendererKind==='webgl'&&status==='ready'&&<DriveOptions settings={settings} model={vehicle.id} change={changeSettings} driver={cameraMode==='driver'} onboard={cameraMode==='onboard'}/>}
+    {!photo && status === 'ready' && settings.instruments && <DriveMinimap track={track} lap={lap} frame={frame} />}
     {status !== 'ready' && <div className="drive-status" role="status">
       <span>{t(status === 'loading' ? 'Building 3D view' : '3D rendering is unavailable in this browser.')}</span>
       {status==='unavailable'&&<button type="button" onClick={()=>setRetry(v=>v+1)}>{t('Retry 3D view')}</button>}
@@ -320,7 +348,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       <svg width="19" height="15" viewBox="0 0 24 18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M2 14V9L5 7 7 3H17L19 7 22 9V14H2ZM5 7H19M4 11H8M16 11H20M5 14V17M19 14V17"/></svg>
       {t('Baseline')}
     </button>}
-    {status==='ready'&&settings.instruments&&<>
+    {!photo&&status==='ready'&&settings.instruments&&<>
     <Pedals brake={frame.brakePct} throttle={frame.throttlePct}/>
     {settings.guides&&<div className="map-footer drive-legend" aria-label={t("Racing line pedal colors")}>
       <span className="line-key brake-key">{t("Brake")}</span><span className="line-key throttle-key">{t("Throttle")}</span><span className="line-key candidate-key">{t("Coast")}</span>

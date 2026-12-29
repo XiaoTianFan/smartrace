@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import {canPhotograph} from './photograph';
 import { SVGRenderer } from 'three/addons/renderers/SVGRenderer.js';
 
 /** One scene/camera contract for GPU rendering and Three's official CPU vector renderer. */
 export interface DriveRenderer {
   kind: 'webgl' | 'svg';
+  photo?:THREE.WebGLRenderer;
   domElement: HTMLCanvasElement | SVGElement;
   setSize: (width: number, height: number) => void;
   render: (scene: THREE.Scene, camera: THREE.Camera, playing?:boolean,mirrors?:import('./mirrors').Mirrors) => void;
@@ -25,7 +27,7 @@ export function createDriveRenderer(): DriveRenderer {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type=THREE.PCFShadowMap;
     return {
-      kind: 'webgl', domElement: renderer.domElement,
+      kind: 'webgl', domElement: renderer.domElement,photo:canPhotograph(renderer)?renderer:undefined,
       setSize: (width, height) => {
         limit=Math.max(.55,Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(2500000/(width*height))));
         setRatio(limit);renderer.setSize(width,height,false);

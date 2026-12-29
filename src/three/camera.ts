@@ -28,6 +28,7 @@ export function driveCamera(camera: PerspectiveCamera) {
         .applyQuaternion(pose.quaternion).add(pose.position);
       target.set(0,h,centerZ).applyQuaternion(pose.quaternion).add(pose.position);
       camera.lookAt(target);
+      camera.focus=r;
       // Fit the projected hull on both axes, including the near bumper when
       // looking down from behind. Zooming in intentionally crops the frame.
       const sa=Math.sin(orbit.azimuth),ca=Math.cos(orbit.azimuth);

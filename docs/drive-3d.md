@@ -30,6 +30,16 @@ The four hubs now follow the rendered road separately. A short history of simula
 
 Use **View and livery → Compare body dimensions** to open [Vehicle studio](https://smartrace.xiaotianfanx.com/studio/). Compare two generations at a common physical scale, then choose **Open replay** for the corresponding on-track view. [Measurements](reference/coachwork.md) include tyre and glass heights and the dimensions of the reference cars.
 
+## Photograph a replay
+
+In **Orbit**, choose the camera icon to pause. Rotate or zoom the view, then focus on **Nose**, **Centre** or **Tail**. Use **ƒ/11** to see the whole car clearly. **ƒ/5.6** and **ƒ/2.8** let the background fall out of focus. Choose **Capture** and then **Save PNG**. The export keeps the viewport proportions up to 1,920 pixels on its long edge and roughly two megapixels in total. Close the panel or press Escape to go back to your lap.
+
+The photo omits guides, controls and telemetry. A 35 mm equivalent lens samples the entrance pupil from 16, 24 or 48 positions. Each sample renders from its own perspective to keep the selected plane sharp, including at the edges of the tyres and wing. The renderer adds light in a linear half-float buffer and tone maps once. Only **Capture** starts this work. Moving the camera or cancelling releases the temporary targets. The camera button needs WebGL 2 with floating-point colour targets.
+
+| [Formula at Austin](screenshots/replay/photo-formula.png) | [GT at Spa](screenshots/replay/photo-gt.png) | [Cup at Silverstone](screenshots/replay/photo-cup.png) |
+| --- | --- | --- |
+| ![Formula front wing at ƒ/2.8](screenshots/replay/photo-formula.png) | ![GT front three-quarter view at ƒ/5.6](screenshots/replay/photo-gt.png) | ![Cup at ƒ/5.6](screenshots/replay/photo-cup.png) |
+
 ## See a particular corner
 
 The [illustrated circuit index](circuit-index.md) includes links for every installed layout, with two directions and four cameras. Open **Widths** beside a layout to inspect its road, kerbs and runoff or jump to a specific turn. The [complete measurements](reference/sections.csv) cover both sides at entry, apex and exit for 261 mapped bends. They describe the modeled cross sections after local widening, tapering and pit-lane transitions.

@@ -42,6 +42,13 @@ W=1920 H=1080 SSAA=2 CHECK_FINISH=1 node --import tsx scripts/review/native.mts 
 
 ## Photographic viewpoints
 
+Set `APERTURE` to 2.8, 5.6 or 11 for a paused Orbit exposure. The native renderer writes a PNG next to the regular frame, checks that the camera and render target are intact and fails on GL errors. `CHECK_PHOTO=1` also drives the mounted photo controls through cancellation, a full PNG, exit and a pixel comparison with the original scene.
+
+```sh
+W=1152 H=648 APERTURE=2.8 STAMP=exposure node --import tsx scripts/review/native.mts cota-gp aeroFormula 680_low
+CHECK_PHOTO=1 W=576 H=324 node --import tsx --test scripts/review/viewport.mts
+```
+
 The [six fixed views](../../docs/reference/registration.md) render the web models in the same camera coordinates as the measured features. From the root with the native dependencies above, run
 
 ```sh

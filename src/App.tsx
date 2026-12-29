@@ -170,7 +170,7 @@ export default function App() {
         {mainView==='drive'&&<div className="view-surface is-active drive-surface">
           <DriveErrorBoundary onMapView={()=>setMainView('map')}>
             <Suspense fallback={<div className="drive-status" role="status">{t('Loading 3D view…')}</div>}>
-              <DriveViewport baseline={comparison.base} baselineFrame={baselineFrame} showBaseline={showBaseline} onBaselineVisibility={()=>setShowBaseline(value=>!value)} track={track} lap={comparison.candidate} frame={candidateFrame} vehicle={vehicle} cameraMode={drivingCamera} playing={playing} onMapView={()=>setMainView('map')}/>
+              <DriveViewport baseline={comparison.base} baselineFrame={baselineFrame} showBaseline={showBaseline} onBaselineVisibility={()=>setShowBaseline(value=>!value)} track={track} lap={comparison.candidate} frame={candidateFrame} vehicle={vehicle} cameraMode={drivingCamera} playing={playing} onPause={()=>setPlaying(false)} onMapView={()=>setMainView('map')}/>
             </Suspense>
           </DriveErrorBoundary>
         </div>}

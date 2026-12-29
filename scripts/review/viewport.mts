@@ -1,6 +1,8 @@
 // Exercise the mounted view, real Three.js asset loader and WebGL shaders with a
 // native drawing surface. Deliberately supply only the host interfaces in use.
 import {gl,host,reads,signature,flush} from './host.mts';
+import {resolveObjectURL} from 'node:buffer';
+import {loadImage} from '@napi-rs/canvas';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {act,createElement} from 'react';
@@ -49,7 +51,7 @@ test('mounted WebGL view loads, seeks, changes camera, repaints and replaces the
     assert.equal(new Set([a,b,c,d,onboard]).size,5);
     await act(async()=>{host.dispatchEvent(Object.assign(new Event('keydown'),{key:'ArrowLeft'}))});
     await flush();assert.notEqual(signature(),d);
-    const button=async(label:string)=>act(async()=>{component!.root.findByProps({'aria-label':label}).props.onClick()});
+    const button=async(label:string)=>act(async()=>{component!.root.find(node=>node.type==='button'&&node.props['aria-label']===label).props.onClick()});
     const cuts=new Set([d]);
     const selector=()=>component!.root.findByProps({'aria-label':'Inspection angle'});
     assert.equal(selector().props.value,'custom');
@@ -75,6 +77,42 @@ test('mounted WebGL view loads, seeks, changes camera, repaints and replaces the
     assert.equal(new Set([glossy,satin,used]).size,3);
     assert.equal(await surface('Gloss'),glossy);
     assert.equal(reads.filter(path=>path.endsWith('.glb')).length,2);
+    await button('View and livery');
+    if(process.env.CHECK_PHOTO){
+      const action=async(label:string)=>act(async()=>component!.root.findByProps({children:label}).props.onClick());
+      await button('Photo mode');
+      await flush();
+      const clean=signature();
+      assert.equal(component!.root.findAllByProps({role:'meter'}).length,0);
+      await act(async()=>component!.root.findByProps({'aria-label':'Aperture'}).props.onChange({currentTarget:{value:'11'}}));
+      await act(async()=>component!.root.findByProps({'aria-label':'Focus on'}).props.onChange({currentTarget:{value:'Nose'}}));
+      await action('Capture');
+      await action('Cancel');
+      await flush();
+      assert.equal(signature(),clean);
+      await action('Capture');
+      for(let frame=0;frame<16;frame++)await flush();
+      const save=()=>component!.root.findAllByProps({children:'Save PNG'});
+      for(let i=0;!save().length&&i<200;i++){
+        await act(async()=>{await new Promise(resolve=>setTimeout(resolve,30))});
+      }
+      assert.equal(save().length,1);
+      const link=save()[0].props;
+      assert.match(link.download,/cota-gp-aeroFormula-forward-817m\.png/);
+      const blob=resolveObjectURL(link.href);
+      assert.ok(blob);assert.equal(blob.type,'image/png');
+      const image=await loadImage(Buffer.from(await blob.arrayBuffer()));
+      const size=image.width*image.height;
+      assert.ok(Math.max(image.width,image.height)<=1920&&size>800000&&size<=2080000);
+      console.log('PNG',image.width,image.height,blob.size);
+      assert.equal(signature(),clean);
+      await button('Exit photo mode');
+      await flush();
+      assert.equal(signature(),glossy);
+      assert.equal(component!.root.findAllByProps({role:'meter'}).length,2);
+      assert.equal(resolveObjectURL(link.href),undefined);
+      assert.equal(reads.filter(path=>path.endsWith('.glb')).length,2);
+    }
     await draw('cota-gp','touringRWD',681,'driver');
     await draw('cota-gp','touringRWD',681,'onboard');
     assert.equal(reads.filter(path=>path.endsWith('.glb')).length,3);

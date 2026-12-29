@@ -1,4 +1,6 @@
 import {inspectionView} from '../../src/three/inspection.ts';
+import {photograph} from '../../src/three/photograph';
+import {focalLength,type Aperture} from '../../src/three/lens';
 import {finishes} from '../../src/three/surfaceFinish';
 import {createGhost} from '../../src/three/ghost';
 import {visibilityComparison} from './visibility.mts';
@@ -192,6 +194,26 @@ for(const spec of specs){
    return target;
  }
  const target=save(data,'');
+ if(process.env.APERTURE&&orbit){
+   const aperture=Number(process.env.APERTURE) as Aperture;
+   const plate=photograph(renderer,scene,camera,aperture,camera.focus,Math.max(width,height));
+   const before=renderer.getRenderTarget(),src=camera.projectionMatrix.clone(),pos=camera.position.clone();
+   try{
+     console.log('Photograph',plate.width,plate.height,aperture,plate.n,focalLength(camera),camera.focus);
+     for(let t=0;t<plate.n;t++){
+       plate.step();
+       if(t===0)console.log('First sample',gl.getError(),Math.round(performance.now()-start));
+     }
+     if(!src.equals(camera.projectionMatrix)||!pos.equals(camera.position)||before!==renderer.getRenderTarget())
+       throw new Error('Photo changed the live view');
+     const frame=plate.pixels();
+     const c=createCanvas(plate.width,plate.height),ctx=c.getContext('2d');
+     const output=ctx.createImageData(plate.width,plate.height);
+     output.data.set(frame);
+     ctx.putImageData(output,0,0);
+     fs.writeFileSync(target.replace('.jpg','-f'+aperture+'.png'),c.toBuffer('image/png'));
+   }finally{plate.dispose()}
+ }
  const err=gl.getError();
  console.log(target,Math.round(performance.now()-start),err,renderer.info.render.calls,renderer.info.render.triangles);
  if (err || renderer.info.programs?.some(p=>p.diagnostics?.runnable===false)) throw new Error('GLES draw failed');
