@@ -1,6 +1,7 @@
 import type { InspectionView } from './inspection';
 import { Box3, MathUtils, PerspectiveCamera, Vector3 } from 'three';
-import type { LapFrame } from '../model';
+import type { LapFrame, LapResult } from '../model';
+import {ovalLift} from '../lib/ovalBank';
 import type { DrivePose } from './driveMath';
 import type { CarModel } from './carModel';
 
@@ -10,10 +11,11 @@ export function driveCamera(camera: PerspectiveCamera) {
   const chaseEye = new Vector3(0, 2.35, 6.73);
   const chaseLook = new Vector3(0, .44, -6.3);
   const target = new Vector3();
+  const preview = new Vector3();
   const fallbackBounds = new Box3(new Vector3(-1.06,0,-2.65),new Vector3(1.06,1.5,2.65));
 
   return (pose: DrivePose, car: CarModel, frame: LapFrame, driver: boolean,
-      lens: number, motion: boolean, software = false, orbit?: InspectionView) => {
+      lens: number, motion: boolean, software = false, orbit?: InspectionView, lap?: LapResult) => {
     camera.up.copy(pose.up);
     if (orbit) {
       const h = Math.max(.5,car.driverEye.y-.48);
@@ -52,9 +54,30 @@ export function driveCamera(camera: PerspectiveCamera) {
       if (motion) {
         const lateral = MathUtils.clamp(frame.lateralAccelMps2 / 9.81, -2, 2);
         const longitudinal = MathUtils.clamp(frame.longitudinalAccelMps2 / 9.81, -2, 2);
-        camera.position.addScaledVector(pose.right, lateral * .011).addScaledVector(pose.forward, -longitudinal * .009);
-        target.addScaledVector(pose.up, longitudinal * .15)
-          .addScaledVector(pose.right, -MathUtils.clamp(frame.steeringWheelDeg * .013, -1.22, 1.22));
+        const lean=MathUtils.smoothstep(Math.abs(frame.steeringWheelDeg),35,102);
+        camera.position.addScaledVector(pose.right, lateral * .011)
+          .addScaledVector(pose.forward, -longitudinal * .009).addScaledVector(pose.up,lean*.012);
+        camera.up.addScaledVector(pose.right,lateral*.006).normalize();
+        let yaw=-MathUtils.clamp(frame.steeringWheelDeg*.013,-1.22,1.22);
+        let rise=longitudinal*.15;
+        if(lap){
+          // Aim a fraction of a second along the solved trajectory. Project it
+          // onto the banked vehicle axes, so a climb already under the car
+          // adds no second pitch change. Distance is in the lap's direction.
+          const n=lap.samples.length;
+          const ahead=MathUtils.clamp(frame.speedMps*.52,7,42);
+          const u=(frame.progress+1+ahead/lap.pathLengthM)*n;
+          const j=Math.floor(u)%n,t=u-Math.floor(u);
+          const a=lap.samples[j],b=lap.samples[(j+1)%n];
+          preview.set(MathUtils.lerp(a.x,b.x,t),
+            MathUtils.lerp(a.elevationM+ovalLift(lap.trackId,a,lap.direction),
+              b.elevationM+ovalLift(lap.trackId,b,lap.direction),t),-MathUtils.lerp(a.y,b.y,t));
+          preview.sub(pose.position);
+          const depth=Math.max(5,preview.dot(pose.forward));
+          yaw=.44*yaw+.56*MathUtils.clamp(6.5*preview.dot(pose.right)/depth,-1.85,1.85);
+          rise+=MathUtils.clamp(7.8*preview.dot(pose.up)/depth,-.42,.64)+.24*lean;
+        }
+        target.addScaledVector(pose.up,rise).addScaledVector(pose.right,yaw);
       }
     }
     camera.lookAt(target);

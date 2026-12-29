@@ -3,8 +3,9 @@ import * as T from 'three';
 import type {VehicleProfile} from '../model';
 import type {CarModel} from './carModel';
 import {disposeGroup,loadModel} from './assets';
-import {rubber,weave} from './detail';
+import {knit,rubber,weave} from './detail';
 import {mountMirrors} from './mirrors';
+import {positionHand} from './driverHands';
 import {mountDisplay} from './wheel';
 
 export type Paint=[string,string,string];
@@ -57,10 +58,22 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     const pivots=[node('front-left-steering'),node('front-right-steering')];
     const tires=['front-left','front-right','rear-left','rear-right'].map(key=>node(key+'-wheel'));
     const arms=[node('SleeveL'),node('SleeveR')];
+    const hands=[node('HandL'),node('HandR')];
+    const fingers=hands.map(hand=>{
+      const keys:{influence:number[];index:number}[]=[];
+      hand.traverse(o=>{
+        if(!(o instanceof T.Mesh))return;
+        const index=o.morphTargetDictionary?.Release;
+        if(index!=null&&o.morphTargetInfluences)keys.push({influence:o.morphTargetInfluences,index});
+      });
+      return keys;
+    });
     const elbows=arms.map((_,i)=>new T.Vector3(baseEye.x+(i?1:-1)*.236,baseEye.y-.409,baseEye.z+.054));
-    const direction=new T.Vector3(),axis=new T.Vector3(0,0,-1);
+    const wrists=arms.map(a=>new T.Vector3().fromArray(a.userData.wrist));
+    const direction=new T.Vector3(),axis=new T.Vector3(0,0,1),up=new T.Vector3(0,1,0);
+    const right=new T.Vector3(),vertical=new T.Vector3(),basis=new T.Matrix4(),twist=new T.Quaternion();
     const finishes=new Map<string,T.MeshStandardMaterial>();
-    const carbon=weave(),leather=weave(true);
+    const carbon=weave(),leather=weave(true),cloth=knit();
     let setShutter:ReturnType<typeof rubber>|undefined;
     group.updateMatrixWorld(true);
     const inverse=new T.Matrix4().copy(frame.matrixWorld).invert();
@@ -78,6 +91,9 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
         }else if(finish==='Leather'||finish==='Alcantara'){
           m.color.multiplyScalar(1.88);m.map=leather;m.roughnessMap=leather;
           m.roughness=1;
+        }else if(['Cuff','Knit','Piping','Suede'].includes(finish)){
+          m.map=cloth;m.roughnessMap=cloth;m.roughness=1;m.metalness=0;
+          if(finish==='Knit')m.color.multiplyScalar(1.6);
         }else if(finish==='Window'){
           // Render each side in turn, with extra reflection at grazing incidence.
           // The driver view uses its own open sight line inside the roll cage.
@@ -112,9 +128,14 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     let showHalo=true;
     const car:CarModel={
       group,bounds,mirrors,driverEye,driverLook,wheelRadiusM:data.radius,
-      setPaint(paint,pattern){colors.forEach((m,i)=>m!.color.set(paint[i]));layout(paint,pattern)},
+      setPaint(paint,pattern){
+        colors.forEach((m,i)=>m!.color.set(paint[i]));
+        finishes.get('Cuff')!.color.set(paint[1]);
+        finishes.get('Piping')!.color.set(paint[2]);
+        layout(paint,pattern);
+      },
       setHalo(visible){showHalo=visible;if(halo)halo.visible=visible||exterior.visible},
-      setPose(road,steer,roll,driver){
+      setPose(road,steer,roll,driver,transfer=true){
         for(const pivot of pivots)pivot.rotation.y=road;
         for(const tire of tires)tire.rotation.x=-roll;
         exterior.visible=!driver;
@@ -126,11 +147,19 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
         for(let i=0;i<2;i++){
           const arm=arms[i];arm.visible=driver;
           if(!driver)continue;
-          // Solve the cuff-to-elbow segment in Frame space before external transforms.
-          arm.position.set((i?1:-1)*.168,-.009,.038).applyMatrix4(wheel.matrix).applyMatrix4(column.matrix);
-          direction.subVectors(elbows[i],arm.position);
-          arm.scale.z=direction.length()/.43;
-          arm.quaternion.setFromUnitVectors(axis,direction.normalize());
+          // Project an orthogonal frame about the cuff axis. A direct shortest
+          // rotation from -Z can spin at opposite vectors as the hand crosses.
+          const hand=hands[i];
+          const reach=positionHand(hand,i?1:-1,steer,transfer);
+          for(const key of fingers[i])key.influence[key.index]=reach;
+          arm.position.copy(wrists[i]).applyMatrix4(hand.matrix).applyMatrix4(wheel.matrix).applyMatrix4(column.matrix);
+          direction.subVectors(arm.position,elbows[i]);
+          arm.scale.set(column.scale.x,column.scale.x,direction.length()/arm.userData.length);
+          direction.normalize();
+          right.crossVectors(up,direction).normalize();
+          vertical.crossVectors(direction,right);
+          arm.quaternion.setFromRotationMatrix(basis.makeBasis(right,vertical,direction));
+          arm.quaternion.multiply(twist.setFromAxisAngle(axis,(steer+hand.rotation.z)*.56));
         }
       },
       updateInstruments(f,playing=false){

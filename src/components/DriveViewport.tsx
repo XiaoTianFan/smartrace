@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import type { LapFrame, LapResult, TrackDefinition, VehicleProfile } from '../model';
 import { createCarModel } from '../three/carModel';
 import { createTrackScene,loadTrackScene } from '../three/trackScene';
+import {regripFor} from '../three/driverHands';
 import { poseAtFrame } from '../three/driveMath';
 import { createDriveRenderer, prepareSoftwareCar, prepareSoftwareTrack, updateSoftwareBoardOrder, type DriveRenderer } from '../three/softwareRenderer';
 import { DriveMinimap } from './DriveMinimap';
@@ -141,10 +142,11 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       const wheelDistance = input.frame.sM + current.completedLaps * input.lap.pathLengthM;
       const isDriver = input.cameraMode === 'driver';
       car.setPose(input.frame.roadWheelDeg * degreesToRadians, input.frame.steeringWheelDeg * degreesToRadians,
-        wheelDistance / car.wheelRadiusM, isDriver);
+        wheelDistance / car.wheelRadiusM, isDriver, isDriver && regripFor(input.lap,input.frame));
       if (renderer.kind === 'svg' && car.group.userData.softwareDriverView !== isDriver) prepareSoftwareCar(car.group, isDriver);
       car.updateInstruments?.(input.frame,input.playing && input.settings.motion && !reduced.matches);
-      updateCamera(pose, car, input.frame, isDriver, input.settings.fov, input.settings.motion && !reduced.matches, renderer.kind === 'svg', input.cameraMode==='orbit'?orbit.current:undefined);
+      updateCamera(pose, car, input.frame, isDriver, input.settings.fov, input.settings.motion && !reduced.matches,
+        renderer.kind === 'svg', input.cameraMode==='orbit'?orbit.current:undefined,input.lap);
       if (renderer.kind === 'svg') updateSoftwareBoardOrder(current.road.group, camera);
       const renderStarted = performance.now();
       renderer.render(scene, camera,input.playing,isDriver?car.mirrors:undefined);

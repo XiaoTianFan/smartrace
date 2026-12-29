@@ -26,9 +26,14 @@ for name in files(root/'models','vehicleId','models'):
         assert scene.camera is not None
         assert len(scene.objects)>60
         assert all(math.isfinite(v) for v in scene.camera.location)
-    for ob in ['Steering','Column','RimOutside','LCD','Gloves','SleeveL','SleeveR','Coachwork','Exterior','Interior']:
+    for ob in ['Steering','Column','RimOutside','LCD','Gloves','HandL','HandR','SleeveL','SleeveR','Coachwork','Exterior','Interior']:
         assert ob in b.data.objects,ob
-    for material in ['Flash','Lacquer','Pin','Carbon','Leather','Tyre']:
+    for side in ['L','R']:
+        sleeve=b.data.objects['Sleeve'+side]
+        assert len(sleeve['wrist'])==3 and sleeve['length']>0
+        for part in b.data.objects['Hand'+side].children:
+            assert part.data.shape_keys.key_blocks.get('Release')
+    for material in ['Flash','Lacquer','Pin','Carbon','Leather','Tyre','Knit','Piping','Suede','Cuff']:
         assert b.data.materials[material].users>0,material
     rubber=b.data.materials['Tyre']
     assert any(n.type=='TEX_IMAGE' and n.image.packed_file for n in rubber.node_tree.nodes)

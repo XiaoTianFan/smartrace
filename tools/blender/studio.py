@@ -4,7 +4,7 @@ The compressed web model is exported before adding any studio geometry.
 """
 import bpy, math, os
 from pathlib import Path
-from mathutils import Vector, Euler
+from mathutils import Vector, Euler, Matrix
 b=bpy
 scene=b.context.scene
 root=Path(__file__).resolve().parents[2]
@@ -49,13 +49,17 @@ b.context.view_layer.update()
 eye=frame['eye']
 for part,sign in [('SleeveL',-1),('SleeveR',1)]:
     joint=b.data.objects[part]
-    origin=b.data.objects['Steering'].matrix_world @ Vector((.168*sign,-.038,-.009))
+    x,z,rear=joint['wrist']
+    origin=b.data.objects['Steering'].matrix_world @ Vector((x,-rear,z))
     elbow=Vector((eye[0]+sign*.236,-eye[2]-.054,eye[1]-.409))
     aim=elbow-origin
     joint.location=origin
     joint.rotation_mode='QUATERNION'
-    joint.rotation_quaternion=Vector((0,1,0)).rotation_difference(aim.normalized())
-    joint.scale.y=aim.length/.43
+    y=aim.normalized()
+    x=y.cross(Vector((0,0,1))).normalized()
+    joint.rotation_quaternion=Matrix([x,y,x.cross(y)]).transposed().to_quaternion()
+    joint.scale.x=joint.scale.z=b.data.objects['Column'].scale.x
+    joint.scale.y=aim.length/joint['length']
 
 def add_light(key,loc,target,lumens,dimensions,tint):
     data=b.data.lights.new(key,'AREA')

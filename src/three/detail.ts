@@ -20,6 +20,28 @@ export function weave(grip=false){
   return t;
 }
 
+/** Matte twill on the glove, cuff fabric and external seams. Linear data
+ * supplies thread variation to both base colour and roughness. */
+export function knit(){
+  const size=128,texels=new Uint8Array(size*size*4);
+  let seed=221;
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=(y*size+x)*4;
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    const fibre=Math.sin((x+.63*Math.cos(y*Math.PI/4))*Math.PI/2);
+    const weft=Math.cos(y*Math.PI/2+(x>>1)*Math.PI);
+    const thread=(x-y+size)%8<4?fibre:weft;
+    texels[i]=texels[i+1]=texels[i+2]=197+22*thread+54*(seed/4294967296-.5);
+    texels[i+3]=255;
+  }
+  const texture=new T.DataTexture(texels,size,size);
+  texture.name='glove twill';
+  texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.anisotropy=4;
+  texture.magFilter=T.LinearFilter;texture.minFilter=T.LinearMipmapLinearFilter;
+  texture.generateMipmaps=true;texture.needsUpdate=true;
+  return texture;
+}
+
 /** The axle-local UV follows the tyre through a full rotation. One lookup
  * supplies albedo and roughness. Use neutral rubber until that lookup resolves.
  */

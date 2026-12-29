@@ -1,0 +1,101 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import * as T from 'three';
+import {vehicleProfiles} from '../src/model';
+import {loadVehicle} from '../src/three/vehicleAsset';
+import {regripFor} from '../src/three/driverHands';
+
+test('normal bends keep a fixed grip and long locks transfer through either lap seam',()=>{
+  function transfer(values:number[],i:number){
+    return regripFor({samples:values.map(steeringWheelDeg=>({steeringWheelDeg}))},
+      {progress:i/values.length,steeringWheelDeg:values[i]});
+  }
+  assert.equal(transfer([20,74,104,120,97,60,170],2),false);
+  assert.equal(transfer([85,123,186,120,65,45,70],6),true);
+  assert.equal(transfer([-105,-45,-24,-159,-120],0),true);
+  assert.equal(transfer([-143,-130,-78,-51,-111,180],1),false);
+  assert.equal(transfer([190,273,313,294,199],1),false);
+  assert.equal(transfer([190,273,334,294,199],1),true);
+});
+
+test('hands regrip the wheel continuously while the driver sees the complete steering angle',async()=>{
+  for(const vehicle of vehicleProfiles){
+    const data=readFileSync('public/drive/models/'+vehicle.id+'.glb');
+    const car=await loadVehicle(vehicle,Uint8Array.from(data).buffer);
+    const child=(name:string)=>car.group.getObjectByName(name)!;
+    const wheel=child('Steering'),frame=child('Frame');
+    const hands=[child('HandL'),child('HandR')];
+    const sleeves=[child('SleeveL'),child('SleeveR')];
+    const last=[new T.Vector3(),new T.Vector3()];
+    const previous=[new T.Quaternion(),new T.Quaternion()];
+    const left=child('HandL-Knit') as T.Mesh;
+    const right=child('HandR-Knit') as T.Mesh;
+    assert.equal(left.geometry,right.geometry);
+    assert.notEqual(left.morphTargetInfluences,right.morphTargetInfluences);
+    assert.equal((child('front-left-wheel-Tyre') as T.Mesh).geometry,
+      (child('front-right-wheel-Tyre') as T.Mesh).geometry);
+    const colors=['#236018','#ee4110','#e3ffa8'] as const;
+    car.setPaint?.(colors);
+    for(const [i,suffix] of ['Cuff','Piping'].entries()){
+      const panel=child('HandL-'+suffix) as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>;
+      assert.equal(panel.material.map!.name,'glove twill');
+      assert.equal(panel.material.color.getHexString(),colors[i+1].slice(1));
+      assert.equal(panel.material.metalness,0);
+    }
+    const eye=frame.userData.eye;
+    const first=-450,lastAngle=450;
+    // This range covers both locks of every stock configuration and spans
+    // five changes of grip. No integration between frames is necessary.
+    for(let degree=first;degree<=lastAngle;degree++){
+      const radians=T.MathUtils.degToRad(degree);
+      car.setPose(.17,radians,0,true);
+      assert.equal(wheel.rotation.z,radians);
+      assert.ok(hands.some(hand=>Math.abs(hand.position.z)<1e-6),'one glove stays on the rim');
+      for(let i=0;i<2;i++){
+        const arm=sleeves[i],hand=hands[i];
+        const fingers=child(i?'HandR-Knit':'HandL-Knit') as T.Mesh;
+        const opening=fingers.morphTargetInfluences![fingers.morphTargetDictionary!.Release];
+        assert.ok(Number.isFinite(opening)&&Math.abs(opening-hand.position.z/.045)<1e-6);
+        const wrist=new T.Vector3().fromArray(arm.userData.wrist)
+          .applyMatrix4(hand.matrix).applyMatrix4(wheel.matrix).applyMatrix4(child('Column').matrix);
+        assert.ok(wrist.distanceTo(arm.position)<1e-7);
+        const elbow=new T.Vector3(0,0,-arm.userData.length*arm.scale.z)
+          .applyQuaternion(arm.quaternion).add(arm.position);
+        const expected=new T.Vector3(eye[0]+(i?1:-1)*.236,eye[1]-.409,eye[2]+.054);
+        assert.ok(elbow.distanceTo(expected)<1e-6);
+        if(degree>first){
+          assert.ok(wrist.distanceTo(last[i])<.023,'continuous glove motion for '+vehicle.id+' at '+degree);
+          assert.ok(arm.quaternion.angleTo(previous[i])<.13,'continuous sleeve twist at '+degree);
+        }
+        last[i].copy(wrist);
+        previous[i].copy(arm.quaternion);
+      }
+      assert.ok(last[0].distanceTo(last[1])>.084,'separated cuffs at '+degree);
+    }
+    car.setPose(.18,Math.PI/2,0,true,false);
+    assert.ok(hands.every(hand=>hand.rotation.z===0&&hand.position.length()===0));
+    car.setPose(.18,Math.PI/2,0,true,true);
+    assert.ok(hands[0].position.z>.044);
+    assert.ok(left.morphTargetInfluences![0]>.99&&right.morphTargetInfluences![0]===0);
+    // The car-fixed camera looks down at the track. Keep that line of
+    // sight clear while the upper hand moves across, even at a full lock.
+    const ray=new T.Raycaster(car.driverEye,new T.Vector3(0,-3.36,-18).normalize());
+    const visible=[...hands,...sleeves];
+    for(const transfer of [true,false]){
+      for(let deg=-178;deg<=178;deg+=4){
+        if(!transfer&&Math.abs(deg)>=144)continue;
+        car.setPose(0,T.MathUtils.degToRad(deg),0,true,transfer);
+        car.group.updateMatrixWorld(true);
+        const hits=ray.intersectObjects(visible,true);
+        assert.equal(hits.length,0,[vehicle.id,deg,transfer,hits[0]?.object.name].join(' '));
+      }
+    }
+    car.setPose(.17,T.MathUtils.degToRad(-413),0,true);
+    const poses=sleeves.map(s=>[...s.position.toArray(),...s.quaternion.toArray()]);
+    car.setPose(.17,T.MathUtils.degToRad(355),10,false);
+    car.setPose(.17,T.MathUtils.degToRad(-413),0,true);
+    assert.deepEqual(sleeves.map(s=>[...s.position.toArray(),...s.quaternion.toArray()]),poses);
+    car.dispose();
+  }
+});

@@ -14,6 +14,39 @@ import {attachInspection,inspectionView} from '../src/three/inspection';
 import {loadVehicle} from '../src/three/vehicleAsset';
 import {patterns} from '../src/three/livery';
 
+test('apex look-ahead is seekable, follows the bank and switches off with motion',async()=>{
+  const v=vehicleProfiles.find(v=>v.id==='aeroFormula')!;
+  const bytes=readFileSync('public/drive/models/'+v.id+'.glb');
+  const car=await loadVehicle(v,Uint8Array.from(bytes).buffer);
+  const cam=new PerspectiveCamera(59,16/9,.084,1200);
+  const move=driveCamera(cam);
+  for(const id of ['spa-francorchamps-gp','indy-f1-2000']){
+    const track=tracks.find(t=>t.id===id)!;
+    for(const dir of ['forward','reverse'] as const){
+      const rec=optimizationRecordFor(track,v,dir)!;
+      const data=gunzipSync(readFileSync('public'+replayPath(rec)));
+      const {lap}=unpackReplay(Uint8Array.from(data).buffer,track,v,rec);
+      function at(p:number,motion:boolean,look:boolean){
+        const f=sampleLapAtProgress(lap,p);
+        const pose=poseAtFrame(lap,f);
+        move(pose,car,f,true,59,motion,false,undefined,look?lap:undefined);
+        return [...cam.position.toArray(),...cam.quaternion.toArray(),cam.fov];
+      }
+      const forward=(id==='indy-f1-2000'?3510:821)/track.lengthM;
+      const p=dir==='forward'?forward:1-forward;
+      const first=at(p,true,true);
+      assert.ok(first.every(Number.isFinite));
+      assert.notDeepEqual(first,at(p,true,false));
+      assert.deepEqual(at(p,false,true),at(p,false,false));
+      at(.77,true,true);
+      assert.deepEqual(at(p,true,true),first);
+      const a=at(1-1e-8,true,true),b=at(1e-8,true,true);
+      assert.ok(a.every((x,i)=>Math.abs(x-b[i])<.001));
+    }
+  }
+  car.dispose();
+});
+
 test('circuit links seek to a station in the selected direction and respect shared sessions',()=>{
   const query='?view=driver&track=cota-gp&car=touringRWD&at=680&dir=reverse';
   const link=readReplayLink(tracks,{search:query,hash:''})!;

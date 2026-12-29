@@ -60,7 +60,7 @@ def flush():
         data=bpy.data.meshes.new(key+'-'+m)
         data.from_pydata(v,[],f);data.materials.append(mats[m])
         data.polygons.foreach_set('use_smooth',s);data.update()
-        if m in ['Carbon','Leather','Alcantara','Tyre']:
+        if m in ['Carbon','Leather','Alcantara','Tyre','Knit','Suede','Cuff','Piping']:
             # Per-face dominant plane UVs preserve millimetre scale on the
             # sculpted wheel, dash and gloves. Baking avoids unwrapping in JS.
             import numpy as np
@@ -178,10 +178,36 @@ def label(s,p,h,m,rot=(pi/2,0,0),w=1):
     data=bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     mesh([V(p)+V(rotv((a.co.x*w,a.co.y,a.co.z),rot)) for a in data.vertices],[tuple(f.vertices) for f in data.polygons],m,False)
     bpy.data.objects.remove(ob,do_unlink=True);bpy.data.meshes.remove(data);bpy.data.curves.remove(font)
-def export(name,blend=True):
+def link_pairs(profile):
+    """Use Blender data links for physically identical parts. Preserve all
+    animation pivots, tyre lettering and relative morph-key values in glTF."""
+    def reuse(ob,part,reflect):
+        key=part+'-'+ob.active_material.name
+        master=bpy.data.objects[key]
+        assert len(ob.data.vertices)==len(master.data.vertices),key
+        assert len(ob.data.polygons)==len(master.data.polygons),key
+        ob.data=master.data
+        if reflect:ob.scale.x=-1
+    for ob in nodes['HandL'].children:reuse(ob,'HandR',True)
+    for ob in nodes['SleeveL'].children:reuse(ob,'SleeveR',False)
+    # The single seater uses wider rear tyres. Sidewall type needs separate
+    # left and right glyphs. The other wheel finishes can be mirrored.
+    for axle in ('front','rear'):
+        masterAxle=axle if profile=='aeroFormula' else 'front'
+        for side in ('left','right'):
+            pivot=axle+'-'+side+'-wheel'
+            for ob in nodes[pivot].children:
+                mat=ob.active_material.name
+                masterSide=side if mat=='Ceramic' else 'right'
+                source=masterAxle+'-'+masterSide+'-wheel'
+                if pivot!=source:reuse(ob,source,mat!='Tyre' and masterSide!=side)
+
+def export(name,blend=True,rig=None):
     flush()
+    if rig:rig()
     from occlusion import bake_vehicle
     bake_vehicle()
+    link_pairs(name)
     if blend:
         bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'models'/(name+'.blend')),compress=True)
     bpy.ops.export_scene.gltf(filepath=str(ROOT/'qa'/(name+'.glb')),export_format='GLB',export_yup=True,export_texcoords=True,export_vertex_color='ACTIVE',export_cameras=False,export_animations=False,export_extras=True,export_apply=True)

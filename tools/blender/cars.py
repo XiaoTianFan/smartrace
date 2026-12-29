@@ -10,6 +10,11 @@ w,wb,R,eyex,eyey,eyez,steery,steerz,number={
  'momentumFWD':(1.78,2.55,.319,-.311,-.318,1.226,.213,.93,'19')
 }[ID]
 A=wb*.5;X=w/2;both=(-1,1)
+# The prototype had a 340 mm single-seater rim. Recess the column by 15 mm
+# and scale the hub, controls, glove and outside rim together. The intended
+# grip span is about 310 mm in the formula car and 320 mm in the saloons.
+steerz-=.015
+rimScale=.9 if F else .94
 begin()
 mat('Lacquer','064e66' if F else ('f34521' if H else '183bb2'),.53,.24,coat=.7)
 mat('Flash','ffbc26' if F else ('b8ff42' if H else 'ff5137'),.28,.28,coat=.5)
@@ -110,7 +115,7 @@ def wheel(which,s):
     for side in both:
         # Rubber temperature witness marks and compound-colour dashes.
         for j in range(3):
-            u=1.02+.104*j+(pi if side<0 else 0)
+            u=.706+.112*j+(pi if side<0 else 0)
             lathe((s*t,0,0),[(s*.002,R-.073+s*.011),(s*.002,R-.073-s*.011)],Y if F else P,4,'x',False,.066,u)
     # Debossed registration blocks and two curved, nonsponsor sidewall marks.
     for a in [0,pi]:
@@ -220,7 +225,7 @@ def formula():
     use('Coachwork')
 def steering():
     # Local wheel plane faces the driver. The whole assembly rotates about local Y.
-    joint('Column',(eyex,steery,steerz),rot=(radians(-13),0,0))
+    joint('Column',(eyex,steery,steerz),rot=(radians(-13),0,0)).scale=(rimScale,)*3
     disk((0,.085,0),.064,.121,C,40,'y')
     disk((0,.034,0),.048,.024,'Brake',32,'y')
     joint('Steering',parent='Column')
@@ -268,36 +273,7 @@ def steering():
     for s in both:
         label('PIT' if s<0 else 'RAD',(s*.089,-.033,.034),.008,P)
         label('TC' if s<0 else 'BB',(s*.073,-.033,-.048),.008,P)
-    # Padded palms, curled index to little fingers, thumb, seams and hook-and-loop cuffs.
-    joint('Gloves',parent='Steering')
-    for s in both:
-        ell((s*.165,-.021,.0),(.041,.038,.068),'Leather',(0,s*.07,0),n=24,k=15,power=.76)
-        ell((s*.174,-.046,-.009),(.038,.02,.054),'Alcantara',n=22,k=12,power=.66)
-        for j in range(4):
-            z=.037-j*.024
-            tube([(s*.171,-.028,z,.014),(s*.183,-.007,z,.015),(s*.178,.017,z,.013),(s*.14,.023,z,.011),(s*.13,.01,z,.008)],.012,'Leather',11,5)
-            tube([(s*.181,-.026,z+.006),(s*.192,-.009,z+.006),(s*.185,.013,z+.006)],.0014,Y,6,4)
-        tube([(s*.168,-.041,-.022,.022),(s*.146,-.044,.002,.018),(s*.127,-.036,.023,.016),(s*.131,-.024,.044,.012)],.019,'Leather',16,4)
-        tube([(s*.157,-.061,-.019),(s*.142,-.055,.004),(s*.134,-.046,.031)],.0017,P,6,5)
-        for j in range(3):
-            block((s*(.16+j*.012),-.066,-.008),(.006,.002,.034),Y if j==0 else P,(0,-s*.36,0),.001)
-        # Joint pivot in the palm. Forearm and cuff point towards the
-        # elbow independently so a crossed hand never flips the cuff up.
-        joint('SleeveL' if s<0 else 'SleeveR',parent='Frame')
-        lathe((0,0,0),[(-.016,.033),(.014,.039),(.035,.043),(.064,.044),(.067,.049),(.087,.049),(.092,.052),(.103,.049),(.13,.051),(.145,.056),(.153,.055),(.19,.06),(.27,.066),(.292,.064),(.31,.069),(.43,.072)],'Leather',30,'y')
-        lathe((0,0,0),[(.033,.044),(.038,.045)],P,28,'y')
-        lathe((0,0,0),[(.064,.047),(.067,.051),(.085,.051),(.089,.05)],Y,28,'y')
-        lathe((0,0,0),[(.123,.052),(.127,.053)],P,24,'y')
-        # Stitched reinforcement, wrist closure and a repeated woven motif.
-        for a in [0,pi*.5,pi,pi*1.5]:
-            for shift in [-.036,.036]:
-                b=a+shift
-                tube([(r*cos(b),d,-r*sin(b)) for d,r in [(.016,.04),(.035,.044),(.061,.045),(.104,.049),(.137,.054),(.183,.059)]],.0009,'Alcantara',5)
-            for j in [-1,1]:
-                tube([(.0515*cos(b),d,-.0515*sin(b)) for b,d in [(a+.24,.079+j*.003),(a+.054,.073+j*.003),(a-.16,.079+j*.003)]],.0015,'Shell',5,3)
-        for y,r in [(.065,.05),(.089,.051)]:
-            ring((0,y,0),r,.0015,B,29,5,'y')
-        use('Gloves')
+    race_gloves()
     joint('Interior')
     for s in both:
         ell((eyex+s*.113,eyey+.217,steerz-.202),(.096,.274,.101),'Alcantara',(.15,0,0),n=25,k=15)
@@ -312,5 +288,6 @@ else:
 exec((ROOT/'tools'/'blender'/'driver.py').read_text())
 occupant()
 exec((ROOT/'tools'/'blender'/'livery.py').read_text())
+exec((ROOT/'tools'/'blender'/'gloves.py').read_text())
 steering()
-export(ID)
+export(ID,rig=release_pose)

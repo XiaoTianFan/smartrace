@@ -83,7 +83,7 @@ def occupant():
         tube([at(s*.168,.057,-.149),at(s*.222,.136,-.183),(cx+s*.232,cy+.187,steerz-.087)],.006,P,6,5)
     # Exterior proxy stays readable at roof height. The first-person rig
     # has individual finger joints, its own LCD, rotating buttons and sleeves.
-    joint('RimOutside',(eyex,steery,steerz),'Exterior',(radians(-13),0,0))
+    joint('RimOutside',(eyex,steery,steerz),'Exterior',(radians(-13),0,0)).scale=(rimScale,)*3
     block((0,0,0),(.243,.036,.132),C,b=.014)
     for s in both:
         tube([(s*.079,0,.049),(s*.135,0,.084),(s*.154,0,.011),(s*.131,0,-.079),(s*.085,0,-.049)],.018,'Alcantara',10,6)

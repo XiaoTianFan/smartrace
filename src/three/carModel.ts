@@ -11,7 +11,7 @@ export interface CarModel {
   driverEye: THREE.Vector3;
   driverLook: THREE.Vector3;
   /** Positive angles steer left; positive roll is forward distance / tire radius. */
-  setPose(roadWheelRad: number, steeringWheelRad: number, wheelRotationRad: number, driverView: boolean): void;
+  setPose(roadWheelRad: number, steeringWheelRad: number, wheelRotationRad: number, driverView: boolean, transfer?: boolean): void;
   updateInstruments?: (frame:LapFrame,playing?:boolean)=>void;
   mirrors?: import('./mirrors').Mirrors;
   setPaint?: (paint:readonly string[],pattern?:import('./livery').Pattern)=>void;

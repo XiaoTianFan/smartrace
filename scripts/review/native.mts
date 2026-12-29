@@ -1,4 +1,5 @@
 import {inspectionView} from '../../src/three/inspection.ts';
+import {regripFor} from '../../src/three/driverHands';
 import { circuitVisibility } from '../../src/three/visibility';
 import { driveCamera } from '../../src/three/camera';
 import * as T from 'three';
@@ -51,12 +52,13 @@ for(const spec of specs){
  const f=sampleLapAtTime(lap,time),pose=poseAtFrame(lap,f);
  const isDriver=(!mode||mode==='pov');
  car.group.position.copy(pose.position);car.group.quaternion.copy(pose.quaternion);
- car.setPose(f.roadWheelDeg*Math.PI/180,f.steeringWheelDeg*Math.PI/180,f.sM/car.wheelRadiusM,isDriver);
+ car.setPose(f.roadWheelDeg*Math.PI/180,f.steeringWheelDeg*Math.PI/180,f.sM/car.wheelRadiusM,isDriver,
+   isDriver&&regripFor(lap,f));
  car.updateInstruments?.(f);
  sky.follow(pose.position,pose.forward);
  if(mode && !isDriver && mode!=='chase' && !Object.hasOwn(lenses,mode))throw new Error('Unknown camera '+mode);
  const orbit = mode in lenses?{...inspectionView(),...lenses[mode]}:undefined;
- adjust(pose,car,f,isDriver,+(process.env.FOV||59),!process.env.STILL,false,orbit);
+ adjust(pose,car,f,isDriver,+(process.env.FOV||59),!process.env.STILL,false,orbit,lap);
  const start=performance.now();
  if(isDriver)car.mirrors?.render(renderer,scene,false);
  renderer.render(scene,camera);
