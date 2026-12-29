@@ -1,3 +1,4 @@
+import {lineSamples} from '../model/lineSeries';
 import type { LapResult, OrientedCorner } from '../model';
 
 const wrap = (value: number) => ((value % 1) + 1) % 1;
@@ -27,7 +28,8 @@ export function smoothMinimapScale(current: number, target: number, dtS: number)
 /** A continuous distance window, independent of how many apexes have just passed.
  * The SVG crop may show one, several or no corners on a long straight. */
 export function localTrackWindow(lap: LapResult, progress: number, lengthM: number, scale?: number): LocalTrackWindow {
-  const p = wrap(progress), sample = lap.samples[Math.min(lap.samples.length - 1, Math.floor(p * lap.samples.length))];
+  const samples=lineSamples(lap), p=wrap(progress);
+  const sample=samples[Math.min(samples.length-1,Math.floor(p*samples.length))];
   const pixelsPerMeter = scale ?? minimapTargetScale(sample?.speedMps ?? 45);
   const aheadM = Math.min(lengthM * .43, Math.max(280, 120 / pixelsPerMeter));
   const behindM = Math.min(lengthM * .07, 100);

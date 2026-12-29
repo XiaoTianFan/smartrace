@@ -12,6 +12,7 @@ import {I18nProvider} from '../../src/i18n/index.tsx';
 import {liveQueue} from '../../src/lib/liveReplay.ts';
 import {Thread} from '../../tests/worker-client.ts';
 import {tracks} from '../../src/data/index.ts';
+import {lineSamples} from '../../src/model/lineSeries.ts';
 
 test('study link, seek, transport, edit, baseline comparison and camera survive one mounted session',async()=>{
   const workers:Thread[]=[];
@@ -41,6 +42,15 @@ test('study link, seek, transport, edit, baseline comparison and camera survive 
     assert.equal(viewport().props['data-progress'],(680/track.lengthM).toFixed(6));
     assert.equal(workers.length,0);
     assert.equal(reads.filter(url=>url.endsWith('.slp')).length,1);
+    function assertCompactLap(){
+      const {baseline,candidate}=component!.root.findByType(TelemetryDock).props;
+      for(const lap of new Set([baseline,candidate])){
+        const trace=lineSamples(lap);
+        assert.equal(trace.length,Math.ceil(track.lengthM));
+        assert.ok(!('friction' in trace[0]),'the view expanded an entire lap of axle diagnostics');
+      }
+    }
+    assertCompactLap();
     console.log('Study entry',entry);
     await press('Fullscreen');assert.equal(doc.fullscreenElement,scene);
     const at=viewport().props['data-progress'];
@@ -76,6 +86,7 @@ test('study link, seek, transport, edit, baseline comparison and camera survive 
     assert.equal(inspector(),dock());
     assert.equal(component!.root.findAllByProps({className:'drive-transport'}).length,0);
     console.log('Transport',sought,playing,progress);
+    assertCompactLap();
     const slider=()=>find('parameter-controls').findAllByType('input')[0];
     const next=Math.abs(slider().props.value-.12)<.01?-.14:.12;
     await setInput(slider(),next);
@@ -92,6 +103,7 @@ test('study link, seek, transport, edit, baseline comparison and camera survive 
     assert.equal(component!.root.findAllByProps({className:'trace-baseline'}).length,4);
     assert.equal(reads.filter(url=>url.endsWith('.glb')).length,2);
     console.log('Edited lap in bytes',workers[0].replies[0],signature());
+    assertCompactLap();
     await press('Fullscreen');
     await act(async()=>control('Restart lap').props.onClick());
     await flush();

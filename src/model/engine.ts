@@ -3,7 +3,7 @@ import type {
   LineParameters, LineSetup, OrientedCorner, OrientedTrackGeometry, SimulationOptions,
   SteeringEstimate, SteeringModel, TrackDefinition, TravelDirection, VehicleProfile, VehicleLineFit,
 } from './schema';
-import { PeriodicPath, PeriodicSpline } from './periodicCurve';
+import { PeriodicPath, PeriodicSpline, type SpatialColumns } from './periodicCurve';
 import { elevationAt, validateElevationProfile } from './elevation';
 import { hasAxleParameters, vehicleForceState as forceState, vehicleFrictionSnapshot } from './vehicleDynamics';
 import type { ForceState, SegmentGeometry } from './vehicleDynamics';
@@ -660,12 +660,19 @@ function fitVehicleLine(track: TrackDefinition, vehicle: VehicleProfile, directi
 /** The live solver and offline replay decoder share all telemetry arithmetic. */
 type SolvedPoint = Pick<PathPoint, 'index' | 'trackSM' | 'canonicalSM' | 'progress' | 'x' | 'y' | 'elevationM' |
   'offset' | 'curvature' | 'grade' | 'bankRad' | 'ds' | 'cornerId'>;
-export function solvedSample(p: SolvedPoint, vehicle: VehicleProfile, mu: number, steeringModel: SteeringModel, f: ForceState,
-    speed: number, nextSpeed: number, timeS: number, sM: number): LapSample {
-  const accel = (nextSpeed * nextSpeed - speed * speed) / (2 * p.ds);
+/** Derive both pedal values from the same net wheel demand for a full
+ * sample or a plotted channel. Keep the arithmetic order bit-identical. */
+export function pedalState(speed:number,nextSpeed:number,ds:number,vehicle:VehicleProfile,
+    f:Pick<ForceState,'resistance'|'gravity'|'engineAccel'>) {
+  const accel = (nextSpeed * nextSpeed - speed * speed) / (2 * ds);
   const tireAccel = accel + f.resistance + f.gravity;
   const throttlePct = tireAccel > 0 ? clamp(tireAccel / Math.max(1e-9, f.engineAccel) * 100, 0, 100) : 0;
   const brakePct = tireAccel < 0 ? clamp(-tireAccel / vehicle.maxBrakeDecelMps2 * 100, 0, 100) : 0;
+  return {accel,tireAccel,throttlePct,brakePct};
+}
+export function solvedSample(p: SolvedPoint, vehicle: VehicleProfile, mu: number, steeringModel: SteeringModel, f: ForceState,
+    speed: number, nextSpeed: number, timeS: number, sM: number): LapSample {
+  const {accel,tireAccel,throttlePct,brakePct}=pedalState(speed,nextSpeed,p.ds,vehicle,f);
   const friction = vehicleFrictionSnapshot(tireAccel, f, vehicle, mu);
   const gripUsage = friction.utilization;
   const { roadWheelDeg, steeringWheelDeg } = estimateSteering(p.curvature, steeringModel);
@@ -769,16 +776,24 @@ export function compareLapResults(base: LapResult, candidate: LapResult): LapCom
 }
 
 const lapCurves = new WeakMap<LapResult, PeriodicPath>();
+export interface ReplayIndex {
+  times:Float64Array;
+  lengthM:number;
+  read:(index:number)=>LapSample;
+  columns:SpatialColumns;
+}
+const replayIndex=new WeakMap<LapResult,ReplayIndex>();
 /** Reuse the convergence counts from the solved path in a packed replay.
  * The main thread can then rebuild a short window around a seek. */
 export function curvePasses(lap:LapResult):[number,number,number] {
   const {x,y,z}=curveForLap(lap);
   return [x.iterations,y.iterations,z.iterations];
 }
-export function prepareCurve(lap:LapResult,passes?:readonly number[]) {
+export function prepareCurve(lap:LapResult,passes?:readonly number[],index?:ReplayIndex) {
   if(!Array.isArray(passes)||passes.length!==3||
      !passes.every(value=>Number.isInteger(value)&&value>=1&&value<=60))return;
-  lapCurves.set(lap,new PeriodicPath(lap.samples,undefined,passes));
+  if(index)replayIndex.set(lap,index);
+  lapCurves.set(lap,new PeriodicPath(index?.columns??lap.samples,undefined,passes));
 }
 function curveForLap(lap: LapResult): PeriodicPath {
   let curve = lapCurves.get(lap);
@@ -787,20 +802,22 @@ function curveForLap(lap: LapResult): PeriodicPath {
 }
 
 function interpolateFrame(lap: LapResult, index: number, parameter: number, playbackTimeS: number): LapFrame {
-  const a = lap.samples[index], b = lap.samples[(index + 1) % lap.samples.length];
+  const table=replayIndex.get(lap),n=table?.times.length??lap.samples.length;
+  const a=table?table.read(index):lap.samples[index];
+  const j=(index+1)%n,b=table?table.read(j):lap.samples[j];
+  const length=table?.lengthM??(lap.samples[1].trackSM*n);
   const t = clamp(parameter, 0, 1), curve = curveForLap(lap), point = curve.segment(index, t);
   const distance = curve.length(index, t), distanceFraction = clamp(distance / a.segmentLengthM, 0, 1);
   const speed = Math.sqrt(Math.max(0, lerp(a.speedMps ** 2, b.speedMps ** 2, distanceFraction)));
   const elapsed = t === 0 ? 0 : 2 * distance / Math.max(.2, a.speedMps + speed);
-  const progress = wrap((index + t) / lap.samples.length, 1);
+  const progress = wrap((index + t) / n, 1);
   const sM = a.sM + distance;
   const interpolate = (key: keyof LapSample) => lerp(a[key] as number, b[key] as number, t);
   const curvature1pm = lap.curvatureMethod==='trajectory'?trajectoryCurvatureAt(curve,index,t):interpolate('curvature1pm');
   const steeringModel = lap.steeringModel ?? resolveSteeringParameters({});
   return {
-    ...a, progress, trackSM: progress * (lap.samples[1].trackSM * lap.samples.length),
-    canonicalSM: lap.direction === 'forward' ? progress * (lap.samples[1].trackSM * lap.samples.length)
-      : wrap(1 - progress, 1) * (lap.samples[1].trackSM * lap.samples.length),
+    ...a, progress, trackSM: progress * length,
+    canonicalSM: lap.direction === 'forward' ? progress * length : wrap(1 - progress, 1) * length,
     sM, x: point.x.value, y: point.y.value, elevationM: point.z.value,
     lineOffsetM: interpolate('lineOffsetM'), curvature1pm,
     gradeRad: Math.atan2(point.z.first, Math.hypot(point.x.first, point.y.first)), bankRad: interpolate('bankRad'),
@@ -813,7 +830,7 @@ function interpolateFrame(lap: LapResult, index: number, parameter: number, play
 }
 
 export function sampleLapAtProgress(lap: LapResult, progress: number): LapFrame {
-  const p = wrap(progress, 1), location = p * lap.samples.length, index = Math.floor(location);
+  const p = wrap(progress, 1), location = p * (replayIndex.get(lap)?.times.length??lap.samples.length), index = Math.floor(location);
   const frame = interpolateFrame(lap, index, location - index, 0);
   frame.playbackTimeS = frame.timeS;
   return frame;
@@ -821,13 +838,14 @@ export function sampleLapAtProgress(lap: LapResult, progress: number): LapFrame 
 
 export function sampleLapAtTime(lap: LapResult, elapsedSeconds: number): LapFrame {
   const t = wrap(elapsedSeconds, lap.lapTimeS);
-  let lo = 0, hi = lap.samples.length - 1;
+  const series=replayIndex.get(lap);
+  let lo=0,hi=(series?.times.length??lap.samples.length)-1;
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
-    if (lap.samples[mid].timeS <= t) lo = mid;
+    if ((series?series.times[mid]:lap.samples[mid].timeS) <= t) lo = mid;
     else hi = mid - 1;
   }
-  const sample = lap.samples[lo], elapsed = t - sample.timeS;
+  const sample=series?series.read(lo):lap.samples[lo],elapsed=t-sample.timeS;
   const distance = sample.speedMps * elapsed + .5 * sample.longitudinalAccelMps2 * elapsed ** 2;
   const parameter = curveForLap(lap).parameterAtDistance(lo, distance, sample.segmentLengthM);
   return interpolateFrame(lap, lo, parameter, t);

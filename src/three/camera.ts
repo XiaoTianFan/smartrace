@@ -1,3 +1,4 @@
+import {lineSamples} from '../model/lineSeries';
 import type { InspectionView } from './inspection';
 import { Box3, MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import type { LapFrame, LapResult } from '../model';
@@ -98,11 +99,11 @@ export function driveCamera(camera: PerspectiveCamera) {
           // Aim a fraction of a second along the solved trajectory. Project it
           // onto the banked vehicle axes, so a climb already under the car
           // adds no second pitch change. Distance is in the lap's direction.
-          const n=lap.samples.length;
+          const samples=lineSamples(lap),n=samples.length;
           const ahead=MathUtils.clamp(frame.speedMps*.52,7,42);
           const u=(frame.progress+1+ahead/lap.pathLengthM)*n;
           const j=Math.floor(u)%n,t=u-Math.floor(u);
-          const a=lap.samples[j],b=lap.samples[(j+1)%n];
+          const a=samples[j],b=samples[(j+1)%n];
           preview.set(MathUtils.lerp(a.x,b.x,t),
             MathUtils.lerp(a.elevationM+ovalLift(lap.trackId,a,lap.direction),
               b.elevationM+ovalLift(lap.trackId,b,lap.direction),t),-MathUtils.lerp(a.y,b.y,t));

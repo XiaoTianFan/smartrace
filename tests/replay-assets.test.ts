@@ -8,6 +8,7 @@ import {optimizationRecordFor, optimizedSetupFor} from '../src/lib/optimizedDefa
 import {replayPath, unpackReplay} from '../src/lib/replayFile';
 import {getStockLap, replayLaps} from '../src/lib/replayLaps';
 import {computeRacingApexes} from '../src/lib/racingApex';
+import {lineSamples,type LineSample} from '../src/model/lineSeries';
 
 const track=tracks[0],vehicle=vehicleProfiles[2];
 const current=optimizationRecordFor(track,vehicle,'forward')!;
@@ -22,6 +23,19 @@ test('all production replay files match their precise setup, vehicle, version an
     assert.ok(Math.abs(lap.lapTimeS-record.optimizedTimeS)<.00001,record.id+' changed timing');
     assert.deepEqual(lap.setup,optimizedSetupFor(t,v,direction));
     assert.equal(apexes.length,lap.corners.length);
+    const trace=lineSamples(lap);
+    assert.equal(trace,lineSamples(lap));
+    assert.ok(!('friction' in trace[0]),'plots forced complete telemetry for '+record.id);
+    const keys=Object.keys(trace[0]) as (keyof LineSample)[];
+    const samples=lap.samples;
+    assert.equal(samples.length,trace.length);
+    assert.equal(samples,lap.samples);
+    assert.equal(lineSamples(lap),samples);
+    for(let i=0;i<samples.length;i++){
+      for(const key of keys)if(!Object.is(trace[i][key],samples[i][key])){
+        assert.fail(record.id+' sample '+i+' '+key+' differs between plot and telemetry');
+      }
+    }
     assert.ok(lap.samples.every(s=>s.friction?.model==='axle'&&Number.isFinite(s.friction.total.utilization)));
     checked++;
   }

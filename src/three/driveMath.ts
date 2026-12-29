@@ -1,3 +1,4 @@
+import {lineSamples} from '../model/lineSeries';
 import {ovalLift,ovalSlope} from '../lib/ovalBank';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { GeometrySample, LapFrame, LapResult, LapSample } from '../model';
@@ -30,10 +31,10 @@ export interface DrivePose {
  * telemetry frame. No second smoothing filter or temporal easing delays a seek.
  */
 export function poseAtFrame(lap: LapResult, frame: LapFrame): DrivePose {
-  const n = lap.samples.length;
+  const samples=lineSamples(lap),n=samples.length;
   const progress = ((frame.progress % 1) + 1) % 1;
   const location = progress * n, index = Math.floor(location), fraction = location - index;
-  const a = lap.samples[index], b = lap.samples[(index + 1) % n];
+  const a = samples[index], b = samples[(index + 1) % n];
   const extra=frame.bankRad?0:ovalSlope(lap.trackId,frame.canonicalSM,lap.direction);
   let grade=frame.gradeRad,height=frame.elevationM;
   if(extra){
@@ -41,7 +42,7 @@ export function poseAtFrame(lap: LapResult, frame: LapFrame): DrivePose {
     // Match the slope of the banked racing line through the entry and exit,
     // including a car crossing from one side to the other at constant bank.
     const slope=(i:number)=>{
-      const before=lap.samples[(i+n-1)%n],after=lap.samples[(i+1)%n];
+      const before=samples[(i+n-1)%n],after=samples[(i+1)%n];
       return (ovalLift(lap.trackId,after,lap.direction)-ovalLift(lap.trackId,before,lap.direction))/
         Math.max(.01,Math.hypot(after.x-before.x,after.y-before.y));
     };

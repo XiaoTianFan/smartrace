@@ -1,7 +1,8 @@
 import type { LapResult, LapSample, TrackDefinition, VehicleProfile } from '../model/schema';
 import type { OptimizationCatalogRecord } from '../model/optimizationCatalog';
-import { MODEL_VERSION, solvedSample, prepareCurve } from '../model/engine';
-import { vehicleForceState } from '../model/vehicleDynamics';
+import { MODEL_VERSION, estimateSteering, pedalState, solvedSample, prepareCurve } from '../model/engine';
+import {registerLine,type LineSample} from '../model/lineSeries';
+import { roadLoads, vehicleForceState } from '../model/vehicleDynamics';
 import type { RacingApex } from './racingApex';
 import { rawMagic, packedMagic, restoreColumns } from './replayCodec';
 
@@ -49,11 +50,27 @@ export function unpackReplay(buffer: ArrayBuffer, track: TrackDefinition, vehicl
     ? restoreColumns(new Uint8Array(buffer, start, count * 8))
     : new Float64Array(buffer, start, count);
   const corner = new Uint8Array(buffer, start + d.byteLength, n);
-  const samples = new Array<LapSample>(n);
+  // Keep exact diagnostic frames near the moving cursor without retaining
+  // the entire friction model after a lap. Export requests a real array.
+  let samples:LapSample[]|undefined,trace:LineSample[]|undefined;
+  const nearby=new Array<LapSample>(256);
+  const steering=lap.steeringModel;
+  const times=new Float64Array(n),distances=new Float64Array(n);
   const mu = vehicle.frictionCoefficient * Math.max(.75, Math.min(1.15, lap.setup.gripScale ?? 1));
   const wrap = (x: number) => ((x % 1) + 1) % 1;
   let time = 0, distance = 0;
-  for (let i = 0; i < n; i++) {
+  for(let i=0;i<n;i++){
+    times[i]=time;
+    distances[i]=distance;
+    const ds=d[8*n+i];
+    time+=2*ds/Math.max(.2,d[7*n+i]+d[7*n+((i+1)%n)]);
+    distance+=ds;
+  }
+  if (time !== lap.lapTimeS || distance !== lap.pathLengthM) throw new Error('Replay timeline mismatch');
+  const read=(i:number)=>{
+    if(samples)return samples[i];
+    const slot=i&255;
+    if(nearby[slot]?.index===i)return nearby[slot];
     const j = (i + 1) % n, progress = i / n;
     const canonical = wrap(lap.direction === 'reverse' ? wrap(1 - progress) : progress);
     const speed = d[7 * n + i], nextSpeed = d[7 * n + j], bank = d[6 * n + i], grade = d[5 * n + i];
@@ -66,13 +83,39 @@ export function unpackReplay(buffer: ArrayBuffer, track: TrackDefinition, vehicl
       index: i, progress, trackSM: progress * track.lengthM, canonicalSM: canonical * track.lengthM,
       x: d[i], y: d[n + i], elevationM: d[2 * n + i], offset: d[3 * n + i], curvature: d[4 * n + i],
       grade, bankRad: bank, ds: d[8 * n + i], cornerId: ids[corner[i]]
-    }, vehicle, mu, lap.steeringModel, force, speed, nextSpeed, time, distance);
-    samples[i] = p;
-    time += p.segmentTimeS;
-    distance += p.segmentLengthM;
+    }, vehicle, mu, steering, force, speed, nextSpeed, times[i], distances[i]);
+    return nearby[slot]=p;
   }
-  if (time !== lap.lapTimeS || distance !== lap.pathLengthM) throw new Error('Replay timeline mismatch');
-  const result={...lap,samples};
-  prepareCurve(result,header.curvePasses);
+  const result={...lap,get samples(){
+    if(!samples){
+      const all=new Array<LapSample>(n);
+      for(let i=0;i<n;i++)all[i]=read(i);
+      samples=all;
+      nearby.length=0;
+      trace=undefined;
+    }
+    return samples;
+  }};
+  prepareCurve(result,header.curvePasses,{times,read,lengthM:(1/n*track.lengthM)*n,
+    columns:{x:d.subarray(0,n),y:d.subarray(n,2*n),z:d.subarray(2*n,3*n)}});
+  registerLine(result,()=>{
+    if(samples)return samples;
+    if(trace)return trace;
+    const line=new Array<LineSample>(n);
+    for(let i=0;i<n;i++){
+      const j=(i+1)%n,speed=d[7*n+i],nextSpeed=d[7*n+j],grade=d[5*n+i],bank=d[6*n+i];
+      const curvature=d[4*n+i],ds=d[8*n+i],progress=i/n;
+      const v2=(speed*speed+nextSpeed*nextSpeed)/2;
+      const force=roadLoads(v2,grade,(bank+d[6*n+j])/2,d[9*n+i],0,vehicle);
+      const {accel,throttlePct,brakePct}=pedalState(speed,nextSpeed,ds,vehicle,force);
+      const canonical=wrap(lap.direction==='reverse'?wrap(1-progress):progress);
+      line[i]={x:d[i],y:d[n+i],elevationM:d[2*n+i],lineOffsetM:d[3*n+i],
+        progress,canonicalSM:canonical*track.lengthM,bankRad:bank,
+        steeringWheelDeg:estimateSteering(curvature,steering).steeringWheelDeg,
+        speedMps:speed,speedKph:speed*3.6,throttlePct,brakePct,
+        longitudinalAccelMps2:accel,lateralAccelMps2:speed*speed*Math.cos(grade)**2*curvature};
+    }
+    return trace=line;
+  });
   return { lap: result, apexes };
 }

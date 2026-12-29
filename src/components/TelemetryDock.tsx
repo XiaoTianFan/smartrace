@@ -1,3 +1,4 @@
+import {lineSamples} from '../model/lineSeries';
 import {telemetryTrace, type MetricKey} from '../lib/telemetryTrace';
 import { useI18n } from '../i18n';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
@@ -105,7 +106,7 @@ export function TelemetryDock(props: Props) {
   const maxSteering = useMemo(() => {
     let extent=0;
     for(const lap of props.candidate===props.baseline?[props.candidate]:[props.candidate,props.baseline]){
-      for(const sample of lap.samples)extent=Math.max(extent,Math.abs(sample.steeringWheelDeg));
+      for(const sample of lineSamples(lap))extent=Math.max(extent,Math.abs(sample.steeringWheelDeg));
     }
     return Math.max(30, Math.ceil(extent / 30) * 30);
   }, [props.candidate, props.baseline]);

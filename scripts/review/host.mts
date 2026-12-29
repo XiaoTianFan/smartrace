@@ -5,6 +5,13 @@ import {createHash} from 'node:crypto';
 import {act} from 'react';
 import fs from 'node:fs';
 
+// Match the release renderer for prop inspection. React's development-only
+// performance timeline recursively reads all enumerable getters when two
+// lap props change, including the complete diagnostics on both. This
+// isolated Node host has no DevTools timeline. Muting its optional marker
+// before react-test-renderer loads lets us test actual view access.
+Reflect.deleteProperty(console,'timeStamp');
+
 const host=Object.assign(new EventTarget(),{
   style:{},clientWidth:width,clientHeight:height,closest(){return scene},
   appendChild(view:unknown){assert.equal(view,surface)},

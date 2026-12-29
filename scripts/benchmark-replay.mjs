@@ -12,10 +12,11 @@ const { simulateLap, compareLapResults, sampleLapAtTime, vehicleProfiles } = awa
 const { computeRacingApexes } = await import('../src/lib/racingApex.ts');
 const { optimizationRecordFor } = await import('../src/lib/optimizedDefaults.ts');
 const { getStockLap, replayLaps } = await import('../src/lib/replayLaps.ts');
+const { lineSamples } = await import('../src/model/lineSeries.ts');
 
 const originalFetch = globalThis.fetch;
 // Same compressed files as the Vercel response. Include the disk read,
- // decompression and Response copy on every cold run, even on a warm OS cache.
+// decompression and Response copy on every cold run, even on a warm OS cache.
 globalThis.fetch = async path => new Response(gunzipSync(readFileSync('public' + path)));
 const median = a => { const b = [...a].sort((x,y)=>x-y); return (b[Math.floor((b.length-1)/2)] + b[Math.floor(b.length/2)])/2 };
 const cases = [
@@ -31,11 +32,12 @@ try {
     const vehicle = vehicleProfiles.find(v=>v.id===car);
     const record = optimizationRecordFor(original,vehicle,direction);
     const setup = record.setup, copy = structuredClone(setup);
-    const before = [], after = [], retained = [];
+    const before = [], after = [], retained = [], plotted=[], single=[];
     // Warm the decoder, compilation and the local filesystem.
     const warm = await getStockLap(original,vehicle,record);
     assert.ok(warm);
     sampleLapAtTime(warm,0);
+    lineSamples(warm);
     const frame = (track,base,candidate) => {
       const comparison = compareLapResults(base,candidate);
       const lap = comparison.candidate;
@@ -50,27 +52,50 @@ try {
       // left behind by a prior trial. Within a study the baseline is reused.
       const a = structuredClone(original), b = structuredClone(original);
       const start = performance.now();
-      const reference = frame(a,simulateLap(a,vehicle,setup),simulateLap(a,vehicle,copy));
+      const base=simulateLap(a,vehicle,setup);
+      const firstSolve=performance.now();
+      const candidate=simulateLap(a,vehicle,copy);
+      const reference = frame(a,base,candidate);
+      const baselinePlot=lineSamples(candidate);
       const end = performance.now();
       const stock = await getStockLap(b,vehicle,record);
       assert.ok(stock);
       const solve = replayLaps(b,vehicle,stock);
-      const actual = frame(b,solve(setup),solve(copy));
+      const current=solve(copy);
+      const actual = frame(b,solve(setup),current);
       const decoded = performance.now();
+      const currentPlot=lineSamples(current);
+      const ready = performance.now();
       const rounds = 40;
-      for (let j=0;j<rounds;j++) frame(b,solve(setup),solve(copy));
-      retained.push((performance.now()-decoded)/rounds);
+      for (let j=0;j<rounds;j++){
+        frame(b,solve(setup),solve(copy));
+        lineSamples(current);
+      }
+      retained.push((performance.now()-ready)/rounds);
+      single.push(firstSolve-start);
       before.push(end-start);
       after.push(decoded-end);
+      plotted.push(ready-end);
       assert.deepEqual(actual,reference);
+      assert.equal(baselinePlot.length,currentPlot.length);
+      const keys=Object.keys(currentPlot[0]);
+      assert.ok(!keys.includes('friction'));
+      for(let k=0;k<currentPlot.length;k++)for(const field of keys){
+        if(!Object.is(baselinePlot[k][field],currentPlot[k][field]))
+          assert.fail(id+' plot mismatch at '+k+' for '+field);
+      }
     }
     const row = {id,car,direction,trials:count,solverMs:+median(before).toFixed(2),
       localFileMs:+median(after).toFixed(2),inMemoryMs:+median(retained).toFixed(3),
-      factor:+(median(before)/median(after)).toFixed(1)};
+      factor:+(median(before)/median(after)).toFixed(1),
+      localWithPlotMs:+median(plotted).toFixed(2),plotFactor:+(median(before)/median(plotted)).toFixed(1),
+      singleSolverMs:+median(single).toFixed(2),singleToPlotFactor:+(median(single)/median(plotted)).toFixed(1)};
     rows.push(row);
     console.log(JSON.stringify(row));
   }
 } finally {
   globalThis.fetch = originalFetch;
 }
-console.log('Node',process.version,'Median per-case preparation speedup',median(rows.map(x=>x.factor))+'x');
+for(const key of ['factor','plotFactor','singleToPlotFactor']){
+  console.log('Node',process.version,'median',key,median(rows.map(x=>x[key])).toFixed(2)+'x');
+}

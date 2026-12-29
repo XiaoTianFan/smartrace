@@ -1,14 +1,16 @@
+import {lineSamples} from '../model/lineSeries';
 import * as T from 'three';
-import type {LapFrame,LapSample} from '../model';
+import type {LapFrame,LapSample,LapResult} from '../model';
 
 /** Avoid a half-completed shuffle when the driver can take the entire
  * corner with a fixed grip. Follow the same signed steering excursion
  * back and forth including the lap seam. This generally needs no scan on
  * straights and no persistent state across a seek, direction or lap edit. */
-export function regripFor(lap:{samples:readonly Pick<LapSample,'steeringWheelDeg'>[]},frame:Pick<LapFrame,'progress'|'steeringWheelDeg'>){
+export function regripFor(lap:LapResult|{samples:readonly Pick<LapSample,'steeringWheelDeg'>[]},frame:Pick<LapFrame,'progress'|'steeringWheelDeg'>){
   const deg=frame.steeringWheelDeg,phase=Math.abs(deg)%180;
   if(phase<=61||phase>=144)return true;
-  const turn=Math.abs(deg)-phase,sign=Math.sign(deg),xs=lap.samples,n=xs.length;
+  const turn=Math.abs(deg)-phase,sign=Math.sign(deg);
+  const xs='trackId' in lap?lineSamples(lap):lap.samples,n=xs.length;
   const at=Math.floor(frame.progress*n);
   for(let dir=-1;dir<=1;dir+=2){
     let j=dir<0?at:at+1;

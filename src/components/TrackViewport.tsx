@@ -1,3 +1,4 @@
+import {lineSamples} from '../model/lineSeries';
 import {viewGeometry} from '../lib/viewGeometry';
 import { useI18n } from '../i18n';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -89,7 +90,8 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
   }, [bounds, fit, track.id, commitCamera]);
 
   const view = useMemo(() => cameraView(camera, size.width, size.height, fit.pixelsPerMeter), [camera, size, fit.pixelsPerMeter]);
-  const visibleArcs = useMemo(() => clipTrackToViewport(candidate.samples, view), [candidate, view]);
+  const trajectory=lineSamples(candidate);
+  const visibleArcs = useMemo(() => clipTrackToViewport(trajectory, view), [candidate, view]);
   const lens = useMemo(() => selectTrackLens(visibleArcs, view, candidateFrame), [visibleArcs, view, candidateFrame]);
   useEffect(() => {
     const previous = lastLens.current;
@@ -131,24 +133,24 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
   const roadPath = useMemo(() => pathOf(roadGeometry.samples, true), [roadGeometry]);
   const distanceBoards = useMemo(() => buildDistanceBoards(track, roadGeometry), [track, roadGeometry]);
   const sectorMarkers = useMemo(() => timingSectorMarkers(buildTimingSectors(track, candidate), roadGeometry), [track, candidate, roadGeometry]);
-  const candidatePath = useMemo(() => pathOf(candidate.samples, true), [candidate]);
-  const baselinePath = useMemo(() => baseline===candidate?null:pathOf(baseline.samples, true), [baseline, candidate===baseline]);
+  const candidatePath = useMemo(() => pathOf(trajectory, true), [candidate]);
+  const baselinePath = useMemo(() => baseline===candidate?null:pathOf(lineSamples(baseline), true), [baseline, candidate===baseline]);
   const phasePaths = useMemo(() => {
     const segments: { phase: string; points: Point2[] }[] = [];
-    candidate.samples.forEach((point, index) => {
+    trajectory.forEach((point, index) => {
       const phase = point.brakePct > 3 ? 'brake' : point.throttlePct > 5 ? 'throttle' : 'coast';
       const last = segments.at(-1);
       if (last && last.phase === phase) last.points.push(point);
       else { if (last) last.points.push(point); segments.push({ phase, points: [point] }); }
-      if (index === candidate.samples.length - 1) segments.at(-1)!.points.push(candidate.samples[0]);
+      if (index === trajectory.length - 1) segments.at(-1)!.points.push(trajectory[0]);
     });
     return segments.map(segment => ({ phase: segment.phase, d: pathOf(segment.points) }));
   }, [candidate]);
   const meanWidth = track.centerline.reduce((sum, p) => sum + p.widthLeftM + p.widthRightM, 0) / track.centerline.length;
   const selected = candidate.sections.find(section => section.physicalCornerId === selectedId);
   const selectionPath = useMemo(() => selected ? pathOf(selected.endProgress >= selected.startProgress
-    ? candidate.samples.filter(p => p.progress >= selected.startProgress && p.progress <= selected.endProgress)
-    : [...candidate.samples.filter(p => p.progress >= selected.startProgress), ...candidate.samples.filter(p => p.progress <= selected.endProgress)]) : '', [candidate, selected]);
+    ? trajectory.filter(p => p.progress >= selected.startProgress && p.progress <= selected.endProgress)
+    : [...trajectory.filter(p => p.progress >= selected.startProgress), ...trajectory.filter(p => p.progress <= selected.endProgress)]) : '', [candidate, selected]);
   const cornerMarkers = useMemo(() => computeRacingApexes(track, candidate).map(point => ({
     corner: candidate.corners.find(corner => corner.physicalId === point.cornerId)!, point,
   })), [candidate, track]);
@@ -201,7 +203,7 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     if (!single || drag.current.moved) return;
     const activeView = currentView();
-    const nearest = closestPointOnTrack(candidate.samples, screenToWorld(localPoint(e.clientX, e.clientY), activeView));
+    const nearest = closestPointOnTrack(trajectory, screenToWorld(localPoint(e.clientX, e.clientY), activeView));
     if (!nearest || nearest.distance * activeView.pixelsPerMeter > 26) return;
     onSeek(nearest.progress);
   }
@@ -224,7 +226,7 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
       <path d="M-8 -4H5L9 0L5 4H-8Z" strokeWidth={1} /><path d="M2 -3V3" strokeWidth={1} />
     </g>;
   }
-  const start = candidate.samples[0], next = candidate.samples[1];
+  const start = trajectory[0], next = trajectory[1];
   const startPosition = worldToScreen(start, view), startAngle = view.rotationRad - Math.atan2(next.y - start.y, next.x - start.x);
   const projectedCenter = worldToScreen(bounds, view);
   const wheel = candidateFrame.steeringWheelDeg;

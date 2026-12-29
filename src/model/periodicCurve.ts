@@ -6,7 +6,8 @@ const blockSize=256;
 /** Evaluate the same Jacobi steps for the full path or for a padded range.
  * The station distances must be computed at their original indices, even at
  * the start line, to keep every floating-point operation identical. */
-function coefficients(stations: readonly number[], values: readonly number[], first=0, count=stations.length, passes=0) {
+type Column=readonly number[]|Float64Array;
+function coefficients(stations: Column, values: Column, first=0, count=stations.length, passes=0) {
   const n=stations.length;
   const a=new Float64Array(count), b=new Float64Array(count), c=new Float64Array(count), rhs=new Float64Array(count);
   for(let j=0;j<count;j++){
@@ -46,7 +47,7 @@ export class PeriodicSpline {
   readonly iterations: number;
   private readonly solved: Float64Array;
   private readonly blocks?: Uint8Array;
-  constructor(readonly stations:readonly number[],readonly values:readonly number[],iterations?:number) {
+  constructor(readonly stations:Column,readonly values:Column,iterations?:number) {
     if(stations.length<3||stations.length!==values.length)throw new Error('A periodic spline needs at least three matching stations.');
     if(iterations&&Number.isInteger(iterations)&&iterations>0&&iterations<=60&&stations.length>2*blockSize){
       this.iterations=iterations;
@@ -104,12 +105,25 @@ export class PeriodicSpline {
 }
 
 export interface SpatialPoint { x: number; y: number; elevationM: number }
+export interface SpatialColumns { x:Float64Array; y:Float64Array; z:Float64Array }
 export class PeriodicPath {
   readonly x: PeriodicSpline; readonly y: PeriodicSpline; readonly z: PeriodicSpline;
-  constructor(points: readonly SpatialPoint[], stations = points.map((_, i) => i / points.length), iterations?: readonly number[]) {
-    this.x = new PeriodicSpline(stations, points.map(p => p.x), iterations?.[0]);
-    this.y = new PeriodicSpline(stations, points.map(p => p.y), iterations?.[1]);
-    this.z = new PeriodicSpline(stations, points.map(p => p.elevationM), iterations?.[2]);
+  constructor(points: readonly SpatialPoint[]|SpatialColumns, stations?:Column, iterations?: readonly number[]) {
+    if('x' in points){
+      const n=points.x.length;
+      if(!stations){
+        stations=new Float64Array(n);
+        for(let i=0;i<n;i++)stations[i]=i/n;
+      }
+      this.x=new PeriodicSpline(stations,points.x,iterations?.[0]);
+      this.y=new PeriodicSpline(stations,points.y,iterations?.[1]);
+      this.z=new PeriodicSpline(stations,points.z,iterations?.[2]);
+    }else{
+      stations??=points.map((_,i)=>i/points.length);
+      this.x = new PeriodicSpline(stations, points.map(p => p.x), iterations?.[0]);
+      this.y = new PeriodicSpline(stations, points.map(p => p.y), iterations?.[1]);
+      this.z = new PeriodicSpline(stations, points.map(p => p.elevationM), iterations?.[2]);
+    }
   }
   segment(index: number, t: number) {
     return { x: this.x.segment(index, t), y: this.y.segment(index, t), z: this.z.segment(index, t) };

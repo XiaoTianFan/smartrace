@@ -38,6 +38,23 @@ function residualAxleGrip(mu: number, load: number, sideForce: number): number {
   return Math.sqrt(Math.max(0, (mu * Math.max(0, load)) ** 2 - sideForce ** 2));
 }
 
+/** Normal load, rolling resistance, gravity and engine limit drive both
+ * pedal traces and the full tyre model. Plotting never needs an axle split. */
+export function roadLoads(v2:number,grade:number,bank:number,curvature:number,
+    verticalCurvature:number,car:VehicleProfile) {
+  const speed = Math.sqrt(Math.max(0, v2)), cosGrade = Math.cos(grade);
+  const aeroLoad = .5 * AIR_DENSITY * car.downforceCoefficientAreaM2 * v2 / car.massKg;
+  const lateralAcceleration = v2 * cosGrade ** 2 * curvature;
+  const normal = Math.max(0, G * cosGrade * Math.cos(bank) + lateralAcceleration * Math.sin(bank)
+    + aeroLoad + v2 * verticalCurvature);
+  const lateral = lateralAcceleration * Math.cos(bank) - G * cosGrade * Math.sin(bank);
+  const engineAccel = Math.min(car.maxDriveForceN, car.wheelPowerKw * 1000 / Math.max(speed, 1)) / car.massKg;
+  const rolling = car.rollingResistanceCoefficient * normal;
+  const resistance = .5 * AIR_DENSITY * car.dragCoefficientAreaM2 * v2 / car.massKg + rolling;
+  const gravity = G * Math.sin(grade);
+  return {normal, lateral, aeroLoad, rolling, engineAccel, resistance, gravity};
+}
+
 /**
  * Quasi-static axle model. Drag acts through the CG; tire forces and rolling resistance
  * act in the road plane. Therefore front-to-rear transfer is Fx × h / wheelbase, where
@@ -47,18 +64,10 @@ function residualAxleGrip(mu: number, load: number, sideForce: number): number {
  */
 export function vehicleForceState(v2: number, point: SegmentGeometry, car: VehicleProfile, mu: number, vertical: boolean,
   mode: 'both' | 'accel' | 'brake' | 'lateral' = 'both'): ForceState {
-  const speed = Math.sqrt(Math.max(0, v2)), cosGrade = Math.cos(point.grade);
-  const aeroLoad = .5 * AIR_DENSITY * car.downforceCoefficientAreaM2 * v2 / car.massKg;
-  const lateralAcceleration = v2 * cosGrade ** 2 * point.curvature;
-  const normal = Math.max(0, G * cosGrade * Math.cos(point.bank) + lateralAcceleration * Math.sin(point.bank)
-    + aeroLoad + (vertical ? v2 * point.verticalCurvature : 0));
-  const lateral = lateralAcceleration * Math.cos(point.bank) - G * cosGrade * Math.sin(point.bank);
+  const {normal, lateral, aeroLoad, rolling, engineAccel, resistance, gravity} =
+    roadLoads(v2,point.grade,point.bank,point.curvature,vertical ? point.verticalCurvature : 0,car);
   const grip = mu * normal;
   const longitudinal = Math.sqrt(Math.max(0, grip * grip - lateral * lateral));
-  const engineAccel = Math.min(car.maxDriveForceN, car.wheelPowerKw * 1000 / Math.max(speed, 1)) / car.massKg;
-  const rolling = car.rollingResistanceCoefficient * normal;
-  const resistance = .5 * AIR_DENSITY * car.dragCoefficientAreaM2 * v2 / car.massKg + rolling;
-  const gravity = G * Math.sin(point.grade);
   let propulsion = 0, braking = 0, lateralLimit = grip;
   let frontNormal = normal / 2, rearNormal = normal / 2, frontLateral = lateral / 2, rearLateral = lateral / 2, transferRatio = 0;
   const usesAxleModel = hasAxleParameters(car);

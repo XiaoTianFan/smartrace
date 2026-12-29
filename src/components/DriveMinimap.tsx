@@ -1,7 +1,8 @@
+import {lineSamples,type LineSample} from '../model/lineSeries';
 import {viewGeometry} from '../lib/viewGeometry';
 import { useI18n } from '../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { sampleLapAtProgress, type LapFrame, type LapResult, type LapSample, type TrackDefinition } from '../model';
+import { sampleLapAtProgress, type LapFrame, type LapResult, type TrackDefinition } from '../model';
 import { localTrackWindow, minimapTargetScale, smoothMinimapScale } from '../lib/localTrackWindow';
 import { buildTimingSectors, timingSectorMarkers } from '../lib/sectors';
 import { computeRacingApexes } from '../lib/racingApex';
@@ -41,10 +42,11 @@ export function DriveMinimap({ track, lap, frame }: Props) {
   const apexes = useMemo(() => computeRacingApexes(track, lap), [track, lap]);
   const navigation = useMemo(() => {
     const window = localTrackWindow(lap, frame.progress, track.lengthM, scale);
-    const count = lap.samples.length, first = Math.ceil(window.startProgress * count), last = Math.floor(window.endProgress * count);
+    const samples=lineSamples(lap);
+    const count = samples.length, first = Math.ceil(window.startProgress * count), last = Math.floor(window.endProgress * count);
     const stride = Math.max(1, Math.floor(4 / (track.lengthM / count)));
-    const points: LapSample[] = [sampleLapAtProgress(lap, window.startProgress)];
-    for (let i = first; i <= last; i += stride) points.push(lap.samples[i % count]);
+    const points: LineSample[] = [sampleLapAtProgress(lap, window.startProgress)];
+    for (let i = first; i <= last; i += stride) points.push(samples[i % count]);
     points.push(sampleLapAtProgress(lap, window.endProgress));
     const cosine = Math.cos(frame.headingRad), sine = Math.sin(frame.headingRad);
     const local = (point: { x: number; y: number }) => {

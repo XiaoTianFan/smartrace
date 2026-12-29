@@ -1,3 +1,4 @@
+import {lineSamples} from '../model/lineSeries';
 import {Group,Vector3,MathUtils,type Object3D} from 'three';
 import type {LapFrame,LapResult,VehicleProfile} from '../model';
 import type {DrivePose} from './driveMath';
@@ -62,7 +63,7 @@ export function suspension(group:Object3D){
       if(motion){
         // Short, causal response to weight transfer. Sample in lap space so
         // pause, reverse driving, seeks and playback speeds agree exactly.
-        const samples=lap.samples,n=samples.length;
+        const samples=lineSamples(lap),n=samples.length;
         const step=Math.min(3,f.speedMps*.021/Math.max(.2,f.segmentLengthM));
         let along=0,across=0;
         for(let j=0;j<7;j++){

@@ -15,7 +15,7 @@ export function ovalSlope(id:string,canonicalM:number,direction:TravelDirection)
   return (direction==='forward'?-1:1)*Math.tan(9.2*Math.PI/180)*fade;
 }
 
-export function ovalLift(id:string,p:LapSample,direction:TravelDirection){
+export function ovalLift(id:string,p:Pick<LapSample,'bankRad'|'lineOffsetM'|'canonicalSM'>,direction:TravelDirection){
   return p.bankRad?0:-p.lineOffsetM*ovalSlope(id,p.canonicalSM,direction);
 }
 
