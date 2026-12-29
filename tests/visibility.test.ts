@@ -66,8 +66,10 @@ test('only the cockpit skips rear triangles and the ghost and sun retain their o
     const scene=new T.Scene();
     const renderer={} as T.WebGLRenderer;
     const args=[renderer,scene,active] as const;
-    let skipped=0,proxyCount=0;
+    let skipped=0,behindInHiddenBody=0,proxyCount=0;
+    const exterior=car.group.getObjectByName('Exterior')!;
     car.setPose(0,0,0,true);
+    assert.equal(exterior.visible,false);
     car.group.updateMatrixWorld(true);
     car.group.traverse(object=>{
       if(!(object instanceof T.Mesh))return;
@@ -80,6 +82,22 @@ test('only the cockpit skips rear triangles and the ghost and sun retain their o
       }
       const g:T.BufferGeometry=object.geometry;
       const name=object.parent?.name;
+      if(g.index&&object.parent===exterior&&object.name!=='Exterior-Window'){
+        // Complete outer panels now live under Exterior. Count only their
+        // triangles wholly behind the eye, with the same conservative test
+        // as the shared panels below. The glass is reused by Windscreen.
+        const behind=new Uint8Array(g.attributes.position.count);
+        const p=new T.Vector3();
+        for(let i=0;i<behind.length;i++){
+          p.fromBufferAttribute(g.attributes.position,i).applyMatrix4(object.matrixWorld).sub(car.driverEye);
+          behind[i]=Number(p.z>.04+.11*Math.abs(p.x)+.245*Math.abs(p.y));
+        }
+        const index=g.index.array;
+        for(let i=0;i<index.length;i+=3){
+          if(behind[index[i]]&&behind[index[i+1]]&&behind[index[i+2]])behindInHiddenBody+=3;
+        }
+        return;
+      }
       if(!g.index||!['Coachwork','Interior'].includes(name??''))return;
       const call=[...args,g,object.material,new T.Group()] as const;
       object.onBeforeRender(...call);
@@ -98,11 +116,14 @@ test('only the cockpit skips rear triangles and the ghost and sun retain their o
       assert.equal(g.drawRange.count,Infinity);
     });
     assert.equal(proxyCount,6);
-    assert.ok(skipped>30000);
+    assert.ok(skipped>0,vehicle.id+' must also cull individual shared-panel triangles');
+    assert.ok(skipped+behindInHiddenBody>30000,vehicle.id+' must omit more than 10,000 triangles behind the eye');
+    console.log(vehicle.id,'rear triangles omitted by range / panel',skipped/3,behindInHiddenBody/3);
     const body=car.group.getObjectByName('Coachwork-Lacquer') as T.Mesh;
     assert.equal(body.geometry,outer.geometry);
     assert.equal(outer.onBeforeRender,T.Mesh.prototype.onBeforeRender);
     car.setPose(0,0,0,false);
+    assert.equal(exterior.visible,true);
     body.onBeforeRender(...args,body.geometry,body.material as T.Material,new T.Group());
     assert.equal(outer.geometry.drawRange.count,Infinity);
     ghost.dispose();car.dispose();

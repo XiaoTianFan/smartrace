@@ -8,7 +8,7 @@ The revised cars have their own hard points in metres. Each axle, tyre, windscre
 
 ## Side views at a common scale
 
-Each Formula studio image spans exactly 6.4 m horizontally. Both cameras look straight across the axles from the left. The front faces left, the tyre contact line is fixed and the midpoint of the two axles stays at the same image coordinate. The old sources are from [revision df68306](https://github.com/XiaoTianFan/smartrace/tree/df6830631befebfb64576a5c1db2dbde994b0b91/models). The [Blender camera script](../../tools/blender/profile.py) uses orthographic projection. In Orbit the camera uses a longer perspective lens and enough room for both overhangs.
+Every image below spans exactly 6.4 m horizontally. Both cameras look straight across the axles from the left. The front faces left, the tyre contact line is fixed and the midpoint of the two axles stays at the same image coordinate. The old sources are from [revision df68306](https://github.com/XiaoTianFan/smartrace/tree/df6830631befebfb64576a5c1db2dbde994b0b91/models). The [Blender camera script](../../tools/blender/profile.py) uses orthographic projection. In Orbit the camera uses a longer perspective lens and enough room for both overhangs.
 
 ### Open single-seater
 
@@ -36,9 +36,13 @@ The [monocoque and sidepods](../../tools/blender/formula.py) taper in plan towar
 
 ### Front-engine GT
 
-**On track** · [Inspect the side](https://smartrace.xiaotianfanx.com/?view=orbit&angle=side&track=cota-gp&car=touringRWD&at=680) · [Inspect the rear](https://smartrace.xiaotianfanx.com/?view=orbit&angle=rear&track=cota-gp&car=touringRWD&at=680)
+**Previous**
 
-![Rebuilt GT approaching the Yas Marina hairpin](../screenshots/replay/yas-orbit.jpg)
+![Previous GT body](../screenshots/profile/old-touringRWD.jpg)
+
+**Rebuilt** · [Inspect the side](https://smartrace.xiaotianfanx.com/?view=orbit&angle=side&track=cota-gp&car=touringRWD&at=680) · [Inspect the rear](https://smartrace.xiaotianfanx.com/?view=orbit&angle=rear&track=cota-gp&car=touringRWD&at=680)
+
+![Rebuilt GT body](../screenshots/profile/new-touringRWD.jpg)
 
 | Dimension in mm | Previous | Rebuilt |
 | --- | ---: | ---: |
