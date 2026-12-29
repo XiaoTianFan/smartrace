@@ -12,4 +12,5 @@ for model in "$@";do
     if [[ "${PROOF:-}" = 1 ]];then
         blender -t 3 -b "models/$model.blend" --python-exit-code 2 -P tools/blender/review.py >"qa/$model.review" 2>&1 || { tail -20 "qa/$model.review";exit 2; }
     fi
+    blender -t 2 -b "models/$model.blend" --python-exit-code 2 -P tools/blender/studio.py >"qa/$model.studio" 2>&1 || { tail -20 "qa/$model.studio";exit 2; }
 done

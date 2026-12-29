@@ -23,6 +23,10 @@ mat('Alcantara','191c20',.025,.85)
 mat('Void','06070b',.03,.69)
 mat('Glass','102133',.6,.13,coat=.86)
 mat('Mirror','92b2c9',.98,.07)
+mat('Shell','faf5dc',.26,.22,coat=.86)
+mat('Visor','2a4469',.76,.13,coat=.92)
+mat('Window','50607b',.38,.108,coat=.95)
+mat('Suit','1d3042',.07,.84)
 mat('Lamp','f1faff',.19,.18,1.4)
 mat('Ruby','e90923',.28,.2,.45)
 mat('Ice','3b9eff',.04,.41,.18)
@@ -48,6 +52,15 @@ def wheel(which,s):
     t=ty/2;rim=.214 if H else .236
     key=which+'-'+('left' if s<0 else 'right')
     joint(key+'-steering',(s*(X-t-.012),A if front else -A,R))
+    if F and front:
+        # Wheel fairings are fixed to the upright, concentric with the tyre.
+        # Both ends clear the rotating tread as the upright turns.
+        def canopy(r,x):
+            return [(s*x,r*sin(a),r*cos(a)) for a in [mix(-.68,.555,i/24) for i in range(25)]]
+        tube(canopy(R+.034,-.107),.023,C,12,1,aspect=.63)
+        tube(canopy(R+.046,-.107),.004,L,8)
+        tube([(s*-.108,.004,R+.034),(s*-.153,.002,R+.022),(s*-.183,.0,R-.017),
+              (s*-.188,-.009,.204),(s*-.183,-.018,.045)],.014,C,10,4)
     # Non-rotating caliper sits inside the rotating rim.
     block((s*(t*.4),-.151,.035),(.058,.085,.16),'Brake',(.24,0,0),.024)
     joint(key+'-wheel',parent=key+'-steering')
@@ -80,11 +93,19 @@ def wheel(which,s):
     if F:
         lathe((s*(t-.006),0,0),[(-.005,.17),(-.003,rim-.006),(.003,rim-.006),(.004,.17),(-.005,.17)],C,56)
         disk((-s*(t-.003),0,0),rim-.005,.012,C,40)
-    for i in range(6):
-        a=i*pi/3
-        for j in range(4):
-            b=a+.033*j
-            block((s*(t+.0008),cos(b)*(R-.079),sin(b)*(R-.079)),(.002,.012,.004),P,(b,0,0),0)
+    # Debossed registration blocks and two curved, nonsponsor sidewall marks.
+    for a in [0,pi]:
+        for j in range(6):
+            u=a+.033*(j-3)
+            block((s*(t+.0008),cos(u)*(R-.079),sin(u)*(R-.079)),(.002,.01,.004),P,(u,0,0),0)
+    for side,text in [(1,'S M A R T'),(-1,'S R   0 7')]:
+        for i,c in enumerate(text):
+            if c==' ':continue
+            u=.079*(i-4)*s
+            # Local type lies in the radial plane, tangential to the tyre.
+            r=R-.081
+            rot=Matrix.Rotation(-u+(pi if side<0 else 0),3,'X') @ Euler((pi/2,0,s*pi/2)).to_matrix()
+            label(c,(s*(t+.0011),side*r*sin(u),side*r*cos(u)),.037 if F else .032,'Ceramic',rot)
 for axle in ['front','rear']:
     for s in both:wheel(axle,s)
 joint('Coachwork')
@@ -113,7 +134,8 @@ def formula():
         tube([(s*.827,.489,.14),(s*.882,.14,.146),(s*.873,-.716,.133),(s*.714,-1.002,.156)],.012,Y,9,6)
         tube([(s*.307,.225,.612),(s*.47,.243,.72),(s*.565,.312,.769)],.015,C,12,5)
         skin([(.257,s*.588,.786,.104,.049),(.295,s*.588,.794,.112,.055),(.389,s*.588,.796,.098,.047),(.425,s*.588,.804,.053,.026)],L,24,3,.5)
-        block((s*.588,.248,.791),(.181,.008,.073),'Mirror',(0,0,s*.18),.004)
+        block((s*.588,.245,.791),(.198,.034,.085),C,(0,0,-s*.175),.014,4)
+        block((s*.584,.226,.791),(.178,.006,.069),'Mirror',(0,0,-s*.175),.004)
         tube([(s*.49,.273,.839),(s*.588,.307,.849),(s*.691,.288,.833)],.006,Y,8,5)
         for ax in both:
             axw=X-(.157 if ax==1 else .19)
@@ -125,9 +147,6 @@ def formula():
                     if zz>.4:tube([V(p)+V((0,0,.022)),V(q)+V((0,0,.022))],.003,M,6)
             rod((s*.080,ax*A-.093,.412),(s*(axw-.05),ax*A+.031,.235),.016,S)
             rod((s*.076,ax*A+.167,.329),(s*axw,ax*A+.098,.336),.017,C)
-        # Wheel brows.
-        tube([(s*.697,1.71,.60),(s*.69,1.62,.694),(s*.688,1.48,.712),(s*.686,1.36,.652)],.026,C,10,7,aspect=.56)
-        tube([(s*.687,1.486,.706),(s*.649,1.494,.609),(s*.636,1.512,.427)],.021,C,9,5,aspect=.47)
         # Front and rear end plates.
         block((s*.916,2.046,.163),(.026,.474,.244),C,(-.078,0,0),.011)
         block((s*.916,2.075,.289),(.032,.404,.018),Y,(-.078,0,0))
@@ -159,7 +178,10 @@ def formula():
     label('S M A R T P L A Y',(0,-2.081,.916),.077,P,(.519,0,0))
     # Cockpit surround and FIA-style halo are integral to the silhouette.
     joint('Exterior')
-    ell((0,-.147,.68),(.34,.527,.068),B,power=.55)
+    ell((0,-.147,.598),(.34,.527,.088),B,power=.55)
+    for s in both:
+        tube([(s*.253,-.482,.691),(s*.264,-.189,.681),(s*.253,.159,.658),(s*.179,.359,.639)],.072,'Alcantara',15,5)
+    block((0,.327,.653),(.435,.168,.137),C,b=.053)
     joint('Interior')
     block((0,-.124,.557),(.522,1.035,.129),B,b=.058,k=6)
     block((0,.312,.619),(.511,.184,.203),C,b=.045,k=6)
@@ -171,17 +193,28 @@ def formula():
     for s in both:
         tube([(s*.245,-.514,.787),(s*.332,-.251,.755),(s*.302,.148,.726),(s*.257,.316,.716),(s*.121,.42,.71),(0,.428,.712)],.049,L,16,7)
         tube([(s*.239,-.51,.811),(s*.326,-.186,.783),(s*.285,.177,.754),(s*.24,.299,.752),(s*.106,.405,.746),(0,.411,.747)],.018,C,14,7)
-        tube([(s*.241,-.49,.804),(s*.304,-.415,1.052),(s*.322,-.12,1.172),(s*.295,.187,1.197),(s*.163,.393,1.189),(0,.48,1.178)],.032,C,20,8)
-        tube([(s*.304,-.415,1.082),(s*.322,-.12,1.202),(s*.295,.187,1.227),(s*.163,.393,1.219),(0,.48,1.208)],.006,Y,10,7)
-        for i in range(6):disk((s*(.354-.001*i),-.197+i*.056,.798),.006,.006,M,8,'z')
+        rail=spline([(s*.239,-.51,.811),(s*.326,-.186,.783),(s*.285,.177,.754),(s*.24,.299,.752)],10)
+        for x,y,z in rail[8:23:3]:
+            disk((x,y,z+.017),.005,.005,M,10,'z')
+            disk((x,y,z+.0196),.0023,.001,B,6,'z')
+    # One continuous tube and tangent at centre eliminates a lighting seam.
+    left=[(-.241,-.49,.804),(-.304,-.415,1.052),(-.322,-.12,1.172),(-.295,.187,1.197),(-.163,.393,1.189),(-.071,.466,1.181)]
+    halo=left+[(0,.48,1.178)]+[(-x,y,z) for x,y,z in left[::-1]]
+    tube(halo,.032,C,22,8)
+    tube([(x,y,z+.03) for x,y,z in halo[1:-1]],.005,Y,10,6)
     # FIA style halo, center blade can be faded in driver view.
     joint('HaloPost')
     tube([(0,.424,.706,.026),(0,.442,.814,.016),(0,.474,1.10,.017),(0,.479,1.182,.033)],.017,C,18,7,aspect=.75)
-    joint('Exterior')
-    ell((0,-.346,.902),(.176,.185,.19),Y,n=40,k=24)
-    ell((0,-.269,.938),(.177,.133,.079),'Glass',n=40,k=16)
-    ring((0,-.346,.982),.159,.01,L,48,8,'z')
-    block((0,-.46,1.079),(.099,.139,.028),P)
+    skin([(.353,0,.748,.026,.021),(.411,0,.758,.045,.021),(.46,0,.78,.025,.011)],C,18,3,.6)
+    for s in both:
+        disk((s*.029,.404,.778),.005,.004,M,8,'z')
+    use('Coachwork')
+    # Roof-mounted camera beam with a tapered pedestal and rear antenna.
+    rod((0,-.736,1.115),(0,-.741,1.203),.023,C,12)
+    block((0,-.731,1.202),(.257,.065,.035),Y,b=.014,k=5)
+    for s in both:
+        disk((s*.087,-.698,1.201),.014,.008,B,18,'y')
+    tube([(-.054,-.899,1.019,.007),(-.054,-.927,1.154,.002)],.004,C,8)
 def steering():
     # Local wheel plane faces the driver. The whole assembly rotates about local Y.
     joint('Column',(eyex,steery,steerz),rot=(radians(-13),0,0))
@@ -212,6 +245,9 @@ def steering():
             c=['ButtonRed','ButtonGreen','Yellow','Ice','Ceramic'][i if s==1 else 4-i]
             disk((s*x,-.024,z),.013,.013,B,22,'y')
             disk((s*x,-.034,z),.009,.008,c,21,'y')
+            ring((s*x,-.031,z),.0106,.00125,S,22,6,'y')
+            mark=(['N','+','P','L','-'] if s<0 else ['R','D','M','+','-'])[i]
+            label(mark,(s*x,-.03825,z),.0104,B)
         for i in [-1,1]:
             disk((s*.078,-.032,.008+i*.047),.004,.003,M,10,'y')
             disk((s*.078,-.034,.008+i*.047),.002,.001,B,6,'y')
@@ -249,14 +285,26 @@ def steering():
         lathe((0,0,0),[(.033,.044),(.038,.045)],P,28,'y')
         lathe((0,0,0),[(.064,.047),(.067,.051),(.085,.051),(.089,.05)],Y,28,'y')
         lathe((0,0,0),[(.123,.052),(.127,.053)],P,24,'y')
+        # Stitched reinforcement, wrist closure and a repeated woven motif.
+        for a in [0,pi*.5,pi,pi*1.5]:
+            for shift in [-.036,.036]:
+                b=a+shift
+                tube([(r*cos(b),d,-r*sin(b)) for d,r in [(.016,.04),(.035,.044),(.061,.045),(.104,.049),(.137,.054),(.183,.059)]],.0009,'Alcantara',5)
+            for j in [-1,1]:
+                tube([(.0515*cos(b),d,-.0515*sin(b)) for b,d in [(a+.24,.079+j*.003),(a+.054,.073+j*.003),(a-.16,.079+j*.003)]],.0015,'Shell',5,3)
+        for y,r in [(.065,.05),(.089,.051)]:
+            ring((0,y,0),r,.0015,B,29,5,'y')
         use('Gloves')
     joint('Interior')
     for s in both:
         ell((eyex+s*.113,eyey+.217,steerz-.202),(.096,.274,.101),'Alcantara',(.15,0,0),n=25,k=15)
 if F:formula()
 else:
+    exec((ROOT/'tools'/'blender'/'glazing.py').read_text())
     exec((ROOT/'tools'/'blender'/'saloon.py').read_text())
     saloon()
+exec((ROOT/'tools'/'blender'/'driver.py').read_text())
+occupant()
 exec((ROOT/'tools'/'blender'/'livery.py').read_text())
 steering()
 export(ID)

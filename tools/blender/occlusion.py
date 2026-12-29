@@ -64,7 +64,7 @@ def bake_vehicle():
             blockers.update(o for key,obs in groups.items() if key.startswith(('front-','rear-')) for o in obs)
         if group=='cabin':
             blockers.update(o for o in groups['body'] if o.parent.name=='Coachwork')
-        blockers={o for o in blockers if o.active_material.name not in {'Lamp','Pin','Flash','Mirror','Ruby'}}
+        blockers={o for o in blockers if o.active_material.name not in {'Lamp','Pin','Flash','Mirror','Ruby','Window'}}
         small=group.startswith('Sleeve') or group=='controls'
         for ob,vis in occlusion(objects,blockers,56,.00065 if small else .0021,.085 if small else .32):
             shade=.27+.73*vis**1.5

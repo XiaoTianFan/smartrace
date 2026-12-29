@@ -29,6 +29,12 @@ def saloon():
         # spanning the footwell and intersecting the driver's knees.
         joint('Exterior')
         grid(rows,L,reverse=s<0)
+        # Close the full outline at each end. The sculpted bumpers, lights
+        # and intake overlap these caps, including the raised hatch belt line.
+        for end,k in [(rows[0],-1),(rows[-1],1)]:
+            pts=[*end,(0,end[0][1],sill-.002)]
+            face=list(range(len(pts)))
+            mesh(pts,[face if k==s else face[::-1]],L,False)
         joint('Interior')
         grid([row for row in rows if row[0][1]>(.70 if H else .48)],L,reverse=s<0)
         use('Coachwork')
@@ -67,9 +73,10 @@ def saloon():
     skin([(nose-.401,0,.326,X*.87,.209),(nose-.225,0,.316,X*.943,.228),(nose-.037,0,.314,X*.849,.196),(nose+.005,0,.303,X*.737,.173)],L,52,5,.41)
     skin([(nose-.565,0,.091,X*.984,.039),(nose-.165,0,.081,X*1.01,.032),(nose+.052,0,.08,X*.913,.027),(nose+.143,0,.074,X*.45,.026)],C,32,4,.32)
     ell((0,nose+.008,.302),(.492,.043,.154),B,n=36,k=16,power=.46)
+    tube([(.495*sgn(cos(a*pi/32),.49),nose+.039,.304+.156*sgn(sin(a*pi/32),.49)) for a in range(64)],.008,C if H else S,9,1,True)
     for i in range(-10,11):
-        if H:block((0,nose+.048,.30+i*.011),(.862,.007,.004),S,b=0)
-        else:block((i*.043,nose+.046,.305),(.011,.014,.25-.027*(i/10)**6),S,(0,-i*.012,0),.003)
+        if H:block((0,nose+.055,.30+i*.011),(.862,.007,.004),S,b=0)
+        else:block((i*.043,nose+.054,.305),(.011,.014,.25-.027*(i/10)**6),S,(0,-i*.012,0),.003)
     for s in both:
         ell((s*.658,nose-.031,.236),(.161,.055,.113),B,power=.54)
         for j in range(3):block((s*.656,nose+.017,.172+.061*j),(.25,.023,.014),C,(0,s*.066,0),.003)
@@ -90,6 +97,8 @@ def saloon():
     skin([(tail-.018,0,.443,X*.79,.221),(tail+.071,0,.434,X*.94,.255),(tail+.21,0,.405,X*.96,.242),(tail+.42,0,.371,X*.89,.215)],L,40,6,.31)
     block((0,tail-.005,.236),(X*1.69,.186,.231),C,b=.063)
     block((0,tail-.088,.171),(X*1.44,.171,.146),B,b=.026)
+    block((0,tail-.17,.121),(X*1.49,.314,.022),C,(.107,0,0),.01)
+    block((0,tail-.083,.335),(1.216,.04,.025),B,b=.008)
     for n in range(-4,5):block((n*.14,tail-.082,.155),(.016,.471,.144),C,(.14,0,0))
     block((0,tail-.113,.317),(.119,.022,.065),'Ruby')
     for s in both:
@@ -98,37 +107,35 @@ def saloon():
             tube([(s*x,tail-.073+(x-.5)*.06,(.555 if not H else .61)+.051*j+(x-.36)*.092) for x in [.395,.457,.655,.764]],.014,'Ruby',12,4)
         lathe((s*.716,tail-.132,.253),[(-.05,.059),(-.052,.071),(.205,.071),(.205,.059)],M,36,'y')
         disk((s*.716,tail-.14,.253),.06,.016,B,24,'y')
-    label('S M A R T P L A Y',(0,tail-.03,.561),.047,P)
+    label('S M A R T P L A Y',(0,tail-.03,.565),.059,P)
+    block((0,tail-.039,.421),(.401,.012,.092),B,b=.005)
+    label('CIRCUIT   LAB',(0,tail-.047,.423),.052,'Shell')
+    for s in both:
+        rod((s*.169,tail-.142,.18),(s*.291,tail-.257,.127),.011,S,8)
+    for x in [.284,.304,.324]:
+        block((x,tail-.036,.454),(.011,.012,.084),Y,(0,.235,0),.003)
     # Wrap-around cabin. Separate exterior glass avoids looking through a second opaque shell.
     windshield=.921 if H else .701
-    roofFront=.162 if H else -.079;roofRear=-1.254 if H else -.953
-    rearFoot=-1.672 if H else -1.842
+    roofFront=.162 if H else -.079;roofRear=-1.421 if H else -1.024
+    rearFoot=-1.832 if H else -1.89
     top=1.382 if H else 1.296
     roofW=X*(.794 if H else .67)
-    joint('Exterior')
-    skin([(rearFoot,0,.773,X*.816,.048),(roofRear,0,1.029,roofW+.037,top-1.01),(roofFront,0,1.031,roofW+.031,top-1.024),(windshield,0,.801,X*.815,.051)],'Glass',44,9,.36)
-    # Painted roof with a smooth arc over the windshield corners.
-    skin([(roofRear-.16,0,top-.035,roofW*.91,.028),(roofRear,0,top,roofW+.01,.045),((roofFront+roofRear)/2,0,top+.036,roofW,.046),(roofFront,0,top,roofW,.032),(roofFront+.088,0,top-.032,roofW*.95,.022)],L,34,8,.48)
-    for s in both:
-        tube([(s*(X*.783),windshield,.782),(s*(roofW+.045),roofFront+.096,top-.038),(s*roofW,roofFront,top),(s*roofW,roofRear,top),(s*(roofW+.035),roofRear-.11,top-.04),(s*(X*.805),rearFoot,.779)],.036,L,12,5)
-        tube([(s*roofW,roofRear+.183,top),(s*(X*.81),roofRear+.155,.779)],.046,C,10)
-        tube([(s*(X*.842),windshield,.776),(s*(X*.865),-.213,.798),(s*(X*.842),rearFoot,.774)],.019,L,10,6)
-        for z in [.03,-.03]:
-            tube([(s*(roofW+.033),roofRear-.058,top+z),(s*(X*.87),rearFoot-.163,.774+z)],.048,L,11)
-    # Window seals and side glass edging follow the pillars.
-        tube([(s*(X*.801),windshield-.067,.812),(s*(roofW+.055),roofFront+.032,top-.054),(s*(roofW+.04),roofRear+.06,top-.051),(s*(X*.813),rearFoot+.153,.808)],.014,C,9,5)
-    tube([(-roofW,roofFront+.053,top-.028),(0,roofFront+.092,top-.017),(roofW,roofFront+.053,top-.028)],.026,L,13,8)
+    canopy(windshield,roofFront,roofRear,rearFoot,top,roofW)
     # Big rear aerofoil. Uprights carry straight into the deck.
     use('Coachwork')
     wingZ=1.314 if H else 1.154;wingY=tail-.032
     for s in both:
-        base=(s*.514,tail+.252,top-.04) if H else (s*.474,tail+.308,.723)
-        tube([base,(s*.468,tail+.129,wingZ-.099),(s*.466,wingY,wingZ)],.039,C,10,5,aspect=.34)
+        base=(s*.514,roofRear-.031,top-.017) if H else (s*.474,tail+.308,.723)
+        if H:
+            tube([base,(s*.511,roofRear-.242,top+.03),(s*.509,wingY+.107,wingZ+.04),(s*.508,wingY,wingZ)],.035,C,10,5,aspect=.41)
+        else:
+            tube([base,(s*.468,tail+.129,wingZ-.099),(s*.466,wingY,wingZ)],.039,C,10,5,aspect=.34)
         block((s*(X-.072),wingY,wingZ-.021),(.025,.333,.222),L,(.16,0,0),.011)
         block((s*(X-.072),wingY,wingZ+.079),(.03,.331,.027),Y,(.16,0,0))
         tube([(s*(X*.737),.301,.81),(s*(X*.96),.238,.886),(s*(X+.027),.196,.933)],.026,C,10,5)
         ell((s*(X+.034),.227,.949),(.137,.11,.072),L,power=.76)
-        block((s*(X+.034),.132,.945),(.211,.022,.086),'Mirror',(0,0,s*.166),.011)
+        block((s*(X+.033),.121,.945),(.229,.03,.102),C,(0,0,-s*.208),.013)
+        block((s*(X+.029),.104,.945),(.208,.009,.084),'Mirror',(0,0,-s*.208),.004)
     wing(0,wingY,wingZ,2*X-.14,.283,.028,C,0,.013,-.029)
     wing(0,wingY-.109,wingZ+.041,2*X-.14,.066,.012,Y)
     # Driver-only trim with padded tubular roll cage, split dash, vents and toggles.
@@ -137,7 +144,9 @@ def saloon():
     block((0,eyey,.0+ceiling),(w,.947,.054),'Alcantara',b=.021)
     block((0,eyey+.369,ceiling-.03),(w,.138,.064),C,b=.03)
     for s in both:
-        foot=(s*(X*.786),windshield-.082,.832)
+        foot=(s*(X*.81),windshield-.04,.734)
+        block((s*X*.784,windshield-.099,.82),(.144,.208,.128),'Alcantara',b=.042)
+        tube([(s*X*.736,windshield-.121,.835),(s*X*.764,windshield-.147,.905),(s*X*.761,windshield-.2,.953)],.024,C,12,4)
         p=(s*(X*.69),eyey+.361,ceiling-.036)
         tube([foot,p],.047,'Alcantara',16)
         tube([(s*X*.828,windshield-.199,.665),(s*X*.714,eyey+.281,ceiling-.096),(s*X*.667,eyey+.165,ceiling-.04),(s*X*.74,eyey-.386,ceiling-.015)],.027,S,16,6)
@@ -149,10 +158,16 @@ def saloon():
     rod((-.652,eyey+.272,ceiling-.069),(.752,eyey+.272,ceiling-.069),.025,S)
     # Upper windscreen dark sun strip and cross-car reinforcement.
     tube([(-.706,eyey+.466,ceiling-.081),(-.407,eyey+.49,ceiling-.085),(.0,eyey+.5,ceiling-.086),(.711,eyey+.466,ceiling-.081)],.029,C,12,7)
-    # Rear-view mirror mount.
-    rod((.031,eyey+.47,ceiling-.083),(.014,eyey+.437,ceiling-.139),.013,C)
-    block((.015,eyey+.444,ceiling-.142),(.259,.043,.083),C,b=.017)
-    block((.015,eyey+.422,ceiling-.142),(.234,.007,.066),'Mirror',(0,0,-.096),.003)
+    # Headliner closes the sun strip. Tilt the mirror glass and its surround
+    # together, with a constant offset along the assembly's local normal.
+    block((0,eyey+.473,ceiling-.018),(1.48,.085,.128),'Alcantara',b=.016)
+    center=(eyex+.283,eyey+.512,eyez+.114)
+    x,y,z=center
+    rod((x,eyey+.47,ceiling-.083),(x,y,z+.032),.013,C)
+    block(center,(.261,.036,.086),C,(0,0,-.177),.015)
+    block((x-.0039,y-.0218,z),(.239,.007,.068),'Mirror',(0,0,-.177),.003)
+    for s in both:
+        disk((x+s*.124-.0035,y-.02-s*.022,z),.003,.003,S,9,'y')
     q=steery+.236;z=steerz-.034
     block((0,q+.054,z-.406),(w*.903,.412,.548),'Alcantara',b=.055)
     block((0,eyey+.28,.197),(w*.902,1.61,.112),C,b=.035)
@@ -164,19 +179,26 @@ def saloon():
     block((0,q+.031,z+.029),(w*.918,.026,.008),Y,b=.002)
     block((eyex,q,z+.047),(.471,.2,.157),C,b=.068,k=7)
     block((eyex,q-.092,z+.026),(.315,.056,.136),B,b=.02)
-    for i in range(16):
-        block((eyex+(i-7.5)*.016,q-.124,z+.073),(.012,.008,.008),['ButtonGreen','Yellow','ButtonRed'][min(i//6,2)],b=.002)
+    joint('DashLeds',(eyex,q-.13,z+.073),'Interior')
+    for i in range(15):
+        block(((i-7)*.016,.007,0),(.014,.009,.011),B,b=.002)
+    use('Interior')
     for x in [-.672,.446,.646]:
         disk((x,q-.011,z-.043),.069,.088,B,36,'y')
         ring((x,q-.058,z-.043),.064,.006,S,36,8,'y')
         for i in range(-3,4):
             block((x,q-.058,z-.043+i*.014),(.114-.006*i*i,.009,.005),S,b=.001)
-    block((.058,q-.022,z-.147),(.254,.082,.331),C,(-.22,0,0),.021)
+    # Flush switches on an inclined carbon centre console.
+    block((.058,q-.038,z-.147),(.254,.079,.34),C,(-.22,0,0),.018)
+    rows=[('PIT','RAD','ABS','IGN'),('WIP','FAN','AUX','MAP'),('FUEL','DEM','TC','DRK'),('LIM','NAV','RST','REV'),('OIL','AIR','RUN','OFF')]
     for j in range(5):
         for i in range(4):
-            x=.058+(i-1.5)*.053;zz=z-.026-j*.052
-            disk((x,q-.048-.012*j,zz),.021,.04,B,22,'y')
-            disk((x,q-.071-.012*j,zz),.014,.014,['ButtonRed','Yellow','Ice','ButtonGreen',M][(i+j)%5],22,'y')
+            x=.058+(i-1.5)*.057;zz=z-.022-j*.061
+            y=q-.083-.0135*j
+            disk((x,y,zz),.018,.014,B,20,'y')
+            ring((x,y-.007,zz),.015,.0018,S,18,6,'y')
+            disk((x,y-.009,zz),.012,.009,['ButtonRed','Yellow','Ice','ButtonGreen',M][(i+j)%5],18,'y')
+            label(rows[j][i],(x,y-.005,zz+.024),.012,'Shell',(pi/2-.22,0,0))
     block((.058,eyey+.482,.475),(.304,1.223,.196),C,b=.031)
     rod((.012,eyey+.447,.539),(.022,eyey+.379,z-.14),.018,M)
     ell((.022,eyey+.379,z-.14),(.036,.035,.052),D,n=24,k=11)

@@ -1,0 +1,60 @@
+"""Open every shipped source in Blender and validate its links and cameras.
+Run at repository root with blender -b --python-exit-code 2 -P tools/blender/check_scenes.py
+"""
+from pathlib import Path
+import bpy as b
+import json, math
+root=Path(__file__).resolve().parents[2]
+catalog=json.loads((root/'src'/'data'/'optimized-setups.json').read_text())['records']
+def files(folder,field,webfolder):
+    expected=set(row[field] for row in catalog)
+    assert {p.stem for p in folder.glob('*.blend')}==expected,folder
+    web=root/'public'/'drive'/webfolder
+    assert {p.stem for p in web.glob('*.glb')}==expected,web
+    for item in sorted(expected):
+        b.ops.wm.open_mainfile(filepath=str(folder/(item+'.blend')),load_ui=False)
+        yield item
+
+count=0
+sources=0
+for name in files(root/'models','vehicleId','models'):
+    frame=b.data.objects['Frame']
+    assert name==frame['profile']
+    assert len(b.data.scenes)==2
+    assert len(b.data.cameras)==5
+    for scene in b.data.scenes:
+        assert scene.camera is not None
+        assert len(scene.objects)>60
+        assert all(math.isfinite(v) for v in scene.camera.location)
+    for ob in ['Steering','Column','RimOutside','LCD','Gloves','SleeveL','SleeveR','Coachwork','Exterior','Interior']:
+        assert ob in b.data.objects,ob
+    for material in ['Flash','Lacquer','Pin','Carbon','Leather','Tyre']:
+        assert b.data.materials[material].users>0,material
+    assert name=='aeroFormula' or b.data.materials['Window'].users
+    sources+=1
+    print('Validated',name,'two scenes, five cameras',flush=True)
+
+for name in files(root/'models'/'circuits','trackId','circuits'):
+    scene=b.context.scene
+    assert scene.camera and scene.world and scene.world.use_nodes
+    assert b.data.objects['Circuit']['layout']==name
+    assert len(b.data.cameras)>=4
+    assert scene.camera.name.startswith('00a')
+    for cam in [o for o in scene.objects if o.type=='CAMERA']:
+        assert all(math.isfinite(v) for v in [*cam.location,*cam.rotation_euler])
+        if cam.name.startswith('00b'):
+            assert cam.data.type=='ORTHO'
+        else:
+            assert 0<=cam['station_m']<b.data.objects['Circuit']['lengthM']
+    assert b.data.objects['Drive'].data.uv_layers.get('UV1')
+    assert b.data.objects['Tree lines'].data.uv_layers.get('UV0')
+    images=[tex for tex in b.data.images if tex.source=='FILE' and tex.filepath]
+    assert len(images)>=10
+    for tex in images:
+        p=Path(b.path.abspath(tex.filepath)).resolve()
+        assert tex.filepath.startswith('//../../public/drive/'),tex.filepath
+        assert p.is_file() and p.is_relative_to(root/'public'/'drive'),p
+    sources+=1
+    count+=len(b.data.cameras)
+    print('Validated',name,len(images),'images',len(b.data.cameras),'cameras',flush=True)
+print('Ready',sources,'sources,',count,'circuit cameras',flush=True)
