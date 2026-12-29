@@ -1,0 +1,124 @@
+{
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "massKg": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "widthM": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "wheelPowerKw": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "maxDriveForceN": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "maxBrakeDecelMps2": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "frictionCoefficient": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "dragCoefficientAreaM2": {
+      "type": "number",
+      "minimum": 0
+    },
+    "downforceCoefficientAreaM2": {
+      "type": "number",
+      "minimum": 0
+    },
+    "rollingResistanceCoefficient": {
+      "type": "number",
+      "minimum": 0
+    },
+    "maxSpeedKph": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "driveGripFraction": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "description": "Usable fraction of driven-axle residual combined grip when CG/distribution fields are present. Legacy profiles retain the aggregate total-grip convention."
+    },
+    "drivetrain": {
+      "enum": [
+        "FWD",
+        "RWD",
+        "AWD"
+      ]
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "wheelbaseM": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Wheelbase in meters for longitudinal load transfer and no-slip steering. Optional for legacy v1 profiles; missing steering value resolves to 2.7 m."
+    },
+    "steeringRatio": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Steering-wheel angle divided by equivalent road-wheel angle. Optional for legacy v1 profiles; missing value resolves to 14:1."
+    },
+    "cgHeightM": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1.2,
+      "description": "CG height above the road contact plane. Optional v1 extension; CG, wheelbase and static front fraction jointly enable axle-load traction."
+    },
+    "staticFrontWeightFraction": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 1,
+      "description": "Fraction of static level-road normal load at the front axle."
+    },
+    "frontAeroFraction": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "exclusiveMaximum": 1,
+      "description": "Front share of downforce. If omitted, the static front fraction is used."
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "description",
+    "massKg",
+    "widthM",
+    "wheelPowerKw",
+    "maxDriveForceN",
+    "maxBrakeDecelMps2",
+    "frictionCoefficient",
+    "dragCoefficientAreaM2",
+    "downforceCoefficientAreaM2",
+    "rollingResistanceCoefficient",
+    "maxSpeedKph",
+    "driveGripFraction",
+    "drivetrain",
+    "assumptions"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://smartrace.xiaotianfanx.com/schema/vehicle.v1.schema.json",
+  "title": "Smartplay vehicle profile v1",
+  "description": "Transparent quasi-static vehicle force model with optional axle load transfer. Wheel power is net at wheels; no game telemetry calibration. Optional axle and steering fields are additive v1 extensions.",
+  "additionalProperties": false
+}

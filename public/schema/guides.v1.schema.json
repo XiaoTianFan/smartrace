@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://smartrace.xiaotianfanx.com/schema/guides.v1.schema.json",
+  "title": "Smartplay direction-specific turn guides v1",
+  "description": "The raw TURN_GUIDES catalog: track ID to direction pair to stable physical corner ID. Text records geometry-based study hypotheses, not telemetry or guaranteed pedal instructions.",
+  "type": "object",
+  "propertyNames": {
+    "allOf": [
+      {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9_.:-]{1,160}$"
+      },
+      {
+        "not": {
+          "enum": [
+            "__proto__",
+            "constructor",
+            "prototype"
+          ]
+        }
+      }
+    ]
+  },
+  "additionalProperties": {
+    "$ref": "#/$defs/directionPair"
+  },
+  "$defs": {
+    "turnGuide": {
+      "type": "object",
+      "properties": {
+        "entry": {
+          "type": "string",
+          "minLength": 1
+        },
+        "apex": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gain": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "entry",
+        "apex",
+        "exit",
+        "gain"
+      ],
+      "additionalProperties": false
+    },
+    "cornerGuides": {
+      "type": "object",
+      "propertyNames": {
+        "allOf": [
+          {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_.:-]{1,80}$"
+          },
+          {
+            "not": {
+              "enum": [
+                "__proto__",
+                "constructor",
+                "prototype"
+              ]
+            }
+          }
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/turnGuide"
+      }
+    },
+    "directionPair": {
+      "type": "object",
+      "properties": {
+        "forward": {
+          "$ref": "#/$defs/cornerGuides"
+        },
+        "reverse": {
+          "$ref": "#/$defs/cornerGuides"
+        }
+      },
+      "required": [
+        "forward",
+        "reverse"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

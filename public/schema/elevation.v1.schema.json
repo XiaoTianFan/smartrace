@@ -1,0 +1,218 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://smartrace.xiaotianfanx.com/schema/elevation.v1.schema.json",
+  "title": "Smartplay registered elevation profile v1",
+  "description": "Self-contained vertical profile for an exact track layout. Registration is declared by the importer and not independently verified by this application. Semantic checks validate ID/length match, station order, interval coverage and plausible grade. Templates with verified:false are intentionally not importable.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "smartplay-elevation"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "trackId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "canonicalLengthM": {
+      "type": "number",
+      "exclusiveMinimum": 30
+    },
+    "samples": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 100000,
+      "items": {
+        "type": "object",
+        "properties": {
+          "u": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMaximum": 1
+          },
+          "elevationM": {
+            "type": "number",
+            "minimum": -12000,
+            "maximum": 12000
+          }
+        },
+        "required": [
+          "u",
+          "elevationM"
+        ],
+        "additionalProperties": false
+      },
+      "prefixItems": [
+        {
+          "allOf": [
+            {
+              "type": "object",
+              "properties": {
+                "u": {
+                  "type": "number",
+                  "minimum": 0,
+                  "exclusiveMaximum": 1
+                },
+                "elevationM": {
+                  "type": "number",
+                  "minimum": -12000,
+                  "maximum": 12000
+                }
+              },
+              "required": [
+                "u",
+                "elevationM"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "properties": {
+                "u": {
+                  "const": 0
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "datum": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "enum": [
+                "orthometric",
+                "ellipsoidal",
+                "local"
+              ]
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "type",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "quality": {
+          "enum": [
+            "surveyed",
+            "estimated"
+          ]
+        },
+        "registration": {
+          "type": "object",
+          "properties": {
+            "method": {
+              "enum": [
+                "surveyed-stations",
+                "georeferenced-centerline",
+                "manual-stations"
+              ]
+            },
+            "verified": {
+              "const": true
+            },
+            "notes": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "method",
+            "verified",
+            "notes"
+          ],
+          "additionalProperties": false
+        },
+        "resolutionM": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "verticalAccuracyM": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "datum",
+        "quality",
+        "registration"
+      ],
+      "additionalProperties": false
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/sourceProvenance"
+      }
+    }
+  },
+  "required": [
+    "format",
+    "schemaVersion",
+    "trackId",
+    "canonicalLengthM",
+    "samples",
+    "metadata",
+    "sources"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "sourceProvenance": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "accessed": {
+          "type": "string"
+        },
+        "supports": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "layout",
+              "length",
+              "direction",
+              "corners",
+              "width",
+              "elevation",
+              "banking",
+              "distance-boards"
+            ]
+          },
+          "contains": {
+            "const": "elevation"
+          }
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "url",
+        "accessed",
+        "supports"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

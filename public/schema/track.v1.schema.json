@@ -1,0 +1,463 @@
+{
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "shortName": {
+      "type": "string"
+    },
+    "country": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "canonicalDirection": {
+      "enum": [
+        "clockwise",
+        "counterclockwise"
+      ]
+    },
+    "lengthM": {
+      "type": "number",
+      "exclusiveMinimum": 30
+    },
+    "centerline": {
+      "type": "array",
+      "minItems": 8,
+      "items": {
+        "$ref": "#/$defs/centerlineSample"
+      },
+      "prefixItems": [
+        {
+          "allOf": [
+            {
+              "$ref": "#/$defs/centerlineSample"
+            },
+            {
+              "properties": {
+                "u": {
+                  "const": 0
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "corners": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/corner"
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/sourceProvenance"
+      }
+    },
+    "quality": {
+      "$ref": "#/$defs/quality"
+    },
+    "modelNotes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "distanceBoards": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/distanceBoard"
+      },
+      "description": "Omitted: conventional modeled boards. Empty: no boards. Otherwise: authored boards only, separately for each direction."
+    },
+    "elevationProfile": {
+      "$ref": "https://smartrace.xiaotianfanx.com/schema/elevation.v1.schema.json"
+    },
+    "georeference": {
+      "$ref": "#/$defs/georeference"
+    },
+    "timingSectors": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {
+        "$ref": "#/$defs/timingSector"
+      },
+      "description": "Optional full-lap partition using canonical track stations. Runtime checks require contiguous coverage with unique IDs. Study splits must be labeled estimated, not official."
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "shortName",
+    "country",
+    "description",
+    "canonicalDirection",
+    "lengthM",
+    "centerline",
+    "corners",
+    "sources",
+    "quality",
+    "modelNotes"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://smartrace.xiaotianfanx.com/schema/track.v1.schema.json",
+  "title": "Smartplay track definition v1",
+  "description": "Canonical geometry and stable physical corner identity. Local SI coordinates. Simulator-specific provenance belongs in source notes; reconstructed geometry must retain its quality label. The first sample has u=0. Strict ordering, unique corner IDs and circular apex containment are semantic checks performed by the engine.",
+  "additionalProperties": false,
+  "$defs": {
+    "centerlineSample": {
+      "type": "object",
+      "properties": {
+        "u": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1,
+          "description": "Canonical normalized distance; sorted; final duplicate point omitted."
+        },
+        "x": {
+          "type": "number",
+          "description": "Local Cartesian meters, x right/east."
+        },
+        "y": {
+          "type": "number",
+          "description": "Local Cartesian meters, y up/north."
+        },
+        "elevationM": {
+          "type": "number"
+        },
+        "widthLeftM": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "widthRightM": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "bankDeg": {
+          "type": "number",
+          "description": "Left edge lower is positive in canonical travel direction."
+        }
+      },
+      "required": [
+        "u",
+        "x",
+        "y",
+        "elevationM",
+        "widthLeftM",
+        "widthRightM",
+        "bankDeg"
+      ],
+      "additionalProperties": false
+    },
+    "corner": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string"
+        },
+        "startU": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "apexU": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "endU": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "handedness": {
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "hairpin",
+            "slow",
+            "medium",
+            "fast",
+            "kink"
+          ]
+        },
+        "linkedGroup": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "sourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "startU",
+        "apexU",
+        "endU",
+        "handedness"
+      ],
+      "additionalProperties": false
+    },
+    "sourceProvenance": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "accessed": {
+          "type": "string"
+        },
+        "supports": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "layout",
+              "length",
+              "direction",
+              "corners",
+              "width",
+              "elevation",
+              "banking",
+              "distance-boards"
+            ]
+          }
+        },
+        "notes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "url",
+        "accessed",
+        "supports"
+      ],
+      "additionalProperties": false
+    },
+    "quality": {
+      "type": "object",
+      "properties": {
+        "geometry": {
+          "enum": [
+            "surveyed",
+            "traced",
+            "estimated",
+            "flat-assumption"
+          ]
+        },
+        "width": {
+          "enum": [
+            "surveyed",
+            "traced",
+            "estimated",
+            "flat-assumption"
+          ]
+        },
+        "elevation": {
+          "enum": [
+            "surveyed",
+            "traced",
+            "estimated",
+            "flat-assumption"
+          ]
+        },
+        "banking": {
+          "enum": [
+            "surveyed",
+            "traced",
+            "estimated",
+            "flat-assumption"
+          ]
+        }
+      },
+      "required": [
+        "geometry",
+        "width",
+        "elevation",
+        "banking"
+      ],
+      "additionalProperties": false
+    },
+    "distanceBoard": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cornerId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "direction": {
+          "enum": [
+            "forward",
+            "reverse"
+          ]
+        },
+        "distanceM": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "side": {
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "canonicalU": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "quality": {
+          "enum": [
+            "surveyed",
+            "estimated"
+          ]
+        },
+        "sourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "id",
+        "cornerId",
+        "direction",
+        "distanceM",
+        "quality"
+      ],
+      "additionalProperties": false
+    },
+    "georeference": {
+      "type": "object",
+      "properties": {
+        "horizontalCrs": {
+          "type": "string",
+          "minLength": 1
+        },
+        "localToProjected": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "items": {
+            "type": "number"
+          },
+          "description": "Affine coefficients [a,b,c,d,tx,ty]: east=a*x+b*y+tx; north=c*x+d*y+ty."
+        },
+        "registration": {
+          "enum": [
+            "surveyed",
+            "estimated"
+          ]
+        },
+        "accuracyM": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "sourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "required": [
+        "horizontalCrs",
+        "localToProjected",
+        "registration",
+        "sourceIds"
+      ],
+      "additionalProperties": false
+    },
+    "timingSector": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "startU": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "endU": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "quality": {
+          "enum": [
+            "surveyed",
+            "traced",
+            "estimated"
+          ]
+        },
+        "sourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "startU",
+        "endU",
+        "quality"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

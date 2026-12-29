@@ -1,0 +1,2872 @@
+{
+  "trackId": "istanbul-gp",
+  "dataset": "Copernicus DEM GLO-30 Public,2021release",
+  "quality": "estimated",
+  "datum": "EGM2008 orthometric heights,EPSG:3855; do not describe as local surveyed road heights",
+  "horizontalDatum": "WGS84,EPSG:4326",
+  "source": {
+    "id": "istanbul-copernicus-glo30",
+    "title": "Copernicus Digital Elevation Model GLO-30,2021release via AWS Open Data",
+    "url": "https://registry.opendata.aws/copernicus-dem/",
+    "tileUrl": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N40_00_E029_00_DEM/Copernicus_DSM_COG_10_N40_00_E029_00_DEM.tif",
+    "tileFile": "Copernicus_DSM_COG_10_N40_00_E029_00_DEM.tif",
+    "tileSha256": "825c5cbb1dc27aca11a4229436490e6591d7e5fb646db6a45ce71c817d8eca96",
+    "accessed": "2026-11-16",
+    "specificationUrl": "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM",
+    "licenseUrl": "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf",
+    "notice": "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved"
+  },
+  "raster": {
+    "crs": "EPSG:4326",
+    "transform": [
+      0.0002777777777777778,
+      0.0,
+      28.999861111111112,
+      0.0,
+      -0.0002777777777777778,
+      41.00013888888889,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "widthPx": 3600,
+    "heightPx": 3600,
+    "bounds": [
+      28.999861111111112,
+      40.00013888888889,
+      29.999861111111112,
+      41.00013888888889
+    ],
+    "resolutionDegrees": [
+      0.0002777777777777778,
+      0.0002777777777777778
+    ],
+    "nodata": null,
+    "tags": {
+      "AREA_OR_POINT": "Point"
+    },
+    "bandTags": {},
+    "sampleWindow": {
+      "colOffset": 1439,
+      "rowOffset": 132,
+      "width": 66,
+      "height": 45
+    }
+  },
+  "sampling": {
+    "method": "Bilinear interpolation of native raster cells at20m intervals along the unmodified source geographic polyline; unsmoothed. Nearest-cell values retained for auditing.",
+    "nativeResolutionM": 30,
+    "sampleSpacingM": 19.97445493785678,
+    "pathLengthM": 5313.205013469904,
+    "sourceOrigin": [
+      29.406152,
+      40.952131
+    ],
+    "sourceCoordinatesFile": "tr-2005.geojson",
+    "controlLine": [
+      29.403723,
+      40.9517765
+    ],
+    "registration": "sourcePathU starts at the original GeoJSON first point, not the manifest control line. Root should register geographic coordinates directly onto final geometry.",
+    "corners": [
+      {
+        "id": "T1",
+        "sourcePathU": 0.050628111187900234,
+        "location": [
+          29.409149,
+          40.952798
+        ]
+      },
+      {
+        "id": "T2",
+        "sourcePathU": 0.08988729527846892,
+        "location": [
+          29.40916,
+          40.954591
+        ]
+      },
+      {
+        "id": "T3",
+        "sourcePathU": 0.1822170611661494,
+        "location": [
+          29.414586,
+          40.955771
+        ]
+      },
+      {
+        "id": "T4",
+        "sourcePathU": 0.21408902884749265,
+        "location": [
+          29.414921,
+          40.957185
+        ]
+      },
+      {
+        "id": "T5",
+        "sourcePathU": 0.2414526542133066,
+        "location": [
+          29.416592,
+          40.957272
+        ]
+      },
+      {
+        "id": "T6",
+        "sourcePathU": 0.2626887707988628,
+        "location": [
+          29.416507,
+          40.958224
+        ]
+      },
+      {
+        "id": "T7",
+        "sourcePathU": 0.3560185621983745,
+        "location": [
+          29.411585,
+          40.960464
+        ]
+      },
+      {
+        "id": "T8",
+        "sourcePathU": 0.4730838708453256,
+        "location": [
+          29.417336,
+          40.961831
+        ]
+      },
+      {
+        "id": "T9",
+        "sourcePathU": 0.616507206701843,
+        "location": [
+          29.409315,
+          40.961414
+        ]
+      },
+      {
+        "id": "T10",
+        "sourcePathU": 0.6354700727957341,
+        "location": [
+          29.40967,
+          40.960577
+        ]
+      },
+      {
+        "id": "T11",
+        "sourcePathU": 0.7321530550327067,
+        "location": [
+          29.407685,
+          40.956229
+        ]
+      },
+      {
+        "id": "T12",
+        "sourcePathU": 0.8745124023121942,
+        "location": [
+          29.400023,
+          40.952806
+        ]
+      },
+      {
+        "id": "T13",
+        "sourcePathU": 0.895531890416218,
+        "location": [
+          29.401037,
+          40.952397
+        ]
+      },
+      {
+        "id": "T14",
+        "sourcePathU": 0.9172788438222079,
+        "location": [
+          29.401016,
+          40.951405
+        ]
+      }
+    ]
+  },
+  "statistics": {
+    "minM": 108.4335,
+    "maxM": 148.7053,
+    "rangeM": 40.2718,
+    "closureDifferenceM": 0.0,
+    "maxRawGradePercent": 21.93201273140772
+  },
+  "samples": [
+    {
+      "longitude": 29.406152,
+      "latitude": 40.952131,
+      "elevationM": 131.4056,
+      "nearestCellElevationM": 128.5524,
+      "sourcePathUM": 0.0,
+      "sourcePathU": 0.0,
+      "pixelRow": 172.3284,
+      "pixelCol": 1462.1472
+    },
+    {
+      "longitude": 29.406383965,
+      "latitude": 40.952169833,
+      "elevationM": 131.2466,
+      "nearestCellElevationM": 129.2531,
+      "sourcePathUM": 19.9745,
+      "sourcePathU": 0.0037594,
+      "pixelRow": 172.1886,
+      "pixelCol": 1462.9823
+    },
+    {
+      "longitude": 29.40661593,
+      "latitude": 40.952208667,
+      "elevationM": 128.9571,
+      "nearestCellElevationM": 128.1319,
+      "sourcePathUM": 39.9489,
+      "sourcePathU": 0.0075188,
+      "pixelRow": 172.0488,
+      "pixelCol": 1463.8173
+    },
+    {
+      "longitude": 29.406847896,
+      "latitude": 40.9522475,
+      "elevationM": 131.103,
+      "nearestCellElevationM": 132.205,
+      "sourcePathUM": 59.9234,
+      "sourcePathU": 0.0112782,
+      "pixelRow": 171.909,
+      "pixelCol": 1464.6524
+    },
+    {
+      "longitude": 29.407079861,
+      "latitude": 40.952286334,
+      "elevationM": 133.4748,
+      "nearestCellElevationM": 132.205,
+      "sourcePathUM": 79.8978,
+      "sourcePathU": 0.01503759,
+      "pixelRow": 171.7692,
+      "pixelCol": 1465.4875
+    },
+    {
+      "longitude": 29.407311826,
+      "latitude": 40.952325167,
+      "elevationM": 133.863,
+      "nearestCellElevationM": 134.8669,
+      "sourcePathUM": 99.8723,
+      "sourcePathU": 0.01879699,
+      "pixelRow": 171.6294,
+      "pixelCol": 1466.3226
+    },
+    {
+      "longitude": 29.407543791,
+      "latitude": 40.952364001,
+      "elevationM": 132.7546,
+      "nearestCellElevationM": 131.2074,
+      "sourcePathUM": 119.8467,
+      "sourcePathU": 0.02255639,
+      "pixelRow": 171.4896,
+      "pixelCol": 1467.1576
+    },
+    {
+      "longitude": 29.407775757,
+      "latitude": 40.952402834,
+      "elevationM": 131.2944,
+      "nearestCellElevationM": 128.7543,
+      "sourcePathUM": 139.8212,
+      "sourcePathU": 0.02631579,
+      "pixelRow": 171.3498,
+      "pixelCol": 1467.9927
+    },
+    {
+      "longitude": 29.408007722,
+      "latitude": 40.952441668,
+      "elevationM": 129.9304,
+      "nearestCellElevationM": 127.6698,
+      "sourcePathUM": 159.7956,
+      "sourcePathU": 0.03007519,
+      "pixelRow": 171.21,
+      "pixelCol": 1468.8278
+    },
+    {
+      "longitude": 29.408239687,
+      "latitude": 40.952480501,
+      "elevationM": 129.4638,
+      "nearestCellElevationM": 129.5678,
+      "sourcePathUM": 179.7701,
+      "sourcePathU": 0.03383459,
+      "pixelRow": 171.0702,
+      "pixelCol": 1469.6629
+    },
+    {
+      "longitude": 29.408471652,
+      "latitude": 40.952519335,
+      "elevationM": 129.1434,
+      "nearestCellElevationM": 129.5678,
+      "sourcePathUM": 199.7445,
+      "sourcePathU": 0.03759398,
+      "pixelRow": 170.9304,
+      "pixelCol": 1470.4979
+    },
+    {
+      "longitude": 29.408703618,
+      "latitude": 40.952558168,
+      "elevationM": 127.9366,
+      "nearestCellElevationM": 129.1426,
+      "sourcePathUM": 219.719,
+      "sourcePathU": 0.04135338,
+      "pixelRow": 170.7906,
+      "pixelCol": 1471.333
+    },
+    {
+      "longitude": 29.408929008,
+      "latitude": 40.952611794,
+      "elevationM": 126.7739,
+      "nearestCellElevationM": 128.278,
+      "sourcePathUM": 239.6935,
+      "sourcePathU": 0.04511278,
+      "pixelRow": 170.5975,
+      "pixelCol": 1472.1444
+    },
+    {
+      "longitude": 29.409098271,
+      "latitude": 40.95272346,
+      "elevationM": 125.2589,
+      "nearestCellElevationM": 123.4518,
+      "sourcePathUM": 259.6679,
+      "sourcePathU": 0.04887218,
+      "pixelRow": 170.1955,
+      "pixelCol": 1472.7538
+    },
+    {
+      "longitude": 29.40912744,
+      "latitude": 40.952892227,
+      "elevationM": 123.194,
+      "nearestCellElevationM": 123.4518,
+      "sourcePathUM": 279.6424,
+      "sourcePathU": 0.05263158,
+      "pixelRow": 169.588,
+      "pixelCol": 1472.8588
+    },
+    {
+      "longitude": 29.409073713,
+      "latitude": 40.953066966,
+      "elevationM": 122.6131,
+      "nearestCellElevationM": 123.0341,
+      "sourcePathUM": 299.6168,
+      "sourcePathU": 0.05639098,
+      "pixelRow": 168.9589,
+      "pixelCol": 1472.6654
+    },
+    {
+      "longitude": 29.409017925,
+      "latitude": 40.953241382,
+      "elevationM": 121.4952,
+      "nearestCellElevationM": 121.0201,
+      "sourcePathUM": 319.5913,
+      "sourcePathU": 0.06015038,
+      "pixelRow": 168.331,
+      "pixelCol": 1472.4645
+    },
+    {
+      "longitude": 29.408962138,
+      "latitude": 40.953415799,
+      "elevationM": 120.5098,
+      "nearestCellElevationM": 121.0201,
+      "sourcePathUM": 339.5657,
+      "sourcePathU": 0.06390977,
+      "pixelRow": 167.7031,
+      "pixelCol": 1472.2637
+    },
+    {
+      "longitude": 29.408901447,
+      "latitude": 40.953589265,
+      "elevationM": 119.4163,
+      "nearestCellElevationM": 119.2729,
+      "sourcePathUM": 359.5402,
+      "sourcePathU": 0.06766917,
+      "pixelRow": 167.0786,
+      "pixelCol": 1472.0452
+    },
+    {
+      "longitude": 29.408845,
+      "latitude": 40.953763004,
+      "elevationM": 122.5572,
+      "nearestCellElevationM": 125.5975,
+      "sourcePathUM": 379.5146,
+      "sourcePathU": 0.07142857,
+      "pixelRow": 166.4532,
+      "pixelCol": 1471.842
+    },
+    {
+      "longitude": 29.408845,
+      "latitude": 40.953942437,
+      "elevationM": 124.4722,
+      "nearestCellElevationM": 125.5975,
+      "sourcePathUM": 399.4891,
+      "sourcePathU": 0.07518797,
+      "pixelRow": 165.8072,
+      "pixelCol": 1471.842
+    },
+    {
+      "longitude": 29.408882341,
+      "latitude": 40.954119409,
+      "elevationM": 122.3164,
+      "nearestCellElevationM": 121.7142,
+      "sourcePathUM": 419.4636,
+      "sourcePathU": 0.07894737,
+      "pixelRow": 165.1701,
+      "pixelCol": 1471.9764
+    },
+    {
+      "longitude": 29.408937208,
+      "latitude": 40.954292423,
+      "elevationM": 120.0977,
+      "nearestCellElevationM": 121.7142,
+      "sourcePathUM": 439.438,
+      "sourcePathU": 0.08270677,
+      "pixelRow": 164.5473,
+      "pixelCol": 1472.174
+    },
+    {
+      "longitude": 29.409053852,
+      "latitude": 40.954448744,
+      "elevationM": 118.6735,
+      "nearestCellElevationM": 119.1225,
+      "sourcePathUM": 459.4125,
+      "sourcePathU": 0.08646617,
+      "pixelRow": 163.9845,
+      "pixelCol": 1472.5939
+    },
+    {
+      "longitude": 29.409175415,
+      "latitude": 40.954602187,
+      "elevationM": 119.3221,
+      "nearestCellElevationM": 119.4224,
+      "sourcePathUM": 479.3869,
+      "sourcePathU": 0.09022556,
+      "pixelRow": 163.4321,
+      "pixelCol": 1473.0315
+    },
+    {
+      "longitude": 29.409346736,
+      "latitude": 40.954726511,
+      "elevationM": 119.8071,
+      "nearestCellElevationM": 119.9711,
+      "sourcePathUM": 499.3614,
+      "sourcePathU": 0.09398496,
+      "pixelRow": 162.9846,
+      "pixelCol": 1473.6482
+    },
+    {
+      "longitude": 29.409518056,
+      "latitude": 40.954850836,
+      "elevationM": 120.998,
+      "nearestCellElevationM": 119.9711,
+      "sourcePathUM": 519.3358,
+      "sourcePathU": 0.09774436,
+      "pixelRow": 162.537,
+      "pixelCol": 1474.265
+    },
+    {
+      "longitude": 29.40971422,
+      "latitude": 40.954950476,
+      "elevationM": 121.3695,
+      "nearestCellElevationM": 121.3923,
+      "sourcePathUM": 539.3103,
+      "sourcePathU": 0.10150376,
+      "pixelRow": 162.1783,
+      "pixelCol": 1474.9712
+    },
+    {
+      "longitude": 29.409918695,
+      "latitude": 40.955041859,
+      "elevationM": 122.2659,
+      "nearestCellElevationM": 122.2865,
+      "sourcePathUM": 559.2847,
+      "sourcePathU": 0.10526316,
+      "pixelRow": 161.8493,
+      "pixelCol": 1475.7073
+    },
+    {
+      "longitude": 29.41012317,
+      "latitude": 40.955133241,
+      "elevationM": 123.7802,
+      "nearestCellElevationM": 122.2865,
+      "sourcePathUM": 579.2592,
+      "sourcePathU": 0.10902256,
+      "pixelRow": 161.5203,
+      "pixelCol": 1476.4434
+    },
+    {
+      "longitude": 29.410327645,
+      "latitude": 40.955224624,
+      "elevationM": 125.4403,
+      "nearestCellElevationM": 125.0191,
+      "sourcePathUM": 599.2336,
+      "sourcePathU": 0.11278195,
+      "pixelRow": 161.1914,
+      "pixelCol": 1477.1795
+    },
+    {
+      "longitude": 29.410543863,
+      "latitude": 40.955298297,
+      "elevationM": 127.8461,
+      "nearestCellElevationM": 127.9068,
+      "sourcePathUM": 619.2081,
+      "sourcePathU": 0.11654135,
+      "pixelRow": 160.9261,
+      "pixelCol": 1477.9579
+    },
+    {
+      "longitude": 29.41076324,
+      "latitude": 40.955367204,
+      "elevationM": 129.358,
+      "nearestCellElevationM": 129.8097,
+      "sourcePathUM": 639.1826,
+      "sourcePathU": 0.12030075,
+      "pixelRow": 160.6781,
+      "pixelCol": 1478.7477
+    },
+    {
+      "longitude": 29.410986539,
+      "latitude": 40.955428201,
+      "elevationM": 129.9723,
+      "nearestCellElevationM": 130.3578,
+      "sourcePathUM": 659.157,
+      "sourcePathU": 0.12406015,
+      "pixelRow": 160.4585,
+      "pixelCol": 1479.5515
+    },
+    {
+      "longitude": 29.411211906,
+      "latitude": 40.955485026,
+      "elevationM": 130.882,
+      "nearestCellElevationM": 130.3578,
+      "sourcePathUM": 679.1315,
+      "sourcePathU": 0.12781955,
+      "pixelRow": 160.2539,
+      "pixelCol": 1480.3629
+    },
+    {
+      "longitude": 29.411437819,
+      "latitude": 40.955540268,
+      "elevationM": 132.3465,
+      "nearestCellElevationM": 131.8962,
+      "sourcePathUM": 699.1059,
+      "sourcePathU": 0.13157895,
+      "pixelRow": 160.055,
+      "pixelCol": 1481.1761
+    },
+    {
+      "longitude": 29.411671245,
+      "latitude": 40.95557374,
+      "elevationM": 134.3473,
+      "nearestCellElevationM": 134.3185,
+      "sourcePathUM": 719.0804,
+      "sourcePathU": 0.13533835,
+      "pixelRow": 159.9345,
+      "pixelCol": 1482.0165
+    },
+    {
+      "longitude": 29.411904671,
+      "latitude": 40.955607211,
+      "elevationM": 134.9986,
+      "nearestCellElevationM": 134.9234,
+      "sourcePathUM": 739.0548,
+      "sourcePathU": 0.13909774,
+      "pixelRow": 159.814,
+      "pixelCol": 1482.8568
+    },
+    {
+      "longitude": 29.412138097,
+      "latitude": 40.955640683,
+      "elevationM": 136.4635,
+      "nearestCellElevationM": 136.9602,
+      "sourcePathUM": 759.0293,
+      "sourcePathU": 0.14285714,
+      "pixelRow": 159.6935,
+      "pixelCol": 1483.6971
+    },
+    {
+      "longitude": 29.412371523,
+      "latitude": 40.955674155,
+      "elevationM": 137.9228,
+      "nearestCellElevationM": 138.5772,
+      "sourcePathUM": 779.0037,
+      "sourcePathU": 0.14661654,
+      "pixelRow": 159.573,
+      "pixelCol": 1484.5375
+    },
+    {
+      "longitude": 29.412606892,
+      "latitude": 40.955695149,
+      "elevationM": 139.1215,
+      "nearestCellElevationM": 138.8634,
+      "sourcePathUM": 798.9782,
+      "sourcePathU": 0.15037594,
+      "pixelRow": 159.4975,
+      "pixelCol": 1485.3848
+    },
+    {
+      "longitude": 29.412844231,
+      "latitude": 40.955703501,
+      "elevationM": 140.2576,
+      "nearestCellElevationM": 139.9701,
+      "sourcePathUM": 818.9527,
+      "sourcePathU": 0.15413534,
+      "pixelRow": 159.4674,
+      "pixelCol": 1486.2392
+    },
+    {
+      "longitude": 29.41308157,
+      "latitude": 40.955711853,
+      "elevationM": 141.9337,
+      "nearestCellElevationM": 141.6537,
+      "sourcePathUM": 838.9271,
+      "sourcePathU": 0.15789474,
+      "pixelRow": 159.4373,
+      "pixelCol": 1487.0937
+    },
+    {
+      "longitude": 29.413319061,
+      "latitude": 40.955716166,
+      "elevationM": 143.2727,
+      "nearestCellElevationM": 142.9899,
+      "sourcePathUM": 858.9016,
+      "sourcePathU": 0.16165414,
+      "pixelRow": 159.4218,
+      "pixelCol": 1487.9486
+    },
+    {
+      "longitude": 29.413556597,
+      "latitude": 40.9557175,
+      "elevationM": 144.3914,
+      "nearestCellElevationM": 144.5945,
+      "sourcePathUM": 878.876,
+      "sourcePathU": 0.16541353,
+      "pixelRow": 159.417,
+      "pixelCol": 1488.8038
+    },
+    {
+      "longitude": 29.413791763,
+      "latitude": 40.9556919,
+      "elevationM": 145.2089,
+      "nearestCellElevationM": 146.4732,
+      "sourcePathUM": 898.8505,
+      "sourcePathU": 0.16917293,
+      "pixelRow": 159.5092,
+      "pixelCol": 1489.6503
+    },
+    {
+      "longitude": 29.414026929,
+      "latitude": 40.955666301,
+      "elevationM": 146.4019,
+      "nearestCellElevationM": 146.4732,
+      "sourcePathUM": 918.8249,
+      "sourcePathU": 0.17293233,
+      "pixelRow": 159.6013,
+      "pixelCol": 1490.4969
+    },
+    {
+      "longitude": 29.414262186,
+      "latitude": 40.955676816,
+      "elevationM": 147.4693,
+      "nearestCellElevationM": 147.8135,
+      "sourcePathUM": 938.7994,
+      "sourcePathU": 0.17669173,
+      "pixelRow": 159.5635,
+      "pixelCol": 1491.3439
+    },
+    {
+      "longitude": 29.414484222,
+      "latitude": 40.955736412,
+      "elevationM": 148.2141,
+      "nearestCellElevationM": 147.6699,
+      "sourcePathUM": 958.7738,
+      "sourcePathU": 0.18045113,
+      "pixelRow": 159.3489,
+      "pixelCol": 1492.1432
+    },
+    {
+      "longitude": 29.414675152,
+      "latitude": 40.955838229,
+      "elevationM": 148.6409,
+      "nearestCellElevationM": 148.8533,
+      "sourcePathUM": 978.7483,
+      "sourcePathU": 0.18421053,
+      "pixelRow": 158.9824,
+      "pixelCol": 1492.8305
+    },
+    {
+      "longitude": 29.414837465,
+      "latitude": 40.955968004,
+      "elevationM": 148.7053,
+      "nearestCellElevationM": 148.8533,
+      "sourcePathUM": 998.7227,
+      "sourcePathU": 0.18796992,
+      "pixelRow": 158.5152,
+      "pixelCol": 1493.4149
+    },
+    {
+      "longitude": 29.414931973,
+      "latitude": 40.956132631,
+      "elevationM": 148.594,
+      "nearestCellElevationM": 148.7454,
+      "sourcePathUM": 1018.6972,
+      "sourcePathU": 0.19172932,
+      "pixelRow": 157.9225,
+      "pixelCol": 1493.7551
+    },
+    {
+      "longitude": 29.414988579,
+      "latitude": 40.956306113,
+      "elevationM": 148.6089,
+      "nearestCellElevationM": 148.5802,
+      "sourcePathUM": 1038.6717,
+      "sourcePathU": 0.19548872,
+      "pixelRow": 157.298,
+      "pixelCol": 1493.9589
+    },
+    {
+      "longitude": 29.414990413,
+      "latitude": 40.956483274,
+      "elevationM": 148.3202,
+      "nearestCellElevationM": 148.5802,
+      "sourcePathUM": 1058.6461,
+      "sourcePathU": 0.19924812,
+      "pixelRow": 156.6602,
+      "pixelCol": 1493.9655
+    },
+    {
+      "longitude": 29.414959519,
+      "latitude": 40.956661184,
+      "elevationM": 147.8119,
+      "nearestCellElevationM": 147.8616,
+      "sourcePathUM": 1078.6206,
+      "sourcePathU": 0.20300752,
+      "pixelRow": 156.0197,
+      "pixelCol": 1493.8543
+    },
+    {
+      "longitude": 29.414928625,
+      "latitude": 40.956839093,
+      "elevationM": 147.2492,
+      "nearestCellElevationM": 147.1971,
+      "sourcePathUM": 1098.595,
+      "sourcePathU": 0.20676692,
+      "pixelRow": 155.3793,
+      "pixelCol": 1493.743
+    },
+    {
+      "longitude": 29.41489773,
+      "latitude": 40.957017002,
+      "elevationM": 146.5136,
+      "nearestCellElevationM": 147.1971,
+      "sourcePathUM": 1118.5695,
+      "sourcePathU": 0.21052632,
+      "pixelRow": 154.7388,
+      "pixelCol": 1493.6318
+    },
+    {
+      "longitude": 29.414930107,
+      "latitude": 40.95719139,
+      "elevationM": 145.6945,
+      "nearestCellElevationM": 145.3884,
+      "sourcePathUM": 1138.5439,
+      "sourcePathU": 0.21428571,
+      "pixelRow": 154.111,
+      "pixelCol": 1493.7484
+    },
+    {
+      "longitude": 29.415125772,
+      "latitude": 40.957272,
+      "elevationM": 145.2311,
+      "nearestCellElevationM": 145.3884,
+      "sourcePathUM": 1158.5184,
+      "sourcePathU": 0.21804511,
+      "pixelRow": 153.8208,
+      "pixelCol": 1494.4528
+    },
+    {
+      "longitude": 29.415362423,
+      "latitude": 40.957260255,
+      "elevationM": 144.1649,
+      "nearestCellElevationM": 144.9438,
+      "sourcePathUM": 1178.4928,
+      "sourcePathU": 0.22180451,
+      "pixelRow": 153.8631,
+      "pixelCol": 1495.3047
+    },
+    {
+      "longitude": 29.415598269,
+      "latitude": 40.957238516,
+      "elevationM": 142.2065,
+      "nearestCellElevationM": 142.4155,
+      "sourcePathUM": 1198.4673,
+      "sourcePathU": 0.22556391,
+      "pixelRow": 153.9413,
+      "pixelCol": 1496.1538
+    },
+    {
+      "longitude": 29.415834294,
+      "latitude": 40.957219,
+      "elevationM": 141.0217,
+      "nearestCellElevationM": 141.0042,
+      "sourcePathUM": 1218.4418,
+      "sourcePathU": 0.22932331,
+      "pixelRow": 154.0116,
+      "pixelCol": 1497.0035
+    },
+    {
+      "longitude": 29.41607189,
+      "latitude": 40.957219,
+      "elevationM": 139.7743,
+      "nearestCellElevationM": 139.5474,
+      "sourcePathUM": 1238.4162,
+      "sourcePathU": 0.23308271,
+      "pixelRow": 154.0116,
+      "pixelCol": 1497.8588
+    },
+    {
+      "longitude": 29.416309487,
+      "latitude": 40.957219,
+      "elevationM": 138.654,
+      "nearestCellElevationM": 138.2658,
+      "sourcePathUM": 1258.3907,
+      "sourcePathU": 0.23684211,
+      "pixelRow": 154.0116,
+      "pixelCol": 1498.7142
+    },
+    {
+      "longitude": 29.416539901,
+      "latitude": 40.957261885,
+      "elevationM": 137.3948,
+      "nearestCellElevationM": 137.1644,
+      "sourcePathUM": 1278.3651,
+      "sourcePathU": 0.2406015,
+      "pixelRow": 153.8572,
+      "pixelCol": 1499.5436
+    },
+    {
+      "longitude": 29.41671144,
+      "latitude": 40.957377506,
+      "elevationM": 135.9368,
+      "nearestCellElevationM": 134.6438,
+      "sourcePathUM": 1298.3396,
+      "sourcePathU": 0.2443609,
+      "pixelRow": 153.441,
+      "pixelCol": 1500.1612
+    },
+    {
+      "longitude": 29.416727165,
+      "latitude": 40.957554353,
+      "elevationM": 135.0553,
+      "nearestCellElevationM": 134.6438,
+      "sourcePathUM": 1318.314,
+      "sourcePathU": 0.2481203,
+      "pixelRow": 152.8043,
+      "pixelCol": 1500.2178
+    },
+    {
+      "longitude": 29.416684827,
+      "latitude": 40.957730914,
+      "elevationM": 135.1,
+      "nearestCellElevationM": 135.1077,
+      "sourcePathUM": 1338.2885,
+      "sourcePathU": 0.2518797,
+      "pixelRow": 152.1687,
+      "pixelCol": 1500.0654
+    },
+    {
+      "longitude": 29.416642488,
+      "latitude": 40.957907475,
+      "elevationM": 134.8128,
+      "nearestCellElevationM": 135.1077,
+      "sourcePathUM": 1358.2629,
+      "sourcePathU": 0.2556391,
+      "pixelRow": 151.5331,
+      "pixelCol": 1499.913
+    },
+    {
+      "longitude": 29.41660015,
+      "latitude": 40.958084036,
+      "elevationM": 134.2919,
+      "nearestCellElevationM": 134.4598,
+      "sourcePathUM": 1378.2374,
+      "sourcePathU": 0.2593985,
+      "pixelRow": 150.8975,
+      "pixelCol": 1499.7605
+    },
+    {
+      "longitude": 29.416483465,
+      "latitude": 40.958237618,
+      "elevationM": 133.943,
+      "nearestCellElevationM": 133.5395,
+      "sourcePathUM": 1398.2118,
+      "sourcePathU": 0.26315789,
+      "pixelRow": 150.3446,
+      "pixelCol": 1499.3405
+    },
+    {
+      "longitude": 29.416290673,
+      "latitude": 40.958341723,
+      "elevationM": 133.38,
+      "nearestCellElevationM": 133.5395,
+      "sourcePathUM": 1418.1863,
+      "sourcePathU": 0.26691729,
+      "pixelRow": 149.9698,
+      "pixelCol": 1498.6464
+    },
+    {
+      "longitude": 29.416078899,
+      "latitude": 40.958423074,
+      "elevationM": 133.1009,
+      "nearestCellElevationM": 133.0385,
+      "sourcePathUM": 1438.1608,
+      "sourcePathU": 0.27067669,
+      "pixelRow": 149.6769,
+      "pixelCol": 1497.884
+    },
+    {
+      "longitude": 29.415867125,
+      "latitude": 40.958504425,
+      "elevationM": 132.1787,
+      "nearestCellElevationM": 131.6954,
+      "sourcePathUM": 1458.1352,
+      "sourcePathU": 0.27443609,
+      "pixelRow": 149.3841,
+      "pixelCol": 1497.1216
+    },
+    {
+      "longitude": 29.415655351,
+      "latitude": 40.958585776,
+      "elevationM": 131.3437,
+      "nearestCellElevationM": 130.7924,
+      "sourcePathUM": 1478.1097,
+      "sourcePathU": 0.27819549,
+      "pixelRow": 149.0912,
+      "pixelCol": 1496.3593
+    },
+    {
+      "longitude": 29.415443577,
+      "latitude": 40.958667127,
+      "elevationM": 130.0532,
+      "nearestCellElevationM": 130.7924,
+      "sourcePathUM": 1498.0841,
+      "sourcePathU": 0.28195489,
+      "pixelRow": 148.7983,
+      "pixelCol": 1495.5969
+    },
+    {
+      "longitude": 29.415231803,
+      "latitude": 40.958748478,
+      "elevationM": 128.7763,
+      "nearestCellElevationM": 129.3492,
+      "sourcePathUM": 1518.0586,
+      "sourcePathU": 0.28571429,
+      "pixelRow": 148.5055,
+      "pixelCol": 1494.8345
+    },
+    {
+      "longitude": 29.415020029,
+      "latitude": 40.958829829,
+      "elevationM": 128.1064,
+      "nearestCellElevationM": 127.7905,
+      "sourcePathUM": 1538.033,
+      "sourcePathU": 0.28947368,
+      "pixelRow": 148.2126,
+      "pixelCol": 1494.0721
+    },
+    {
+      "longitude": 29.414808255,
+      "latitude": 40.95891118,
+      "elevationM": 126.9074,
+      "nearestCellElevationM": 126.5218,
+      "sourcePathUM": 1558.0075,
+      "sourcePathU": 0.29323308,
+      "pixelRow": 147.9198,
+      "pixelCol": 1493.3097
+    },
+    {
+      "longitude": 29.414596481,
+      "latitude": 40.958992531,
+      "elevationM": 126.0095,
+      "nearestCellElevationM": 126.5218,
+      "sourcePathUM": 1577.9819,
+      "sourcePathU": 0.29699248,
+      "pixelRow": 147.6269,
+      "pixelCol": 1492.5473
+    },
+    {
+      "longitude": 29.414384707,
+      "latitude": 40.959073882,
+      "elevationM": 125.1554,
+      "nearestCellElevationM": 125.1451,
+      "sourcePathUM": 1597.9564,
+      "sourcePathU": 0.30075188,
+      "pixelRow": 147.334,
+      "pixelCol": 1491.7849
+    },
+    {
+      "longitude": 29.414172933,
+      "latitude": 40.959155233,
+      "elevationM": 124.1347,
+      "nearestCellElevationM": 124.0303,
+      "sourcePathUM": 1617.9308,
+      "sourcePathU": 0.30451128,
+      "pixelRow": 147.0412,
+      "pixelCol": 1491.0226
+    },
+    {
+      "longitude": 29.41396116,
+      "latitude": 40.959236584,
+      "elevationM": 123.0494,
+      "nearestCellElevationM": 122.8639,
+      "sourcePathUM": 1637.9053,
+      "sourcePathU": 0.30827068,
+      "pixelRow": 146.7483,
+      "pixelCol": 1490.2602
+    },
+    {
+      "longitude": 29.413749386,
+      "latitude": 40.959317935,
+      "elevationM": 122.3952,
+      "nearestCellElevationM": 121.847,
+      "sourcePathUM": 1657.8798,
+      "sourcePathU": 0.31203008,
+      "pixelRow": 146.4554,
+      "pixelCol": 1489.4978
+    },
+    {
+      "longitude": 29.413537612,
+      "latitude": 40.959399286,
+      "elevationM": 121.8551,
+      "nearestCellElevationM": 121.847,
+      "sourcePathUM": 1677.8542,
+      "sourcePathU": 0.31578947,
+      "pixelRow": 146.1626,
+      "pixelCol": 1488.7354
+    },
+    {
+      "longitude": 29.413325838,
+      "latitude": 40.959480637,
+      "elevationM": 120.8416,
+      "nearestCellElevationM": 120.8913,
+      "sourcePathUM": 1697.8287,
+      "sourcePathU": 0.31954887,
+      "pixelRow": 145.8697,
+      "pixelCol": 1487.973
+    },
+    {
+      "longitude": 29.413114064,
+      "latitude": 40.959561988,
+      "elevationM": 120.2895,
+      "nearestCellElevationM": 120.4262,
+      "sourcePathUM": 1717.8031,
+      "sourcePathU": 0.32330827,
+      "pixelRow": 145.5768,
+      "pixelCol": 1487.2106
+    },
+    {
+      "longitude": 29.41290229,
+      "latitude": 40.959643339,
+      "elevationM": 119.7224,
+      "nearestCellElevationM": 119.1527,
+      "sourcePathUM": 1737.7776,
+      "sourcePathU": 0.32706767,
+      "pixelRow": 145.284,
+      "pixelCol": 1486.4482
+    },
+    {
+      "longitude": 29.412690516,
+      "latitude": 40.95972469,
+      "elevationM": 119.1372,
+      "nearestCellElevationM": 119.1527,
+      "sourcePathUM": 1757.752,
+      "sourcePathU": 0.33082707,
+      "pixelRow": 144.9911,
+      "pixelCol": 1485.6859
+    },
+    {
+      "longitude": 29.412478742,
+      "latitude": 40.959806041,
+      "elevationM": 118.8698,
+      "nearestCellElevationM": 119.1229,
+      "sourcePathUM": 1777.7265,
+      "sourcePathU": 0.33458647,
+      "pixelRow": 144.6983,
+      "pixelCol": 1484.9235
+    },
+    {
+      "longitude": 29.412266968,
+      "latitude": 40.959887392,
+      "elevationM": 118.5679,
+      "nearestCellElevationM": 118.1544,
+      "sourcePathUM": 1797.7009,
+      "sourcePathU": 0.33834586,
+      "pixelRow": 144.4054,
+      "pixelCol": 1484.1611
+    },
+    {
+      "longitude": 29.412055194,
+      "latitude": 40.959968743,
+      "elevationM": 118.6687,
+      "nearestCellElevationM": 118.8982,
+      "sourcePathUM": 1817.6754,
+      "sourcePathU": 0.34210526,
+      "pixelRow": 144.1125,
+      "pixelCol": 1483.3987
+    },
+    {
+      "longitude": 29.411855122,
+      "latitude": 40.960064182,
+      "elevationM": 119.0779,
+      "nearestCellElevationM": 118.8982,
+      "sourcePathUM": 1837.6499,
+      "sourcePathU": 0.34586466,
+      "pixelRow": 143.7689,
+      "pixelCol": 1482.6784
+    },
+    {
+      "longitude": 29.411670376,
+      "latitude": 40.96017552,
+      "elevationM": 119.1387,
+      "nearestCellElevationM": 118.7822,
+      "sourcePathUM": 1857.6243,
+      "sourcePathU": 0.34962406,
+      "pixelRow": 143.3681,
+      "pixelCol": 1482.0134
+    },
+    {
+      "longitude": 29.411578161,
+      "latitude": 40.960338335,
+      "elevationM": 119.5129,
+      "nearestCellElevationM": 118.7822,
+      "sourcePathUM": 1877.5988,
+      "sourcePathU": 0.35338346,
+      "pixelRow": 142.782,
+      "pixelCol": 1481.6814
+    },
+    {
+      "longitude": 29.411606724,
+      "latitude": 40.960515092,
+      "elevationM": 120.2565,
+      "nearestCellElevationM": 120.3626,
+      "sourcePathUM": 1897.5732,
+      "sourcePathU": 0.35714286,
+      "pixelRow": 142.1457,
+      "pixelCol": 1481.7842
+    },
+    {
+      "longitude": 29.411729245,
+      "latitude": 40.960663778,
+      "elevationM": 121.2976,
+      "nearestCellElevationM": 120.3626,
+      "sourcePathUM": 1917.5477,
+      "sourcePathU": 0.36090226,
+      "pixelRow": 141.6104,
+      "pixelCol": 1482.2253
+    },
+    {
+      "longitude": 29.411923814,
+      "latitude": 40.960764852,
+      "elevationM": 122.6422,
+      "nearestCellElevationM": 123.171,
+      "sourcePathUM": 1937.5221,
+      "sourcePathU": 0.36466165,
+      "pixelRow": 141.2465,
+      "pixelCol": 1482.9257
+    },
+    {
+      "longitude": 29.412126822,
+      "latitude": 40.960858081,
+      "elevationM": 124.3074,
+      "nearestCellElevationM": 124.6861,
+      "sourcePathUM": 1957.4966,
+      "sourcePathU": 0.36842105,
+      "pixelRow": 140.9109,
+      "pixelCol": 1483.6566
+    },
+    {
+      "longitude": 29.412357515,
+      "latitude": 40.960900269,
+      "elevationM": 125.9315,
+      "nearestCellElevationM": 124.6861,
+      "sourcePathUM": 1977.471,
+      "sourcePathU": 0.37218045,
+      "pixelRow": 140.759,
+      "pixelCol": 1484.4871
+    },
+    {
+      "longitude": 29.412592391,
+      "latitude": 40.960923101,
+      "elevationM": 127.5662,
+      "nearestCellElevationM": 126.6291,
+      "sourcePathUM": 1997.4455,
+      "sourcePathU": 0.37593985,
+      "pixelRow": 140.6768,
+      "pixelCol": 1485.3326
+    },
+    {
+      "longitude": 29.412827839,
+      "latitude": 40.960913236,
+      "elevationM": 128.917,
+      "nearestCellElevationM": 128.5035,
+      "sourcePathUM": 2017.4199,
+      "sourcePathU": 0.37969925,
+      "pixelRow": 140.7123,
+      "pixelCol": 1486.1802
+    },
+    {
+      "longitude": 29.413061539,
+      "latitude": 40.960880875,
+      "elevationM": 129.9149,
+      "nearestCellElevationM": 129.7422,
+      "sourcePathUM": 2037.3944,
+      "sourcePathU": 0.38345865,
+      "pixelRow": 140.8288,
+      "pixelCol": 1487.0215
+    },
+    {
+      "longitude": 29.41329524,
+      "latitude": 40.960848514,
+      "elevationM": 131.62,
+      "nearestCellElevationM": 131.9083,
+      "sourcePathUM": 2057.3689,
+      "sourcePathU": 0.38721805,
+      "pixelRow": 140.9453,
+      "pixelCol": 1487.8629
+    },
+    {
+      "longitude": 29.41352894,
+      "latitude": 40.960816153,
+      "elevationM": 132.9632,
+      "nearestCellElevationM": 133.4254,
+      "sourcePathUM": 2077.3433,
+      "sourcePathU": 0.39097744,
+      "pixelRow": 141.0618,
+      "pixelCol": 1488.7042
+    },
+    {
+      "longitude": 29.41376264,
+      "latitude": 40.960783792,
+      "elevationM": 134.2119,
+      "nearestCellElevationM": 134.8876,
+      "sourcePathUM": 2097.3178,
+      "sourcePathU": 0.39473684,
+      "pixelRow": 141.1784,
+      "pixelCol": 1489.5455
+    },
+    {
+      "longitude": 29.41399634,
+      "latitude": 40.96075143,
+      "elevationM": 135.3453,
+      "nearestCellElevationM": 134.8876,
+      "sourcePathUM": 2117.2922,
+      "sourcePathU": 0.39849624,
+      "pixelRow": 141.2949,
+      "pixelCol": 1490.3868
+    },
+    {
+      "longitude": 29.414228193,
+      "latitude": 40.960712393,
+      "elevationM": 136.3583,
+      "nearestCellElevationM": 136.1938,
+      "sourcePathUM": 2137.2667,
+      "sourcePathU": 0.40225564,
+      "pixelRow": 141.4354,
+      "pixelCol": 1491.2215
+    },
+    {
+      "longitude": 29.414459495,
+      "latitude": 40.960671366,
+      "elevationM": 137.2316,
+      "nearestCellElevationM": 137.4586,
+      "sourcePathUM": 2157.2411,
+      "sourcePathU": 0.40601504,
+      "pixelRow": 141.5831,
+      "pixelCol": 1492.0542
+    },
+    {
+      "longitude": 29.414690797,
+      "latitude": 40.960630338,
+      "elevationM": 138.0036,
+      "nearestCellElevationM": 138.2735,
+      "sourcePathUM": 2177.2156,
+      "sourcePathU": 0.40977444,
+      "pixelRow": 141.7308,
+      "pixelCol": 1492.8869
+    },
+    {
+      "longitude": 29.414922099,
+      "latitude": 40.960589311,
+      "elevationM": 138.5426,
+      "nearestCellElevationM": 138.7942,
+      "sourcePathUM": 2197.19,
+      "sourcePathU": 0.41353383,
+      "pixelRow": 141.8785,
+      "pixelCol": 1493.7196
+    },
+    {
+      "longitude": 29.415153402,
+      "latitude": 40.960548284,
+      "elevationM": 138.9945,
+      "nearestCellElevationM": 139.12,
+      "sourcePathUM": 2217.1645,
+      "sourcePathU": 0.41729323,
+      "pixelRow": 142.0262,
+      "pixelCol": 1494.5522
+    },
+    {
+      "longitude": 29.415381647,
+      "latitude": 40.960498446,
+      "elevationM": 139.6239,
+      "nearestCellElevationM": 139.12,
+      "sourcePathUM": 2237.139,
+      "sourcePathU": 0.42105263,
+      "pixelRow": 142.2056,
+      "pixelCol": 1495.3739
+    },
+    {
+      "longitude": 29.415609872,
+      "latitude": 40.960448548,
+      "elevationM": 140.7264,
+      "nearestCellElevationM": 139.3448,
+      "sourcePathUM": 2257.1134,
+      "sourcePathU": 0.42481203,
+      "pixelRow": 142.3852,
+      "pixelCol": 1496.1955
+    },
+    {
+      "longitude": 29.415840365,
+      "latitude": 40.960405472,
+      "elevationM": 141.6126,
+      "nearestCellElevationM": 143.0909,
+      "sourcePathUM": 2277.0879,
+      "sourcePathU": 0.42857143,
+      "pixelRow": 142.5403,
+      "pixelCol": 1497.0253
+    },
+    {
+      "longitude": 29.416071854,
+      "latitude": 40.960398776,
+      "elevationM": 139.3153,
+      "nearestCellElevationM": 140.0999,
+      "sourcePathUM": 2297.0623,
+      "sourcePathU": 0.43233083,
+      "pixelRow": 142.5644,
+      "pixelCol": 1497.8587
+    },
+    {
+      "longitude": 29.416288341,
+      "latitude": 40.960469426,
+      "elevationM": 139.198,
+      "nearestCellElevationM": 139.0569,
+      "sourcePathUM": 2317.0368,
+      "sourcePathU": 0.43609023,
+      "pixelRow": 142.3101,
+      "pixelCol": 1498.638
+    },
+    {
+      "longitude": 29.416496419,
+      "latitude": 40.960556046,
+      "elevationM": 139.3663,
+      "nearestCellElevationM": 139.0569,
+      "sourcePathUM": 2337.0112,
+      "sourcePathU": 0.43984962,
+      "pixelRow": 141.9982,
+      "pixelCol": 1499.3871
+    },
+    {
+      "longitude": 29.416704497,
+      "latitude": 40.960642666,
+      "elevationM": 139.2892,
+      "nearestCellElevationM": 139.8634,
+      "sourcePathUM": 2356.9857,
+      "sourcePathU": 0.44360902,
+      "pixelRow": 141.6864,
+      "pixelCol": 1500.1362
+    },
+    {
+      "longitude": 29.416912575,
+      "latitude": 40.960729285,
+      "elevationM": 138.9563,
+      "nearestCellElevationM": 138.3413,
+      "sourcePathUM": 2376.9601,
+      "sourcePathU": 0.44736842,
+      "pixelRow": 141.3746,
+      "pixelCol": 1500.8853
+    },
+    {
+      "longitude": 29.417091592,
+      "latitude": 40.960840799,
+      "elevationM": 138.68,
+      "nearestCellElevationM": 139.0302,
+      "sourcePathUM": 2396.9346,
+      "sourcePathU": 0.45112782,
+      "pixelRow": 140.9731,
+      "pixelCol": 1501.5297
+    },
+    {
+      "longitude": 29.41718879,
+      "latitude": 40.961002395,
+      "elevationM": 138.4304,
+      "nearestCellElevationM": 138.2248,
+      "sourcePathUM": 2416.909,
+      "sourcePathU": 0.45488722,
+      "pixelRow": 140.3914,
+      "pixelCol": 1501.8796
+    },
+    {
+      "longitude": 29.417263404,
+      "latitude": 40.961172751,
+      "elevationM": 138.0364,
+      "nearestCellElevationM": 138.2248,
+      "sourcePathUM": 2436.8835,
+      "sourcePathU": 0.45864662,
+      "pixelRow": 139.7781,
+      "pixelCol": 1502.1483
+    },
+    {
+      "longitude": 29.417338018,
+      "latitude": 40.961343106,
+      "elevationM": 137.8156,
+      "nearestCellElevationM": 137.1353,
+      "sourcePathUM": 2456.858,
+      "sourcePathU": 0.46240602,
+      "pixelRow": 139.1648,
+      "pixelCol": 1502.4169
+    },
+    {
+      "longitude": 29.417412632,
+      "latitude": 40.961513461,
+      "elevationM": 138.176,
+      "nearestCellElevationM": 138.5627,
+      "sourcePathUM": 2476.8324,
+      "sourcePathU": 0.46616541,
+      "pixelRow": 138.5515,
+      "pixelCol": 1502.6855
+    },
+    {
+      "longitude": 29.41741242,
+      "latitude": 40.961691703,
+      "elevationM": 138.3178,
+      "nearestCellElevationM": 138.7069,
+      "sourcePathUM": 2496.8069,
+      "sourcePathU": 0.46992481,
+      "pixelRow": 137.9099,
+      "pixelCol": 1502.6847
+    },
+    {
+      "longitude": 29.41731676,
+      "latitude": 40.961855696,
+      "elevationM": 138.3501,
+      "nearestCellElevationM": 138.2771,
+      "sourcePathUM": 2516.7813,
+      "sourcePathU": 0.47368421,
+      "pixelRow": 137.3195,
+      "pixelCol": 1502.3403
+    },
+    {
+      "longitude": 29.417196276,
+      "latitude": 40.962010348,
+      "elevationM": 138.6715,
+      "nearestCellElevationM": 138.2771,
+      "sourcePathUM": 2536.7558,
+      "sourcePathU": 0.47744361,
+      "pixelRow": 136.7627,
+      "pixelCol": 1501.9066
+    },
+    {
+      "longitude": 29.417075792,
+      "latitude": 40.962164999,
+      "elevationM": 138.8396,
+      "nearestCellElevationM": 137.9075,
+      "sourcePathUM": 2556.7302,
+      "sourcePathU": 0.48120301,
+      "pixelRow": 136.206,
+      "pixelCol": 1501.4728
+    },
+    {
+      "longitude": 29.416942013,
+      "latitude": 40.96231244,
+      "elevationM": 138.567,
+      "nearestCellElevationM": 137.9075,
+      "sourcePathUM": 2576.7047,
+      "sourcePathU": 0.48496241,
+      "pixelRow": 135.6752,
+      "pixelCol": 1500.9912
+    },
+    {
+      "longitude": 29.416786472,
+      "latitude": 40.96244808,
+      "elevationM": 138.9041,
+      "nearestCellElevationM": 138.5217,
+      "sourcePathUM": 2596.6791,
+      "sourcePathU": 0.4887218,
+      "pixelRow": 135.1869,
+      "pixelCol": 1500.4313
+    },
+    {
+      "longitude": 29.416623847,
+      "latitude": 40.962578662,
+      "elevationM": 138.6289,
+      "nearestCellElevationM": 138.5217,
+      "sourcePathUM": 2616.6536,
+      "sourcePathU": 0.4924812,
+      "pixelRow": 134.7168,
+      "pixelCol": 1499.8458
+    },
+    {
+      "longitude": 29.416453226,
+      "latitude": 40.962703534,
+      "elevationM": 138.3732,
+      "nearestCellElevationM": 138.3581,
+      "sourcePathUM": 2636.6281,
+      "sourcePathU": 0.4962406,
+      "pixelRow": 134.2673,
+      "pixelCol": 1499.2316
+    },
+    {
+      "longitude": 29.416282605,
+      "latitude": 40.962828406,
+      "elevationM": 138.4971,
+      "nearestCellElevationM": 138.3581,
+      "sourcePathUM": 2656.6025,
+      "sourcePathU": 0.5,
+      "pixelRow": 133.8177,
+      "pixelCol": 1498.6174
+    },
+    {
+      "longitude": 29.416075125,
+      "latitude": 40.962912332,
+      "elevationM": 138.4694,
+      "nearestCellElevationM": 137.6734,
+      "sourcePathUM": 2676.577,
+      "sourcePathU": 0.5037594,
+      "pixelRow": 133.5156,
+      "pixelCol": 1497.8704
+    },
+    {
+      "longitude": 29.415841767,
+      "latitude": 40.962936836,
+      "elevationM": 137.7531,
+      "nearestCellElevationM": 138.4881,
+      "sourcePathUM": 2696.5514,
+      "sourcePathU": 0.5075188,
+      "pixelRow": 133.4274,
+      "pixelCol": 1497.0304
+    },
+    {
+      "longitude": 29.415605482,
+      "latitude": 40.962932795,
+      "elevationM": 137.6439,
+      "nearestCellElevationM": 138.8031,
+      "sourcePathUM": 2716.5259,
+      "sourcePathU": 0.5112782,
+      "pixelRow": 133.4419,
+      "pixelCol": 1496.1797
+    },
+    {
+      "longitude": 29.415369757,
+      "latitude": 40.962910319,
+      "elevationM": 136.9089,
+      "nearestCellElevationM": 135.311,
+      "sourcePathUM": 2736.5003,
+      "sourcePathU": 0.51503759,
+      "pixelRow": 133.5229,
+      "pixelCol": 1495.3311
+    },
+    {
+      "longitude": 29.415139416,
+      "latitude": 40.96286851,
+      "elevationM": 135.8409,
+      "nearestCellElevationM": 135.311,
+      "sourcePathUM": 2756.4748,
+      "sourcePathU": 0.51879699,
+      "pixelRow": 133.6734,
+      "pixelCol": 1494.5019
+    },
+    {
+      "longitude": 29.414911676,
+      "latitude": 40.962817367,
+      "elevationM": 134.8161,
+      "nearestCellElevationM": 134.6979,
+      "sourcePathUM": 2776.4492,
+      "sourcePathU": 0.52255639,
+      "pixelRow": 133.8575,
+      "pixelCol": 1493.682
+    },
+    {
+      "longitude": 29.414683935,
+      "latitude": 40.962766224,
+      "elevationM": 133.9462,
+      "nearestCellElevationM": 134.0783,
+      "sourcePathUM": 2796.4237,
+      "sourcePathU": 0.52631579,
+      "pixelRow": 134.0416,
+      "pixelCol": 1492.8622
+    },
+    {
+      "longitude": 29.414456194,
+      "latitude": 40.962715081,
+      "elevationM": 133.3843,
+      "nearestCellElevationM": 133.7289,
+      "sourcePathUM": 2816.3981,
+      "sourcePathU": 0.53007519,
+      "pixelRow": 134.2257,
+      "pixelCol": 1492.0423
+    },
+    {
+      "longitude": 29.414228453,
+      "latitude": 40.962663938,
+      "elevationM": 132.0763,
+      "nearestCellElevationM": 132.3893,
+      "sourcePathUM": 2836.3726,
+      "sourcePathU": 0.53383459,
+      "pixelRow": 134.4098,
+      "pixelCol": 1491.2224
+    },
+    {
+      "longitude": 29.414000712,
+      "latitude": 40.962612795,
+      "elevationM": 130.6636,
+      "nearestCellElevationM": 129.3617,
+      "sourcePathUM": 2856.3471,
+      "sourcePathU": 0.53759398,
+      "pixelRow": 134.5939,
+      "pixelCol": 1490.4026
+    },
+    {
+      "longitude": 29.413772972,
+      "latitude": 40.962561652,
+      "elevationM": 129.1246,
+      "nearestCellElevationM": 129.3617,
+      "sourcePathUM": 2876.3215,
+      "sourcePathU": 0.54135338,
+      "pixelRow": 134.7781,
+      "pixelCol": 1489.5827
+    },
+    {
+      "longitude": 29.413545231,
+      "latitude": 40.962510509,
+      "elevationM": 127.7005,
+      "nearestCellElevationM": 127.7979,
+      "sourcePathUM": 2896.296,
+      "sourcePathU": 0.54511278,
+      "pixelRow": 134.9622,
+      "pixelCol": 1488.7628
+    },
+    {
+      "longitude": 29.41331749,
+      "latitude": 40.962459365,
+      "elevationM": 126.6656,
+      "nearestCellElevationM": 127.0945,
+      "sourcePathUM": 2916.2704,
+      "sourcePathU": 0.54887218,
+      "pixelRow": 135.1463,
+      "pixelCol": 1487.943
+    },
+    {
+      "longitude": 29.413089749,
+      "latitude": 40.962408222,
+      "elevationM": 124.6942,
+      "nearestCellElevationM": 124.9488,
+      "sourcePathUM": 2936.2449,
+      "sourcePathU": 0.55263158,
+      "pixelRow": 135.3304,
+      "pixelCol": 1487.1231
+    },
+    {
+      "longitude": 29.412862009,
+      "latitude": 40.962357079,
+      "elevationM": 124.2771,
+      "nearestCellElevationM": 123.9764,
+      "sourcePathUM": 2956.2193,
+      "sourcePathU": 0.55639098,
+      "pixelRow": 135.5145,
+      "pixelCol": 1486.3032
+    },
+    {
+      "longitude": 29.412634268,
+      "latitude": 40.962305936,
+      "elevationM": 122.8452,
+      "nearestCellElevationM": 121.24,
+      "sourcePathUM": 2976.1938,
+      "sourcePathU": 0.56015038,
+      "pixelRow": 135.6986,
+      "pixelCol": 1485.4834
+    },
+    {
+      "longitude": 29.412406527,
+      "latitude": 40.962254793,
+      "elevationM": 120.5336,
+      "nearestCellElevationM": 121.24,
+      "sourcePathUM": 2996.1682,
+      "sourcePathU": 0.56390977,
+      "pixelRow": 135.8827,
+      "pixelCol": 1484.6635
+    },
+    {
+      "longitude": 29.412178786,
+      "latitude": 40.96220365,
+      "elevationM": 118.4019,
+      "nearestCellElevationM": 118.6852,
+      "sourcePathUM": 3016.1427,
+      "sourcePathU": 0.56766917,
+      "pixelRow": 136.0669,
+      "pixelCol": 1483.8436
+    },
+    {
+      "longitude": 29.411951045,
+      "latitude": 40.962152507,
+      "elevationM": 117.1697,
+      "nearestCellElevationM": 117.3109,
+      "sourcePathUM": 3036.1172,
+      "sourcePathU": 0.57142857,
+      "pixelRow": 136.251,
+      "pixelCol": 1483.0238
+    },
+    {
+      "longitude": 29.411723305,
+      "latitude": 40.962101364,
+      "elevationM": 116.1044,
+      "nearestCellElevationM": 116.363,
+      "sourcePathUM": 3056.0916,
+      "sourcePathU": 0.57518797,
+      "pixelRow": 136.4351,
+      "pixelCol": 1482.2039
+    },
+    {
+      "longitude": 29.411495564,
+      "latitude": 40.962050221,
+      "elevationM": 114.624,
+      "nearestCellElevationM": 113.3732,
+      "sourcePathUM": 3076.0661,
+      "sourcePathU": 0.57894737,
+      "pixelRow": 136.6192,
+      "pixelCol": 1481.384
+    },
+    {
+      "longitude": 29.411267823,
+      "latitude": 40.961999078,
+      "elevationM": 113.4477,
+      "nearestCellElevationM": 113.3732,
+      "sourcePathUM": 3096.0405,
+      "sourcePathU": 0.58270677,
+      "pixelRow": 136.8033,
+      "pixelCol": 1480.5642
+    },
+    {
+      "longitude": 29.411040082,
+      "latitude": 40.961947935,
+      "elevationM": 112.6327,
+      "nearestCellElevationM": 112.8837,
+      "sourcePathUM": 3116.015,
+      "sourcePathU": 0.58646617,
+      "pixelRow": 136.9874,
+      "pixelCol": 1479.7443
+    },
+    {
+      "longitude": 29.410812341,
+      "latitude": 40.961896791,
+      "elevationM": 111.8386,
+      "nearestCellElevationM": 111.8232,
+      "sourcePathUM": 3135.9894,
+      "sourcePathU": 0.59022556,
+      "pixelRow": 137.1716,
+      "pixelCol": 1478.9244
+    },
+    {
+      "longitude": 29.410584601,
+      "latitude": 40.961845648,
+      "elevationM": 110.8638,
+      "nearestCellElevationM": 110.8807,
+      "sourcePathUM": 3155.9639,
+      "sourcePathU": 0.59398496,
+      "pixelRow": 137.3557,
+      "pixelCol": 1478.1046
+    },
+    {
+      "longitude": 29.41035686,
+      "latitude": 40.961794505,
+      "elevationM": 110.2875,
+      "nearestCellElevationM": 109.4699,
+      "sourcePathUM": 3175.9383,
+      "sourcePathU": 0.59774436,
+      "pixelRow": 137.5398,
+      "pixelCol": 1477.2847
+    },
+    {
+      "longitude": 29.410129119,
+      "latitude": 40.961743362,
+      "elevationM": 109.4357,
+      "nearestCellElevationM": 108.6778,
+      "sourcePathUM": 3195.9128,
+      "sourcePathU": 0.60150376,
+      "pixelRow": 137.7239,
+      "pixelCol": 1476.4648
+    },
+    {
+      "longitude": 29.409901378,
+      "latitude": 40.961692219,
+      "elevationM": 108.9947,
+      "nearestCellElevationM": 108.6778,
+      "sourcePathUM": 3215.8872,
+      "sourcePathU": 0.60526316,
+      "pixelRow": 137.908,
+      "pixelCol": 1475.645
+    },
+    {
+      "longitude": 29.409680089,
+      "latitude": 40.961629412,
+      "elevationM": 109.0329,
+      "nearestCellElevationM": 109.2412,
+      "sourcePathUM": 3235.8617,
+      "sourcePathU": 0.60902256,
+      "pixelRow": 138.1341,
+      "pixelCol": 1474.8483
+    },
+    {
+      "longitude": 29.409471845,
+      "latitude": 40.961543019,
+      "elevationM": 108.4552,
+      "nearestCellElevationM": 108.4305,
+      "sourcePathUM": 3255.8362,
+      "sourcePathU": 0.61278195,
+      "pixelRow": 138.4451,
+      "pixelCol": 1474.0986
+    },
+    {
+      "longitude": 29.409315178,
+      "latitude": 40.961412376,
+      "elevationM": 108.4335,
+      "nearestCellElevationM": 108.3736,
+      "sourcePathUM": 3275.8106,
+      "sourcePathU": 0.61654135,
+      "pixelRow": 138.9154,
+      "pixelCol": 1473.5346
+    },
+    {
+      "longitude": 29.409355135,
+      "latitude": 40.961238633,
+      "elevationM": 108.5396,
+      "nearestCellElevationM": 108.5535,
+      "sourcePathUM": 3295.7851,
+      "sourcePathU": 0.62030075,
+      "pixelRow": 139.5409,
+      "pixelCol": 1473.6785
+    },
+    {
+      "longitude": 29.409480432,
+      "latitude": 40.961086179,
+      "elevationM": 108.7415,
+      "nearestCellElevationM": 108.5535,
+      "sourcePathUM": 3315.7595,
+      "sourcePathU": 0.62406015,
+      "pixelRow": 140.0898,
+      "pixelCol": 1474.1296
+    },
+    {
+      "longitude": 29.40959399,
+      "latitude": 40.96092881,
+      "elevationM": 109.6908,
+      "nearestCellElevationM": 111.0893,
+      "sourcePathUM": 3335.734,
+      "sourcePathU": 0.62781955,
+      "pixelRow": 140.6563,
+      "pixelCol": 1474.5384
+    },
+    {
+      "longitude": 29.40967,
+      "latitude": 40.96076272,
+      "elevationM": 110.9445,
+      "nearestCellElevationM": 111.0893,
+      "sourcePathUM": 3355.7084,
+      "sourcePathU": 0.63157895,
+      "pixelRow": 141.2542,
+      "pixelCol": 1474.812
+    },
+    {
+      "longitude": 29.40967,
+      "latitude": 40.960583287,
+      "elevationM": 111.8071,
+      "nearestCellElevationM": 111.982,
+      "sourcePathUM": 3375.6829,
+      "sourcePathU": 0.63533835,
+      "pixelRow": 141.9002,
+      "pixelCol": 1474.812
+    },
+    {
+      "longitude": 29.409599638,
+      "latitude": 40.96041221,
+      "elevationM": 112.7857,
+      "nearestCellElevationM": 113.8993,
+      "sourcePathUM": 3395.6573,
+      "sourcePathU": 0.63909774,
+      "pixelRow": 142.516,
+      "pixelCol": 1474.5587
+    },
+    {
+      "longitude": 29.40952672,
+      "latitude": 40.960241436,
+      "elevationM": 113.5809,
+      "nearestCellElevationM": 113.2908,
+      "sourcePathUM": 3415.6318,
+      "sourcePathU": 0.64285714,
+      "pixelRow": 143.1308,
+      "pixelCol": 1474.2962
+    },
+    {
+      "longitude": 29.409453803,
+      "latitude": 40.960070662,
+      "elevationM": 113.787,
+      "nearestCellElevationM": 113.9028,
+      "sourcePathUM": 3435.6062,
+      "sourcePathU": 0.64661654,
+      "pixelRow": 143.7456,
+      "pixelCol": 1474.0337
+    },
+    {
+      "longitude": 29.409380885,
+      "latitude": 40.959899888,
+      "elevationM": 114.8241,
+      "nearestCellElevationM": 113.9028,
+      "sourcePathUM": 3455.5807,
+      "sourcePathU": 0.65037594,
+      "pixelRow": 144.3604,
+      "pixelCol": 1473.7712
+    },
+    {
+      "longitude": 29.409307968,
+      "latitude": 40.959729114,
+      "elevationM": 116.3652,
+      "nearestCellElevationM": 116.4746,
+      "sourcePathUM": 3475.5552,
+      "sourcePathU": 0.65413534,
+      "pixelRow": 144.9752,
+      "pixelCol": 1473.5087
+    },
+    {
+      "longitude": 29.40923505,
+      "latitude": 40.959558341,
+      "elevationM": 116.1921,
+      "nearestCellElevationM": 115.6236,
+      "sourcePathUM": 3495.5296,
+      "sourcePathU": 0.65789474,
+      "pixelRow": 145.59,
+      "pixelCol": 1473.2462
+    },
+    {
+      "longitude": 29.409162133,
+      "latitude": 40.959387567,
+      "elevationM": 115.8909,
+      "nearestCellElevationM": 115.6236,
+      "sourcePathUM": 3515.5041,
+      "sourcePathU": 0.66165414,
+      "pixelRow": 146.2048,
+      "pixelCol": 1472.9837
+    },
+    {
+      "longitude": 29.409089215,
+      "latitude": 40.959216793,
+      "elevationM": 116.6358,
+      "nearestCellElevationM": 116.8758,
+      "sourcePathUM": 3535.4785,
+      "sourcePathU": 0.66541353,
+      "pixelRow": 146.8195,
+      "pixelCol": 1472.7212
+    },
+    {
+      "longitude": 29.409016298,
+      "latitude": 40.959046019,
+      "elevationM": 117.1057,
+      "nearestCellElevationM": 116.6141,
+      "sourcePathUM": 3555.453,
+      "sourcePathU": 0.66917293,
+      "pixelRow": 147.4343,
+      "pixelCol": 1472.4587
+    },
+    {
+      "longitude": 29.40894338,
+      "latitude": 40.958875245,
+      "elevationM": 117.3063,
+      "nearestCellElevationM": 117.1064,
+      "sourcePathUM": 3575.4274,
+      "sourcePathU": 0.67293233,
+      "pixelRow": 148.0491,
+      "pixelCol": 1472.1962
+    },
+    {
+      "longitude": 29.408870463,
+      "latitude": 40.958704471,
+      "elevationM": 116.9441,
+      "nearestCellElevationM": 116.9312,
+      "sourcePathUM": 3595.4019,
+      "sourcePathU": 0.67669173,
+      "pixelRow": 148.6639,
+      "pixelCol": 1471.9337
+    },
+    {
+      "longitude": 29.408797545,
+      "latitude": 40.958533697,
+      "elevationM": 116.5918,
+      "nearestCellElevationM": 116.9312,
+      "sourcePathUM": 3615.3763,
+      "sourcePathU": 0.68045113,
+      "pixelRow": 149.2787,
+      "pixelCol": 1471.6712
+    },
+    {
+      "longitude": 29.408724628,
+      "latitude": 40.958362924,
+      "elevationM": 116.0694,
+      "nearestCellElevationM": 115.399,
+      "sourcePathUM": 3635.3508,
+      "sourcePathU": 0.68421053,
+      "pixelRow": 149.8935,
+      "pixelCol": 1471.4087
+    },
+    {
+      "longitude": 29.40865171,
+      "latitude": 40.95819215,
+      "elevationM": 116.1295,
+      "nearestCellElevationM": 116.4905,
+      "sourcePathUM": 3655.3253,
+      "sourcePathU": 0.68796992,
+      "pixelRow": 150.5083,
+      "pixelCol": 1471.1462
+    },
+    {
+      "longitude": 29.408578793,
+      "latitude": 40.958021376,
+      "elevationM": 116.3277,
+      "nearestCellElevationM": 116.4905,
+      "sourcePathUM": 3675.2997,
+      "sourcePathU": 0.69172932,
+      "pixelRow": 151.123,
+      "pixelCol": 1470.8837
+    },
+    {
+      "longitude": 29.408505876,
+      "latitude": 40.957850602,
+      "elevationM": 115.6088,
+      "nearestCellElevationM": 115.8994,
+      "sourcePathUM": 3695.2742,
+      "sourcePathU": 0.69548872,
+      "pixelRow": 151.7378,
+      "pixelCol": 1470.6212
+    },
+    {
+      "longitude": 29.408432958,
+      "latitude": 40.957679828,
+      "elevationM": 115.1156,
+      "nearestCellElevationM": 114.5518,
+      "sourcePathUM": 3715.2486,
+      "sourcePathU": 0.69924812,
+      "pixelRow": 152.3526,
+      "pixelCol": 1470.3586
+    },
+    {
+      "longitude": 29.408360041,
+      "latitude": 40.957509054,
+      "elevationM": 115.0881,
+      "nearestCellElevationM": 115.0427,
+      "sourcePathUM": 3735.2231,
+      "sourcePathU": 0.70300752,
+      "pixelRow": 152.9674,
+      "pixelCol": 1470.0961
+    },
+    {
+      "longitude": 29.408287123,
+      "latitude": 40.95733828,
+      "elevationM": 114.3592,
+      "nearestCellElevationM": 114.2405,
+      "sourcePathUM": 3755.1975,
+      "sourcePathU": 0.70676692,
+      "pixelRow": 153.5822,
+      "pixelCol": 1469.8336
+    },
+    {
+      "longitude": 29.408214206,
+      "latitude": 40.957167507,
+      "elevationM": 113.6957,
+      "nearestCellElevationM": 114.2405,
+      "sourcePathUM": 3775.172,
+      "sourcePathU": 0.71052632,
+      "pixelRow": 154.197,
+      "pixelCol": 1469.5711
+    },
+    {
+      "longitude": 29.408141288,
+      "latitude": 40.956996733,
+      "elevationM": 113.293,
+      "nearestCellElevationM": 112.8106,
+      "sourcePathUM": 3795.1464,
+      "sourcePathU": 0.71428571,
+      "pixelRow": 154.8118,
+      "pixelCol": 1469.3086
+    },
+    {
+      "longitude": 29.408068371,
+      "latitude": 40.956825959,
+      "elevationM": 113.0848,
+      "nearestCellElevationM": 112.8106,
+      "sourcePathUM": 3815.1209,
+      "sourcePathU": 0.71804511,
+      "pixelRow": 155.4265,
+      "pixelCol": 1469.0461
+    },
+    {
+      "longitude": 29.407995453,
+      "latitude": 40.956655185,
+      "elevationM": 113.7282,
+      "nearestCellElevationM": 113.3072,
+      "sourcePathUM": 3835.0953,
+      "sourcePathU": 0.72180451,
+      "pixelRow": 156.0413,
+      "pixelCol": 1468.7836
+    },
+    {
+      "longitude": 29.407922536,
+      "latitude": 40.956484411,
+      "elevationM": 115.4382,
+      "nearestCellElevationM": 115.6263,
+      "sourcePathUM": 3855.0698,
+      "sourcePathU": 0.72556391,
+      "pixelRow": 156.6561,
+      "pixelCol": 1468.5211
+    },
+    {
+      "longitude": 29.407795005,
+      "latitude": 40.956335489,
+      "elevationM": 116.3369,
+      "nearestCellElevationM": 116.7703,
+      "sourcePathUM": 3875.0443,
+      "sourcePathU": 0.72932331,
+      "pixelRow": 157.1922,
+      "pixelCol": 1468.062
+    },
+    {
+      "longitude": 29.407642033,
+      "latitude": 40.956198736,
+      "elevationM": 114.6485,
+      "nearestCellElevationM": 114.7547,
+      "sourcePathUM": 3895.0187,
+      "sourcePathU": 0.73308271,
+      "pixelRow": 157.6845,
+      "pixelCol": 1467.5113
+    },
+    {
+      "longitude": 29.407468279,
+      "latitude": 40.956076353,
+      "elevationM": 114.7144,
+      "nearestCellElevationM": 114.2955,
+      "sourcePathUM": 3914.9932,
+      "sourcePathU": 0.73684211,
+      "pixelRow": 158.1251,
+      "pixelCol": 1466.8858
+    },
+    {
+      "longitude": 29.407285335,
+      "latitude": 40.955963615,
+      "elevationM": 115.8951,
+      "nearestCellElevationM": 116.5179,
+      "sourcePathUM": 3934.9676,
+      "sourcePathU": 0.7406015,
+      "pixelRow": 158.531,
+      "pixelCol": 1466.2272
+    },
+    {
+      "longitude": 29.407076469,
+      "latitude": 40.955878083,
+      "elevationM": 116.7259,
+      "nearestCellElevationM": 117.27,
+      "sourcePathUM": 3954.9421,
+      "sourcePathU": 0.7443609,
+      "pixelRow": 158.8389,
+      "pixelCol": 1465.4753
+    },
+    {
+      "longitude": 29.406867603,
+      "latitude": 40.955792552,
+      "elevationM": 117.4273,
+      "nearestCellElevationM": 117.27,
+      "sourcePathUM": 3974.9165,
+      "sourcePathU": 0.7481203,
+      "pixelRow": 159.1468,
+      "pixelCol": 1464.7234
+    },
+    {
+      "longitude": 29.406658737,
+      "latitude": 40.95570702,
+      "elevationM": 118.0567,
+      "nearestCellElevationM": 117.2983,
+      "sourcePathUM": 3994.891,
+      "sourcePathU": 0.7518797,
+      "pixelRow": 159.4547,
+      "pixelCol": 1463.9715
+    },
+    {
+      "longitude": 29.406449871,
+      "latitude": 40.955621489,
+      "elevationM": 119.9034,
+      "nearestCellElevationM": 120.5985,
+      "sourcePathUM": 4014.8654,
+      "sourcePathU": 0.7556391,
+      "pixelRow": 159.7626,
+      "pixelCol": 1463.2195
+    },
+    {
+      "longitude": 29.406241005,
+      "latitude": 40.955535958,
+      "elevationM": 121.2892,
+      "nearestCellElevationM": 121.6434,
+      "sourcePathUM": 4034.8399,
+      "sourcePathU": 0.7593985,
+      "pixelRow": 160.0706,
+      "pixelCol": 1462.4676
+    },
+    {
+      "longitude": 29.40603214,
+      "latitude": 40.955450426,
+      "elevationM": 122.6486,
+      "nearestCellElevationM": 121.6434,
+      "sourcePathUM": 4054.8144,
+      "sourcePathU": 0.76315789,
+      "pixelRow": 160.3785,
+      "pixelCol": 1461.7157
+    },
+    {
+      "longitude": 29.405823274,
+      "latitude": 40.955364895,
+      "elevationM": 123.851,
+      "nearestCellElevationM": 123.9943,
+      "sourcePathUM": 4074.7888,
+      "sourcePathU": 0.76691729,
+      "pixelRow": 160.6864,
+      "pixelCol": 1460.9638
+    },
+    {
+      "longitude": 29.405614408,
+      "latitude": 40.955279363,
+      "elevationM": 124.9126,
+      "nearestCellElevationM": 125.1634,
+      "sourcePathUM": 4094.7633,
+      "sourcePathU": 0.77067669,
+      "pixelRow": 160.9943,
+      "pixelCol": 1460.2119
+    },
+    {
+      "longitude": 29.405405542,
+      "latitude": 40.955193832,
+      "elevationM": 125.7252,
+      "nearestCellElevationM": 125.718,
+      "sourcePathUM": 4114.7377,
+      "sourcePathU": 0.77443609,
+      "pixelRow": 161.3022,
+      "pixelCol": 1459.46
+    },
+    {
+      "longitude": 29.405196676,
+      "latitude": 40.955108301,
+      "elevationM": 126.9086,
+      "nearestCellElevationM": 126.7822,
+      "sourcePathUM": 4134.7122,
+      "sourcePathU": 0.77819549,
+      "pixelRow": 161.6101,
+      "pixelCol": 1458.708
+    },
+    {
+      "longitude": 29.40498781,
+      "latitude": 40.955022769,
+      "elevationM": 128.5258,
+      "nearestCellElevationM": 128.6648,
+      "sourcePathUM": 4154.6866,
+      "sourcePathU": 0.78195489,
+      "pixelRow": 161.918,
+      "pixelCol": 1457.9561
+    },
+    {
+      "longitude": 29.404778944,
+      "latitude": 40.954937238,
+      "elevationM": 127.7921,
+      "nearestCellElevationM": 127.4555,
+      "sourcePathUM": 4174.6611,
+      "sourcePathU": 0.78571429,
+      "pixelRow": 162.2259,
+      "pixelCol": 1457.2042
+    },
+    {
+      "longitude": 29.404570078,
+      "latitude": 40.954851706,
+      "elevationM": 128.0647,
+      "nearestCellElevationM": 128.2811,
+      "sourcePathUM": 4194.6355,
+      "sourcePathU": 0.78947368,
+      "pixelRow": 162.5339,
+      "pixelCol": 1456.4523
+    },
+    {
+      "longitude": 29.404361212,
+      "latitude": 40.954766175,
+      "elevationM": 128.5913,
+      "nearestCellElevationM": 128.2811,
+      "sourcePathUM": 4214.61,
+      "sourcePathU": 0.79323308,
+      "pixelRow": 162.8418,
+      "pixelCol": 1455.7004
+    },
+    {
+      "longitude": 29.404152346,
+      "latitude": 40.954680644,
+      "elevationM": 128.9559,
+      "nearestCellElevationM": 129.1761,
+      "sourcePathUM": 4234.5844,
+      "sourcePathU": 0.79699248,
+      "pixelRow": 163.1497,
+      "pixelCol": 1454.9484
+    },
+    {
+      "longitude": 29.40394348,
+      "latitude": 40.954595112,
+      "elevationM": 129.5491,
+      "nearestCellElevationM": 130.5172,
+      "sourcePathUM": 4254.5589,
+      "sourcePathU": 0.80075188,
+      "pixelRow": 163.4576,
+      "pixelCol": 1454.1965
+    },
+    {
+      "longitude": 29.403734614,
+      "latitude": 40.954509581,
+      "elevationM": 129.6998,
+      "nearestCellElevationM": 130.052,
+      "sourcePathUM": 4274.5334,
+      "sourcePathU": 0.80451128,
+      "pixelRow": 163.7655,
+      "pixelCol": 1453.4446
+    },
+    {
+      "longitude": 29.403525749,
+      "latitude": 40.954424049,
+      "elevationM": 129.977,
+      "nearestCellElevationM": 130.052,
+      "sourcePathUM": 4294.5078,
+      "sourcePathU": 0.80827068,
+      "pixelRow": 164.0734,
+      "pixelCol": 1452.6927
+    },
+    {
+      "longitude": 29.403316883,
+      "latitude": 40.954338518,
+      "elevationM": 129.7013,
+      "nearestCellElevationM": 129.9101,
+      "sourcePathUM": 4314.4823,
+      "sourcePathU": 0.81203008,
+      "pixelRow": 164.3813,
+      "pixelCol": 1451.9408
+    },
+    {
+      "longitude": 29.403108017,
+      "latitude": 40.954252987,
+      "elevationM": 129.2593,
+      "nearestCellElevationM": 128.7372,
+      "sourcePathUM": 4334.4567,
+      "sourcePathU": 0.81578947,
+      "pixelRow": 164.6892,
+      "pixelCol": 1451.1889
+    },
+    {
+      "longitude": 29.402899151,
+      "latitude": 40.954167455,
+      "elevationM": 130.175,
+      "nearestCellElevationM": 131.299,
+      "sourcePathUM": 4354.4312,
+      "sourcePathU": 0.81954887,
+      "pixelRow": 164.9972,
+      "pixelCol": 1450.4369
+    },
+    {
+      "longitude": 29.402690285,
+      "latitude": 40.954081924,
+      "elevationM": 130.5181,
+      "nearestCellElevationM": 131.299,
+      "sourcePathUM": 4374.4056,
+      "sourcePathU": 0.82330827,
+      "pixelRow": 165.3051,
+      "pixelCol": 1449.685
+    },
+    {
+      "longitude": 29.402481419,
+      "latitude": 40.953996392,
+      "elevationM": 130.2291,
+      "nearestCellElevationM": 130.5033,
+      "sourcePathUM": 4394.3801,
+      "sourcePathU": 0.82706767,
+      "pixelRow": 165.613,
+      "pixelCol": 1448.9331
+    },
+    {
+      "longitude": 29.402272553,
+      "latitude": 40.953910861,
+      "elevationM": 130.1556,
+      "nearestCellElevationM": 130.2489,
+      "sourcePathUM": 4414.3545,
+      "sourcePathU": 0.83082707,
+      "pixelRow": 165.9209,
+      "pixelCol": 1448.1812
+    },
+    {
+      "longitude": 29.402063687,
+      "latitude": 40.95382533,
+      "elevationM": 129.6149,
+      "nearestCellElevationM": 129.9968,
+      "sourcePathUM": 4434.329,
+      "sourcePathU": 0.83458647,
+      "pixelRow": 166.2288,
+      "pixelCol": 1447.4293
+    },
+    {
+      "longitude": 29.401854821,
+      "latitude": 40.953739798,
+      "elevationM": 128.4666,
+      "nearestCellElevationM": 127.9287,
+      "sourcePathUM": 4454.3035,
+      "sourcePathU": 0.83834586,
+      "pixelRow": 166.5367,
+      "pixelCol": 1446.6774
+    },
+    {
+      "longitude": 29.401645955,
+      "latitude": 40.953654267,
+      "elevationM": 127.9507,
+      "nearestCellElevationM": 128.2241,
+      "sourcePathUM": 4474.2779,
+      "sourcePathU": 0.84210526,
+      "pixelRow": 166.8446,
+      "pixelCol": 1445.9254
+    },
+    {
+      "longitude": 29.401437089,
+      "latitude": 40.953568735,
+      "elevationM": 127.3992,
+      "nearestCellElevationM": 127.366,
+      "sourcePathUM": 4494.2524,
+      "sourcePathU": 0.84586466,
+      "pixelRow": 167.1526,
+      "pixelCol": 1445.1735
+    },
+    {
+      "longitude": 29.401228223,
+      "latitude": 40.953483204,
+      "elevationM": 126.9596,
+      "nearestCellElevationM": 127.2394,
+      "sourcePathUM": 4514.2268,
+      "sourcePathU": 0.84962406,
+      "pixelRow": 167.4605,
+      "pixelCol": 1444.4216
+    },
+    {
+      "longitude": 29.401019357,
+      "latitude": 40.953397673,
+      "elevationM": 126.6027,
+      "nearestCellElevationM": 126.4916,
+      "sourcePathUM": 4534.2013,
+      "sourcePathU": 0.85338346,
+      "pixelRow": 167.7684,
+      "pixelCol": 1443.6697
+    },
+    {
+      "longitude": 29.400810492,
+      "latitude": 40.953312141,
+      "elevationM": 126.1002,
+      "nearestCellElevationM": 126.1509,
+      "sourcePathUM": 4554.1757,
+      "sourcePathU": 0.85714286,
+      "pixelRow": 168.0763,
+      "pixelCol": 1442.9178
+    },
+    {
+      "longitude": 29.400601626,
+      "latitude": 40.95322661,
+      "elevationM": 125.8029,
+      "nearestCellElevationM": 126.1788,
+      "sourcePathUM": 4574.1502,
+      "sourcePathU": 0.86090226,
+      "pixelRow": 168.3842,
+      "pixelCol": 1442.1659
+    },
+    {
+      "longitude": 29.40039276,
+      "latitude": 40.953141078,
+      "elevationM": 125.6938,
+      "nearestCellElevationM": 125.3759,
+      "sourcePathUM": 4594.1246,
+      "sourcePathU": 0.86466165,
+      "pixelRow": 168.6921,
+      "pixelCol": 1441.4139
+    },
+    {
+      "longitude": 29.400184134,
+      "latitude": 40.95305531,
+      "elevationM": 125.4386,
+      "nearestCellElevationM": 125.3759,
+      "sourcePathUM": 4614.0991,
+      "sourcePathU": 0.86842105,
+      "pixelRow": 169.0009,
+      "pixelCol": 1440.6629
+    },
+    {
+      "longitude": 29.40004516,
+      "latitude": 40.952916037,
+      "elevationM": 125.5284,
+      "nearestCellElevationM": 125.5771,
+      "sourcePathUM": 4634.0735,
+      "sourcePathU": 0.87218045,
+      "pixelRow": 169.5023,
+      "pixelCol": 1440.1626
+    },
+    {
+      "longitude": 29.400039496,
+      "latitude": 40.952739018,
+      "elevationM": 125.4831,
+      "nearestCellElevationM": 125.5771,
+      "sourcePathUM": 4654.048,
+      "sourcePathU": 0.87593985,
+      "pixelRow": 170.1395,
+      "pixelCol": 1440.1422
+    },
+    {
+      "longitude": 29.400147901,
+      "latitude": 40.952585033,
+      "elevationM": 125.4524,
+      "nearestCellElevationM": 125.8175,
+      "sourcePathUM": 4674.0225,
+      "sourcePathU": 0.87969925,
+      "pixelRow": 170.6939,
+      "pixelCol": 1440.5324
+    },
+    {
+      "longitude": 29.400341932,
+      "latitude": 40.952492624,
+      "elevationM": 125.9638,
+      "nearestCellElevationM": 125.8175,
+      "sourcePathUM": 4693.9969,
+      "sourcePathU": 0.88345865,
+      "pixelRow": 171.0266,
+      "pixelCol": 1441.231
+    },
+    {
+      "longitude": 29.400577491,
+      "latitude": 40.952500129,
+      "elevationM": 126.3881,
+      "nearestCellElevationM": 126.3244,
+      "sourcePathUM": 4713.9714,
+      "sourcePathU": 0.88721805,
+      "pixelRow": 170.9995,
+      "pixelCol": 1442.079
+    },
+    {
+      "longitude": 29.400814318,
+      "latitude": 40.952514557,
+      "elevationM": 127.0536,
+      "nearestCellElevationM": 127.1346,
+      "sourcePathUM": 4733.9458,
+      "sourcePathU": 0.89097744,
+      "pixelRow": 170.9476,
+      "pixelCol": 1442.9315
+    },
+    {
+      "longitude": 29.401008898,
+      "latitude": 40.952428457,
+      "elevationM": 126.9161,
+      "nearestCellElevationM": 126.7152,
+      "sourcePathUM": 4753.9203,
+      "sourcePathU": 0.89473684,
+      "pixelRow": 171.2576,
+      "pixelCol": 1443.632
+    },
+    {
+      "longitude": 29.401022809,
+      "latitude": 40.952255921,
+      "elevationM": 127.0015,
+      "nearestCellElevationM": 126.8474,
+      "sourcePathUM": 4773.8947,
+      "sourcePathU": 0.89849624,
+      "pixelRow": 171.8787,
+      "pixelCol": 1443.6821
+    },
+    {
+      "longitude": 29.400987383,
+      "latitude": 40.952078585,
+      "elevationM": 127.4649,
+      "nearestCellElevationM": 127.8507,
+      "sourcePathUM": 4793.8692,
+      "sourcePathU": 0.90225564,
+      "pixelRow": 172.5171,
+      "pixelCol": 1443.5546
+    },
+    {
+      "longitude": 29.400948735,
+      "latitude": 40.951901542,
+      "elevationM": 127.8257,
+      "nearestCellElevationM": 127.7648,
+      "sourcePathUM": 4813.8436,
+      "sourcePathU": 0.90601504,
+      "pixelRow": 173.1544,
+      "pixelCol": 1443.4154
+    },
+    {
+      "longitude": 29.400910086,
+      "latitude": 40.951724499,
+      "elevationM": 127.8559,
+      "nearestCellElevationM": 127.6952,
+      "sourcePathUM": 4833.8181,
+      "sourcePathU": 0.90977444,
+      "pixelRow": 173.7918,
+      "pixelCol": 1443.2763
+    },
+    {
+      "longitude": 29.400893724,
+      "latitude": 40.951547144,
+      "elevationM": 127.9271,
+      "nearestCellElevationM": 127.6952,
+      "sourcePathUM": 4853.7925,
+      "sourcePathU": 0.91353383,
+      "pixelRow": 174.4303,
+      "pixelCol": 1443.2174
+    },
+    {
+      "longitude": 29.401016909,
+      "latitude": 40.951405,
+      "elevationM": 128.3505,
+      "nearestCellElevationM": 128.6064,
+      "sourcePathUM": 4873.767,
+      "sourcePathU": 0.91729323,
+      "pixelRow": 174.942,
+      "pixelCol": 1443.6609
+    },
+    {
+      "longitude": 29.401253098,
+      "latitude": 40.951416105,
+      "elevationM": 128.2239,
+      "nearestCellElevationM": 127.8617,
+      "sourcePathUM": 4893.7415,
+      "sourcePathU": 0.92105263,
+      "pixelRow": 174.902,
+      "pixelCol": 1444.5112
+    },
+    {
+      "longitude": 29.401486379,
+      "latitude": 40.951450148,
+      "elevationM": 128.0617,
+      "nearestCellElevationM": 127.8617,
+      "sourcePathUM": 4913.7159,
+      "sourcePathU": 0.92481203,
+      "pixelRow": 174.7795,
+      "pixelCol": 1445.351
+    },
+    {
+      "longitude": 29.40171966,
+      "latitude": 40.95148419,
+      "elevationM": 128.3356,
+      "nearestCellElevationM": 128.5178,
+      "sourcePathUM": 4933.6904,
+      "sourcePathU": 0.92857143,
+      "pixelRow": 174.6569,
+      "pixelCol": 1446.1908
+    },
+    {
+      "longitude": 29.401952941,
+      "latitude": 40.951518233,
+      "elevationM": 128.5676,
+      "nearestCellElevationM": 129.1523,
+      "sourcePathUM": 4953.6648,
+      "sourcePathU": 0.93233083,
+      "pixelRow": 174.5344,
+      "pixelCol": 1447.0306
+    },
+    {
+      "longitude": 29.402186222,
+      "latitude": 40.951552275,
+      "elevationM": 128.743,
+      "nearestCellElevationM": 128.4012,
+      "sourcePathUM": 4973.6393,
+      "sourcePathU": 0.93609023,
+      "pixelRow": 174.4118,
+      "pixelCol": 1447.8704
+    },
+    {
+      "longitude": 29.402419503,
+      "latitude": 40.951586318,
+      "elevationM": 128.7754,
+      "nearestCellElevationM": 128.6817,
+      "sourcePathUM": 4993.6137,
+      "sourcePathU": 0.93984962,
+      "pixelRow": 174.2893,
+      "pixelCol": 1448.7102
+    },
+    {
+      "longitude": 29.402652784,
+      "latitude": 40.951620361,
+      "elevationM": 128.6138,
+      "nearestCellElevationM": 128.2589,
+      "sourcePathUM": 5013.5882,
+      "sourcePathU": 0.94360902,
+      "pixelRow": 174.1667,
+      "pixelCol": 1449.55
+    },
+    {
+      "longitude": 29.402886065,
+      "latitude": 40.951654403,
+      "elevationM": 127.9053,
+      "nearestCellElevationM": 128.2589,
+      "sourcePathUM": 5033.5626,
+      "sourcePathU": 0.94736842,
+      "pixelRow": 174.0441,
+      "pixelCol": 1450.3898
+    },
+    {
+      "longitude": 29.403119346,
+      "latitude": 40.951688446,
+      "elevationM": 128.5097,
+      "nearestCellElevationM": 127.0902,
+      "sourcePathUM": 5053.5371,
+      "sourcePathU": 0.95112782,
+      "pixelRow": 173.9216,
+      "pixelCol": 1451.2296
+    },
+    {
+      "longitude": 29.403352627,
+      "latitude": 40.951722489,
+      "elevationM": 132.8905,
+      "nearestCellElevationM": 132.7638,
+      "sourcePathUM": 5073.5116,
+      "sourcePathU": 0.95488722,
+      "pixelRow": 173.799,
+      "pixelCol": 1452.0695
+    },
+    {
+      "longitude": 29.403585909,
+      "latitude": 40.951756531,
+      "elevationM": 134.687,
+      "nearestCellElevationM": 137.7269,
+      "sourcePathUM": 5093.486,
+      "sourcePathU": 0.95864662,
+      "pixelRow": 173.6765,
+      "pixelCol": 1452.9093
+    },
+    {
+      "longitude": 29.40381919,
+      "latitude": 40.951790574,
+      "elevationM": 134.039,
+      "nearestCellElevationM": 137.4083,
+      "sourcePathUM": 5113.4605,
+      "sourcePathU": 0.96240602,
+      "pixelRow": 173.5539,
+      "pixelCol": 1453.7491
+    },
+    {
+      "longitude": 29.404052471,
+      "latitude": 40.951824616,
+      "elevationM": 132.7453,
+      "nearestCellElevationM": 130.9612,
+      "sourcePathUM": 5133.4349,
+      "sourcePathU": 0.96616541,
+      "pixelRow": 173.4314,
+      "pixelCol": 1454.5889
+    },
+    {
+      "longitude": 29.404285752,
+      "latitude": 40.951858659,
+      "elevationM": 132.6462,
+      "nearestCellElevationM": 130.9612,
+      "sourcePathUM": 5153.4094,
+      "sourcePathU": 0.96992481,
+      "pixelRow": 173.3088,
+      "pixelCol": 1455.4287
+    },
+    {
+      "longitude": 29.404519033,
+      "latitude": 40.951892702,
+      "elevationM": 131.9458,
+      "nearestCellElevationM": 130.7162,
+      "sourcePathUM": 5173.3838,
+      "sourcePathU": 0.97368421,
+      "pixelRow": 173.1863,
+      "pixelCol": 1456.2685
+    },
+    {
+      "longitude": 29.404752314,
+      "latitude": 40.951926744,
+      "elevationM": 129.6952,
+      "nearestCellElevationM": 128.7047,
+      "sourcePathUM": 5193.3583,
+      "sourcePathU": 0.97744361,
+      "pixelRow": 173.0637,
+      "pixelCol": 1457.1083
+    },
+    {
+      "longitude": 29.404985595,
+      "latitude": 40.951960787,
+      "elevationM": 131.5107,
+      "nearestCellElevationM": 131.5118,
+      "sourcePathUM": 5213.3327,
+      "sourcePathU": 0.98120301,
+      "pixelRow": 172.9412,
+      "pixelCol": 1457.9481
+    },
+    {
+      "longitude": 29.405218876,
+      "latitude": 40.95199483,
+      "elevationM": 132.9127,
+      "nearestCellElevationM": 133.2188,
+      "sourcePathUM": 5233.3072,
+      "sourcePathU": 0.98496241,
+      "pixelRow": 172.8186,
+      "pixelCol": 1458.788
+    },
+    {
+      "longitude": 29.405452157,
+      "latitude": 40.952028872,
+      "elevationM": 133.1194,
+      "nearestCellElevationM": 133.9149,
+      "sourcePathUM": 5253.2816,
+      "sourcePathU": 0.9887218,
+      "pixelRow": 172.6961,
+      "pixelCol": 1459.6278
+    },
+    {
+      "longitude": 29.405685438,
+      "latitude": 40.952062915,
+      "elevationM": 132.5986,
+      "nearestCellElevationM": 133.9149,
+      "sourcePathUM": 5273.2561,
+      "sourcePathU": 0.9924812,
+      "pixelRow": 172.5735,
+      "pixelCol": 1460.4676
+    },
+    {
+      "longitude": 29.405918719,
+      "latitude": 40.952096957,
+      "elevationM": 131.87,
+      "nearestCellElevationM": 129.3056,
+      "sourcePathUM": 5293.2306,
+      "sourcePathU": 0.9962406,
+      "pixelRow": 172.451,
+      "pixelCol": 1461.3074
+    },
+    {
+      "longitude": 29.406152,
+      "latitude": 40.952131,
+      "elevationM": 131.4056,
+      "nearestCellElevationM": 128.5524,
+      "sourcePathUM": 5313.205,
+      "sourcePathU": 1.0,
+      "pixelRow": 172.3284,
+      "pixelCol": 1462.1472
+    }
+  ],
+  "limitations": [
+    "DSM includes buildings, vegetation and infrastructure; road width is less than a native30m grid cell.",
+    "Track opened2005 and principal acquisition2011–2015 is post-construction; individual cells may contain infill from older DEMs.",
+    "Resampling at20m does not add native spatial detail.",
+    "Do not use raw local spikes as a physical road-surface bump profile. Root applies conservative smoothing and grade checks against the operator max8.145%.",
+    "No bank angle, road crossfall or surface texture is represented."
+  ]
+}

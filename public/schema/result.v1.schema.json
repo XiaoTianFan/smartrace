@@ -1,0 +1,671 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://smartrace.xiaotianfanx.com/schema/result.v1.schema.json",
+  "title": "Smartplay lap result export v1",
+  "description": "Portable export of the exact LapResult returned by the model. Units are SI except explicitly named Kph, Deg and percentages. Optional steering, vehicle-line fit and tyre-force telemetry preserve older v1 result exports.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "smartplay-lap"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "result": {
+      "$ref": "#/$defs/lapResult"
+    }
+  },
+  "required": [
+    "format",
+    "schemaVersion",
+    "result"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "lapResult": {
+      "type": "object",
+      "properties": {
+        "modelVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "curvatureMethod": {
+          "enum": ["trajectory", "legacy-fitted"],
+          "description": "Trajectory differentiates the shared C2 curve. Legacy fitted mode only reproduces archived benchmark physics."
+        },
+        "trackId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "vehicleId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "direction": {
+          "enum": [
+            "forward",
+            "reverse"
+          ]
+        },
+        "setup": {
+          "$ref": "study.v1.schema.json#/$defs/lineSetup"
+        },
+        "samples": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/lapSample"
+          },
+          "minItems": 2
+        },
+        "corners": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/orientedCorner"
+          }
+        },
+        "sections": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sectionResult"
+          }
+        },
+        "lapTimeS": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pathLengthM": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "meanSpeedKph": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxSpeedKph": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "diagnostics": {
+          "$ref": "#/$defs/diagnostics"
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "steeringModel": {
+          "$ref": "#/$defs/steeringModel"
+        },
+        "vehicleLineFit": {
+          "$ref": "#/$defs/vehicleLineFit"
+        }
+      },
+      "required": [
+        "modelVersion",
+        "trackId",
+        "vehicleId",
+        "direction",
+        "setup",
+        "samples",
+        "corners",
+        "sections",
+        "lapTimeS",
+        "pathLengthM",
+        "meanSpeedKph",
+        "maxSpeedKph",
+        "diagnostics",
+        "assumptions"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "direction": {
+                "const": "forward"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "setup": {
+                "$ref": "study.v1.schema.json#/$defs/forwardSetup"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "direction": {
+                "const": "reverse"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "setup": {
+                "$ref": "study.v1.schema.json#/$defs/reverseSetup"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "lapSample": {
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "trackSM": {
+          "type": "number",
+          "minimum": 0
+        },
+        "canonicalSM": {
+          "type": "number",
+          "minimum": 0
+        },
+        "progress": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "sM": {
+          "type": "number",
+          "minimum": 0
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "elevationM": {
+          "type": "number"
+        },
+        "lineOffsetM": {
+          "type": "number"
+        },
+        "curvature1pm": {
+          "type": "number",
+          "description": "Signed fitted planar curvature, inverse meters; left is positive in selected travel."
+        },
+        "gradeRad": {
+          "type": "number"
+        },
+        "bankRad": {
+          "type": "number"
+        },
+        "speedMps": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "speedKph": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "timeS": {
+          "type": "number",
+          "minimum": 0
+        },
+        "segmentLengthM": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "segmentTimeS": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "longitudinalAccelMps2": {
+          "type": "number"
+        },
+        "lateralAccelMps2": {
+          "type": "number"
+        },
+        "availableGripMps2": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gripUsage": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Dimensionless combined tire-force utilization. Values slightly above 1 may reflect solver tolerance; preserve diagnostics."
+        },
+        "throttlePct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "brakePct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "physicalCornerId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "roadWheelDeg": {
+          "type": "number",
+          "exclusiveMinimum": -90,
+          "exclusiveMaximum": 90,
+          "description": "Equivalent front road-wheel angle from atan(wheelbase \u00d7 fitted path curvature), in degrees, positive left. Present in model 1.1+; optional for older v1 exports."
+        },
+        "steeringWheelDeg": {
+          "type": "number",
+          "description": "Estimated steering-wheel angle in degrees, roadWheelDeg \u00d7 resolved steeringRatio. Positive left; not limited by an assumed steering lock. Present in model 1.1+; optional for older v1 exports."
+        },
+        "friction": {
+          "$ref": "#/$defs/frictionSnapshot"
+        }
+      },
+      "required": [
+        "index",
+        "trackSM",
+        "canonicalSM",
+        "progress",
+        "sM",
+        "x",
+        "y",
+        "elevationM",
+        "lineOffsetM",
+        "curvature1pm",
+        "gradeRad",
+        "bankRad",
+        "speedMps",
+        "speedKph",
+        "timeS",
+        "segmentLengthM",
+        "segmentTimeS",
+        "longitudinalAccelMps2",
+        "lateralAccelMps2",
+        "availableGripMps2",
+        "gripUsage",
+        "throttlePct",
+        "brakePct",
+        "physicalCornerId"
+      ],
+      "additionalProperties": false
+    },
+    "orientedCorner": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string"
+        },
+        "startU": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "apexU": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "endU": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "handedness": {
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "hairpin",
+            "slow",
+            "medium",
+            "fast",
+            "kink"
+          ]
+        },
+        "linkedGroup": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "sourceIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "physicalId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "directionIndex": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "startM": {
+          "type": "number",
+          "minimum": 0
+        },
+        "apexM": {
+          "type": "number",
+          "minimum": 0
+        },
+        "endM": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "startU",
+        "apexU",
+        "endU",
+        "handedness",
+        "physicalId",
+        "directionIndex",
+        "startM",
+        "apexM",
+        "endM"
+      ],
+      "additionalProperties": false,
+      "description": "Canonical startU/apexU/endU are retained; startM/apexM/endM and handedness describe the selected direction. id/physicalId retain physical identity."
+    },
+    "sectionResult": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string"
+        },
+        "physicalCornerId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "startProgress": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "endProgress": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "timeS": {
+          "type": "number",
+          "minimum": 0
+        },
+        "minimumSpeedKph": {
+          "type": "number",
+          "minimum": 0
+        },
+        "entrySpeedKph": {
+          "type": "number",
+          "minimum": 0
+        },
+        "exitSpeedKph": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "physicalCornerId",
+        "startProgress",
+        "endProgress",
+        "timeS",
+        "minimumSpeedKph",
+        "entrySpeedKph",
+        "exitSpeedKph"
+      ],
+      "additionalProperties": false,
+      "description": "Timing spans from this corner start to the next corner start, including its following connector. Entry/minimum/exit speeds refer to the physical corner."
+    },
+    "diagnostics": {
+      "type": "object",
+      "properties": {
+        "converged": {
+          "type": "boolean"
+        },
+        "iterations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "maximumConstraintViolationMps2": {
+          "type": "number",
+          "minimum": 0
+        },
+        "maximumGripUsage": {
+          "type": "number",
+          "minimum": 0
+        },
+        "minimumBoundaryClearanceM": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "converged",
+        "iterations",
+        "maximumConstraintViolationMps2",
+        "maximumGripUsage",
+        "minimumBoundaryClearanceM"
+      ],
+      "additionalProperties": false
+    },
+    "steeringModel": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "kinematic-bicycle"
+        },
+        "wheelbaseM": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "steeringRatio": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "positiveDirection": {
+          "const": "left"
+        },
+        "usesFallback": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "method",
+        "wheelbaseM",
+        "steeringRatio",
+        "positiveDirection",
+        "usesFallback"
+      ],
+      "additionalProperties": false,
+      "description": "Resolved parameters used for all steering estimates, preserved for reproducibility. Tire slip, understeer, compliance and steering lock are not modeled."
+    },
+    "vehicleLineFit": {
+      "type": "object",
+      "properties": {
+        "method": {
+          "const": "bounded-vehicle-time-search"
+        },
+        "anchorWeightScale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "apexOffset": {
+          "type": "number",
+          "minimum": -0.35,
+          "maximum": 0.35
+        },
+        "candidateCount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "searchSpacingM": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "referenceLapTimeS": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "selectedLapTimeS": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "distanceWeight": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Relative path-length penalty in the bounded geometry family."
+        }
+      },
+      "required": [
+        "method",
+        "anchorWeightScale",
+        "apexOffset",
+        "candidateCount",
+        "searchSpacingM",
+        "referenceLapTimeS",
+        "selectedLapTimeS",
+        "distanceWeight"
+      ],
+      "additionalProperties": false
+    },
+    "frictionCircleDemand": {
+      "type": "object",
+      "description": "Normalized tyre-force vector. Unit radius is this circle's current mu Fz capacity. Positive longitudinal drives; positive lateral turns left.",
+      "properties": {
+        "longitudinal": {
+          "type": "number"
+        },
+        "lateral": {
+          "type": "number"
+        },
+        "utilization": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "longitudinal",
+        "lateral",
+        "utilization"
+      ],
+      "additionalProperties": false
+    },
+    "frictionSnapshot": {
+      "type": "object",
+      "description": "Exact integration-segment tyre forces, held during playback like pedal commands. Tyre force excludes net drag/grade effects; total utilization can be lower than the limiting axle utilization.",
+      "properties": {
+        "model": {
+          "enum": [
+            "axle",
+            "aggregate"
+          ]
+        },
+        "total": {
+          "$ref": "#/$defs/frictionCircleDemand"
+        },
+        "front": {
+          "$ref": "#/$defs/frictionCircleDemand"
+        },
+        "rear": {
+          "$ref": "#/$defs/frictionCircleDemand"
+        },
+        "limitingAxle": {
+          "enum": [
+            "front",
+            "rear",
+            "total"
+          ]
+        },
+        "utilization": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tireLongitudinalMps2": {
+          "type": "number"
+        },
+        "tireLateralMps2": {
+          "type": "number"
+        },
+        "availableGripMps2": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "model",
+        "total",
+        "limitingAxle",
+        "utilization",
+        "tireLongitudinalMps2",
+        "tireLateralMps2",
+        "availableGripMps2"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "model": {
+                "const": "axle"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "front",
+              "rear"
+            ],
+            "properties": {
+              "limitingAxle": {
+                "enum": [
+                  "front",
+                  "rear"
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "limitingAxle": {
+                "const": "total"
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "front"
+                  ]
+                },
+                {
+                  "required": [
+                    "rear"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

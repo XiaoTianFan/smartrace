@@ -1,0 +1,288 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://smartrace.xiaotianfanx.com/schema/study.v1.schema.json",
+  "title": "Smartplay study export v1",
+  "description": "Canonical study export. Each direction slot requires matching base/candidate setup directions. Per-corner edits are bounded additive deltas, not absolute parameters.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "smartplay-study"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "session": {
+      "$ref": "#/$defs/session"
+    }
+  },
+  "required": [
+    "format",
+    "id",
+    "name",
+    "updatedAt",
+    "session"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "lineParameters": {
+      "type": "object",
+      "properties": {
+        "apexShift": {
+          "type": "number",
+          "minimum": -0.35,
+          "maximum": 0.35,
+          "description": "Fraction of corner arc; positive moves the target later in selected travel."
+        },
+        "entryWidth": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "exitWidth": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "lineBias": {
+          "type": "number",
+          "minimum": -0.4,
+          "maximum": 0.4,
+          "description": "Bias toward the physical inside of this corner."
+        },
+        "brakeUtilization": {
+          "type": "number",
+          "minimum": 0.55,
+          "maximum": 1
+        },
+        "throttleUtilization": {
+          "type": "number",
+          "minimum": 0.55,
+          "maximum": 1
+        }
+      },
+      "required": [
+        "apexShift",
+        "entryWidth",
+        "exitWidth",
+        "lineBias",
+        "brakeUtilization",
+        "throttleUtilization"
+      ],
+      "additionalProperties": false
+    },
+    "cornerDelta": {
+      "type": "object",
+      "properties": {
+        "apexShift": {
+          "type": "number",
+          "minimum": -0.7,
+          "maximum": 0.7,
+          "description": "Additive adjustment to the global value; effective value is clamped to its parameter range."
+        },
+        "entryWidth": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1,
+          "description": "Additive adjustment to the global value; effective value is clamped to its parameter range."
+        },
+        "exitWidth": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1,
+          "description": "Additive adjustment to the global value; effective value is clamped to its parameter range."
+        },
+        "lineBias": {
+          "type": "number",
+          "minimum": -0.8,
+          "maximum": 0.8,
+          "description": "Additive adjustment to the global value; effective value is clamped to its parameter range."
+        },
+        "brakeUtilization": {
+          "type": "number",
+          "minimum": -0.44999999999999996,
+          "maximum": 0.44999999999999996,
+          "description": "Additive adjustment to the global value; effective value is clamped to its parameter range."
+        },
+        "throttleUtilization": {
+          "type": "number",
+          "minimum": -0.44999999999999996,
+          "maximum": 0.44999999999999996,
+          "description": "Additive adjustment to the global value; effective value is clamped to its parameter range."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "lineSetup": {
+      "type": "object",
+      "properties": {
+        "direction": {
+          "enum": [
+            "forward",
+            "reverse"
+          ]
+        },
+        "global": {
+          "$ref": "#/$defs/lineParameters"
+        },
+        "gripScale": {
+          "type": "number",
+          "minimum": 0.75,
+          "maximum": 1.15
+        },
+        "corners": {
+          "type": "object",
+          "maxProperties": 300,
+          "propertyNames": {
+            "allOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_.:-]{1,80}$"
+              },
+              {
+                "not": {
+                  "enum": [
+                    "__proto__",
+                    "constructor",
+                    "prototype"
+                  ]
+                }
+              }
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/cornerDelta"
+          }
+        }
+      },
+      "required": [
+        "direction",
+        "global",
+        "corners"
+      ],
+      "additionalProperties": false
+    },
+    "forwardSetup": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/lineSetup"
+        },
+        {
+          "properties": {
+            "direction": {
+              "const": "forward"
+            }
+          }
+        }
+      ]
+    },
+    "forwardPair": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/$defs/forwardSetup"
+        },
+        "candidate": {
+          "$ref": "#/$defs/forwardSetup"
+        }
+      },
+      "required": [
+        "base",
+        "candidate"
+      ],
+      "additionalProperties": false
+    },
+    "reverseSetup": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/lineSetup"
+        },
+        {
+          "properties": {
+            "direction": {
+              "const": "reverse"
+            }
+          }
+        }
+      ]
+    },
+    "reversePair": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "$ref": "#/$defs/reverseSetup"
+        },
+        "candidate": {
+          "$ref": "#/$defs/reverseSetup"
+        }
+      },
+      "required": [
+        "base",
+        "candidate"
+      ],
+      "additionalProperties": false
+    },
+    "session": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "const": 1
+        },
+        "trackId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "vehicleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "activeDirection": {
+          "enum": [
+            "forward",
+            "reverse"
+          ]
+        },
+        "setupsByDirection": {
+          "type": "object",
+          "properties": {
+            "forward": {
+              "$ref": "#/$defs/forwardPair"
+            },
+            "reverse": {
+              "$ref": "#/$defs/reversePair"
+            }
+          },
+          "required": [
+            "forward",
+            "reverse"
+          ],
+          "additionalProperties": false
+        },
+        "vehicleConfiguration": {
+          "$ref": "vehicle-configuration.v1.schema.json",
+          "description": "Optional complete portable vehicle snapshot. baseVehicleId must match session.vehicleId (runtime semantic check)."
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "trackId",
+        "vehicleId",
+        "activeDirection",
+        "setupsByDirection"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

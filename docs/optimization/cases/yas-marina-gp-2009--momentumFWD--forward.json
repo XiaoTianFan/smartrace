@@ -1,0 +1,1670 @@
+{
+  "record": {
+    "id": "yas-marina-gp-2009/momentumFWD/forward",
+    "trackId": "yas-marina-gp-2009",
+    "vehicleId": "momentumFWD",
+    "direction": "forward",
+    "trackFingerprint": "content-a47dac626aa18a3e",
+    "vehicleFingerprint": "content-fb0ca3cd579ab272",
+    "setup": {
+      "direction": "forward",
+      "global": {
+        "apexShift": 0.11,
+        "entryWidth": 0.66,
+        "exitWidth": 0.36,
+        "lineBias": -0.32,
+        "brakeUtilization": 1,
+        "throttleUtilization": 1
+      },
+      "corners": {
+        "T1": {
+          "entryWidth": 0.34,
+          "exitWidth": 0.45,
+          "lineBias": -0.01
+        },
+        "T2": {
+          "entryWidth": 0.34,
+          "lineBias": 0.21,
+          "apexShift": 0.08,
+          "exitWidth": 0.18
+        },
+        "T3": {
+          "exitWidth": -0.2,
+          "lineBias": 0.23,
+          "entryWidth": -0.18
+        },
+        "T4": {
+          "apexShift": -0.15,
+          "entryWidth": -0.47,
+          "lineBias": 0.16,
+          "exitWidth": -0.18
+        },
+        "T5": {
+          "exitWidth": 0.18,
+          "lineBias": -0.08,
+          "entryWidth": 0.09
+        },
+        "T6": {
+          "apexShift": 0.15,
+          "entryWidth": -0.27,
+          "exitWidth": 0.45
+        },
+        "T7": {
+          "apexShift": 0.13,
+          "entryWidth": 0.34,
+          "exitWidth": 0.18,
+          "lineBias": -0.07
+        },
+        "T8": {
+          "exitWidth": -0.36,
+          "lineBias": 0.14
+        },
+        "T9": {
+          "apexShift": -0.13,
+          "entryWidth": 0.34,
+          "exitWidth": 0.54,
+          "lineBias": -0.08
+        },
+        "T10": {
+          "apexShift": 0.07,
+          "entryWidth": -0.54,
+          "exitWidth": -0.18,
+          "lineBias": 0.21
+        },
+        "T11": {
+          "apexShift": 0.13,
+          "exitWidth": 0.27,
+          "lineBias": -0.08
+        },
+        "T12": {
+          "apexShift": -0.21,
+          "entryWidth": -0.27,
+          "exitWidth": -0.09,
+          "lineBias": 0.14
+        },
+        "T13": {
+          "apexShift": 0.22,
+          "entryWidth": 0.27,
+          "exitWidth": 0.45,
+          "lineBias": -0.01
+        },
+        "T14": {
+          "entryWidth": 0.32,
+          "exitWidth": 0.45,
+          "lineBias": -0.08,
+          "apexShift": -0.06
+        },
+        "T15": {
+          "apexShift": -0.03,
+          "entryWidth": 0.34,
+          "exitWidth": 0.54,
+          "lineBias": -0.01
+        },
+        "T16": {
+          "apexShift": 0.13,
+          "exitWidth": 0.45,
+          "lineBias": -0.08,
+          "entryWidth": 0.09
+        },
+        "T17": {
+          "exitWidth": 0.45,
+          "lineBias": -0.08,
+          "entryWidth": -0.09
+        },
+        "T18": {
+          "entryWidth": 0.34,
+          "exitWidth": 0.45,
+          "lineBias": -0.08
+        },
+        "T19": {
+          "entryWidth": 0.34,
+          "exitWidth": 0.45,
+          "lineBias": -0.08
+        },
+        "T20": {
+          "entryWidth": 0.34,
+          "exitWidth": 0.45,
+          "lineBias": -0.08
+        },
+        "T21": {
+          "exitWidth": 0.36,
+          "lineBias": -0.08,
+          "entryWidth": 0.09
+        }
+      }
+    },
+    "globalSetup": {
+      "direction": "forward",
+      "global": {
+        "apexShift": 0.11,
+        "entryWidth": 0.66,
+        "exitWidth": 0.36,
+        "lineBias": -0.32,
+        "brakeUtilization": 1,
+        "throttleUtilization": 1
+      },
+      "corners": {}
+    },
+    "legacyReferenceTimeS": 178.04032699504708,
+    "referenceTimeS": 180.93541784312086,
+    "globalTimeS": 179.6087492697199,
+    "optimizedTimeS": 177.5545725395417,
+    "validation": {
+      "passed": true,
+      "spacingM": 0.5,
+      "referenceTimeS": 180.48317008047567,
+      "globalTimeS": 179.0327020410811,
+      "optimizedTimeS": 177.13605255394066,
+      "retainedGainS": 3.3471175265350155,
+      "resolutionDifferenceS": 0.4185199856010513,
+      "minimumClearanceM": 0.4793134899379853,
+      "maximumGripUsage": 0.9999921496249385,
+      "maximumForceViolation": 0,
+      "converged": true,
+      "continuous": {
+        "minimumClearanceM": 0.47931075332319895,
+        "maximumGripUsage": 0.999999998722024,
+        "maximumForceViolationMps2": 9.58740398182556e-9,
+        "maximumCurvatureEnvelopeLeak1pm": 0,
+        "minimumForwardProgressRatio": 0.9336978891928598,
+        "sampleCount": 55540,
+        "passed": true
+      }
+    },
+    "search": {
+      "algorithmVersion": "coupled-lap-search-1",
+      "requestedBudgets": {
+        "global": 160,
+        "joint": 600,
+        "fine": 48
+      },
+      "evaluations": 829,
+      "globalEvaluations": 160,
+      "jointEvaluations": 600,
+      "fineEvaluations": 48,
+      "validationEvaluations": 21,
+      "rejected": 0,
+      "elapsedMs": 167417.854299,
+      "stopReason": "evaluation-budget-reached"
+    }
+  },
+  "result": {
+    "algorithmVersion": "coupled-lap-search-1",
+    "trackId": "yas-marina-gp-2009",
+    "vehicleId": "momentumFWD",
+    "direction": "forward",
+    "reference": {
+      "setup": {
+        "direction": "forward",
+        "global": {
+          "apexShift": 0.05,
+          "entryWidth": 0.82,
+          "exitWidth": 0.82,
+          "lineBias": 0,
+          "brakeUtilization": 1,
+          "throttleUtilization": 1
+        },
+        "corners": {}
+      },
+      "lapTimeS": 180.93541784312086,
+      "pathLengthM": 5465.599408870089,
+      "meanSpeedKph": 108.74685623459546,
+      "diagnostics": {
+        "converged": true,
+        "iterations": 3,
+        "maximumConstraintViolationMps2": 0,
+        "maximumGripUsage": 0.9999627192779753,
+        "minimumBoundaryClearanceM": 0.4766171321965077
+      }
+    },
+    "global": {
+      "setup": {
+        "direction": "forward",
+        "global": {
+          "apexShift": 0.11,
+          "entryWidth": 0.66,
+          "exitWidth": 0.36,
+          "lineBias": -0.32,
+          "brakeUtilization": 1,
+          "throttleUtilization": 1
+        },
+        "corners": {}
+      },
+      "lapTimeS": 179.6087492697199,
+      "pathLengthM": 5467.914912008645,
+      "meanSpeedKph": 109.59651889602972,
+      "diagnostics": {
+        "converged": true,
+        "iterations": 3,
+        "maximumConstraintViolationMps2": 0,
+        "maximumGripUsage": 0.9999829051640045,
+        "minimumBoundaryClearanceM": 0.4784182599531329
+      }
+    },
+    "optimized": {
+      "setup": {
+        "direction": "forward",
+        "global": {
+          "apexShift": 0.11,
+          "entryWidth": 0.66,
+          "exitWidth": 0.36,
+          "lineBias": -0.32,
+          "brakeUtilization": 1,
+          "throttleUtilization": 1
+        },
+        "corners": {
+          "T1": {
+            "entryWidth": 0.34,
+            "exitWidth": 0.45,
+            "lineBias": -0.01
+          },
+          "T2": {
+            "entryWidth": 0.34,
+            "lineBias": 0.21,
+            "apexShift": 0.08,
+            "exitWidth": 0.18
+          },
+          "T3": {
+            "exitWidth": -0.2,
+            "lineBias": 0.23,
+            "entryWidth": -0.18
+          },
+          "T4": {
+            "apexShift": -0.15,
+            "entryWidth": -0.47,
+            "lineBias": 0.16,
+            "exitWidth": -0.18
+          },
+          "T5": {
+            "exitWidth": 0.18,
+            "lineBias": -0.08,
+            "entryWidth": 0.09
+          },
+          "T6": {
+            "apexShift": 0.15,
+            "entryWidth": -0.27,
+            "exitWidth": 0.45
+          },
+          "T7": {
+            "apexShift": 0.13,
+            "entryWidth": 0.34,
+            "exitWidth": 0.18,
+            "lineBias": -0.07
+          },
+          "T8": {
+            "exitWidth": -0.36,
+            "lineBias": 0.14
+          },
+          "T9": {
+            "apexShift": -0.13,
+            "entryWidth": 0.34,
+            "exitWidth": 0.54,
+            "lineBias": -0.08
+          },
+          "T10": {
+            "apexShift": 0.07,
+            "entryWidth": -0.54,
+            "exitWidth": -0.18,
+            "lineBias": 0.21
+          },
+          "T11": {
+            "apexShift": 0.13,
+            "exitWidth": 0.27,
+            "lineBias": -0.08
+          },
+          "T12": {
+            "apexShift": -0.21,
+            "entryWidth": -0.27,
+            "exitWidth": -0.09,
+            "lineBias": 0.14
+          },
+          "T13": {
+            "apexShift": 0.22,
+            "entryWidth": 0.27,
+            "exitWidth": 0.45,
+            "lineBias": -0.01
+          },
+          "T14": {
+            "entryWidth": 0.32,
+            "exitWidth": 0.45,
+            "lineBias": -0.08,
+            "apexShift": -0.06
+          },
+          "T15": {
+            "apexShift": -0.03,
+            "entryWidth": 0.34,
+            "exitWidth": 0.54,
+            "lineBias": -0.01
+          },
+          "T16": {
+            "apexShift": 0.13,
+            "exitWidth": 0.45,
+            "lineBias": -0.08,
+            "entryWidth": 0.09
+          },
+          "T17": {
+            "exitWidth": 0.45,
+            "lineBias": -0.08,
+            "entryWidth": -0.09
+          },
+          "T18": {
+            "entryWidth": 0.34,
+            "exitWidth": 0.45,
+            "lineBias": -0.08
+          },
+          "T19": {
+            "entryWidth": 0.34,
+            "exitWidth": 0.45,
+            "lineBias": -0.08
+          },
+          "T20": {
+            "entryWidth": 0.34,
+            "exitWidth": 0.45,
+            "lineBias": -0.08
+          },
+          "T21": {
+            "exitWidth": 0.36,
+            "lineBias": -0.08,
+            "entryWidth": 0.09
+          }
+        }
+      },
+      "lapTimeS": 177.5545725395417,
+      "pathLengthM": 5470.942143840593,
+      "meanSpeedKph": 110.9258490847367,
+      "diagnostics": {
+        "converged": true,
+        "iterations": 3,
+        "maximumConstraintViolationMps2": 0,
+        "maximumGripUsage": 0.9999887227907376,
+        "minimumBoundaryClearanceM": 0.4793067052062391
+      }
+    },
+    "validation": {
+      "spacingM": 0.5,
+      "reference": {
+        "setup": {
+          "direction": "forward",
+          "global": {
+            "apexShift": 0.05,
+            "entryWidth": 0.82,
+            "exitWidth": 0.82,
+            "lineBias": 0,
+            "brakeUtilization": 1,
+            "throttleUtilization": 1
+          },
+          "corners": {}
+        },
+        "lapTimeS": 180.48317008047567,
+        "pathLengthM": 5465.947210182142,
+        "meanSpeedKph": 109.02628731466623,
+        "diagnostics": {
+          "converged": true,
+          "iterations": 3,
+          "maximumConstraintViolationMps2": 0,
+          "maximumGripUsage": 0.9999844604857479,
+          "minimumBoundaryClearanceM": 0.4777993875493506
+        }
+      },
+      "global": {
+        "setup": {
+          "direction": "forward",
+          "global": {
+            "apexShift": 0.11,
+            "entryWidth": 0.66,
+            "exitWidth": 0.36,
+            "lineBias": -0.32,
+            "brakeUtilization": 1,
+            "throttleUtilization": 1
+          },
+          "corners": {}
+        },
+        "lapTimeS": 179.0327020410811,
+        "pathLengthM": 5468.333725908279,
+        "meanSpeedKph": 109.95757305138939,
+        "diagnostics": {
+          "converged": true,
+          "iterations": 3,
+          "maximumConstraintViolationMps2": 0,
+          "maximumGripUsage": 0.9999909084686135,
+          "minimumBoundaryClearanceM": 0.4805149377221275
+        }
+      },
+      "optimized": {
+        "setup": {
+          "direction": "forward",
+          "global": {
+            "apexShift": 0.11,
+            "entryWidth": 0.66,
+            "exitWidth": 0.36,
+            "lineBias": -0.32,
+            "brakeUtilization": 1,
+            "throttleUtilization": 1
+          },
+          "corners": {
+            "T1": {
+              "entryWidth": 0.34,
+              "exitWidth": 0.45,
+              "lineBias": -0.01
+            },
+            "T2": {
+              "entryWidth": 0.34,
+              "lineBias": 0.21,
+              "apexShift": 0.08,
+              "exitWidth": 0.18
+            },
+            "T3": {
+              "exitWidth": -0.2,
+              "lineBias": 0.23,
+              "entryWidth": -0.18
+            },
+            "T4": {
+              "apexShift": -0.15,
+              "entryWidth": -0.47,
+              "lineBias": 0.16,
+              "exitWidth": -0.18
+            },
+            "T5": {
+              "exitWidth": 0.18,
+              "lineBias": -0.08,
+              "entryWidth": 0.09
+            },
+            "T6": {
+              "apexShift": 0.15,
+              "entryWidth": -0.27,
+              "exitWidth": 0.45
+            },
+            "T7": {
+              "apexShift": 0.13,
+              "entryWidth": 0.34,
+              "exitWidth": 0.18,
+              "lineBias": -0.07
+            },
+            "T8": {
+              "exitWidth": -0.36,
+              "lineBias": 0.14
+            },
+            "T9": {
+              "apexShift": -0.13,
+              "entryWidth": 0.34,
+              "exitWidth": 0.54,
+              "lineBias": -0.08
+            },
+            "T10": {
+              "apexShift": 0.07,
+              "entryWidth": -0.54,
+              "exitWidth": -0.18,
+              "lineBias": 0.21
+            },
+            "T11": {
+              "apexShift": 0.13,
+              "exitWidth": 0.27,
+              "lineBias": -0.08
+            },
+            "T12": {
+              "apexShift": -0.21,
+              "entryWidth": -0.27,
+              "exitWidth": -0.09,
+              "lineBias": 0.14
+            },
+            "T13": {
+              "apexShift": 0.22,
+              "entryWidth": 0.27,
+              "exitWidth": 0.45,
+              "lineBias": -0.01
+            },
+            "T14": {
+              "entryWidth": 0.32,
+              "exitWidth": 0.45,
+              "lineBias": -0.08,
+              "apexShift": -0.06
+            },
+            "T15": {
+              "apexShift": -0.03,
+              "entryWidth": 0.34,
+              "exitWidth": 0.54,
+              "lineBias": -0.01
+            },
+            "T16": {
+              "apexShift": 0.13,
+              "exitWidth": 0.45,
+              "lineBias": -0.08,
+              "entryWidth": 0.09
+            },
+            "T17": {
+              "exitWidth": 0.45,
+              "lineBias": -0.08,
+              "entryWidth": -0.09
+            },
+            "T18": {
+              "entryWidth": 0.34,
+              "exitWidth": 0.45,
+              "lineBias": -0.08
+            },
+            "T19": {
+              "entryWidth": 0.34,
+              "exitWidth": 0.45,
+              "lineBias": -0.08
+            },
+            "T20": {
+              "entryWidth": 0.34,
+              "exitWidth": 0.45,
+              "lineBias": -0.08
+            },
+            "T21": {
+              "exitWidth": 0.36,
+              "lineBias": -0.08,
+              "entryWidth": 0.09
+            }
+          }
+        },
+        "lapTimeS": 177.13605255394066,
+        "pathLengthM": 5471.1092767360215,
+        "meanSpeedKph": 111.19133068776016,
+        "diagnostics": {
+          "converged": true,
+          "iterations": 3,
+          "maximumConstraintViolationMps2": 0,
+          "maximumGripUsage": 0.9999921496249385,
+          "minimumBoundaryClearanceM": 0.4793134899379853
+        }
+      },
+      "retainedGainS": 3.3471175265350155
+    },
+    "statistics": {
+      "evaluations": 829,
+      "cacheHits": 47,
+      "rejected": 0,
+      "byStage": {
+        "global": 160,
+        "joint": 600,
+        "fine": 48,
+        "validation": 21
+      },
+      "elapsedMs": 167417.854299,
+      "stopReason": "evaluation-budget-reached"
+    },
+    "history": [
+      {
+        "stage": "reference",
+        "evaluations": 2,
+        "spacingM": 1,
+        "bestLapTimeS": 180.93541784312086,
+        "improvementS": 0
+      },
+      {
+        "stage": "global",
+        "evaluations": 8,
+        "spacingM": 4,
+        "bestLapTimeS": 182.37636991574973,
+        "improvementS": 0.8467615685396481
+      },
+      {
+        "stage": "global",
+        "evaluations": 30,
+        "spacingM": 4,
+        "bestLapTimeS": 182.35080449912212,
+        "improvementS": 0.8723269851672626
+      },
+      {
+        "stage": "global",
+        "evaluations": 61,
+        "spacingM": 4,
+        "bestLapTimeS": 182.28074160322095,
+        "improvementS": 0.9423898810684364
+      },
+      {
+        "stage": "global",
+        "evaluations": 64,
+        "spacingM": 4,
+        "bestLapTimeS": 182.0653698205231,
+        "improvementS": 1.15776166376628
+      },
+      {
+        "stage": "global",
+        "evaluations": 69,
+        "spacingM": 4,
+        "bestLapTimeS": 182.0302411638419,
+        "improvementS": 1.192890320447475
+      },
+      {
+        "stage": "global",
+        "evaluations": 72,
+        "spacingM": 4,
+        "bestLapTimeS": 182.01686989875407,
+        "improvementS": 1.2062615855353158
+      },
+      {
+        "stage": "global",
+        "evaluations": 76,
+        "spacingM": 4,
+        "bestLapTimeS": 181.95533883644092,
+        "improvementS": 1.2677926478484665
+      },
+      {
+        "stage": "global",
+        "evaluations": 79,
+        "spacingM": 4,
+        "bestLapTimeS": 181.93287529506895,
+        "improvementS": 1.290256189220429
+      },
+      {
+        "stage": "global",
+        "evaluations": 91,
+        "spacingM": 4,
+        "bestLapTimeS": 181.92393338226708,
+        "improvementS": 1.2991981020223022
+      },
+      {
+        "stage": "global",
+        "evaluations": 127,
+        "spacingM": 4,
+        "bestLapTimeS": 181.9046419840918,
+        "improvementS": 1.318489500197586
+      },
+      {
+        "stage": "global",
+        "evaluations": 154,
+        "spacingM": 4,
+        "bestLapTimeS": 181.9000307980043,
+        "improvementS": 1.3231006862850734
+      },
+      {
+        "stage": "global",
+        "evaluations": 172,
+        "spacingM": 1,
+        "bestLapTimeS": 179.6087492697199,
+        "improvementS": 1.3266685734009513
+      },
+      {
+        "stage": "joint",
+        "evaluations": 176,
+        "spacingM": 4,
+        "bestLapTimeS": 181.91095773943687,
+        "improvementS": 1.3121737448525153
+      },
+      {
+        "stage": "joint",
+        "evaluations": 178,
+        "spacingM": 4,
+        "bestLapTimeS": 181.89377417108673,
+        "improvementS": 1.3293573132026495
+      },
+      {
+        "stage": "joint",
+        "evaluations": 180,
+        "spacingM": 4,
+        "bestLapTimeS": 181.890870435519,
+        "improvementS": 1.3322610487703912
+      },
+      {
+        "stage": "joint",
+        "evaluations": 184,
+        "spacingM": 4,
+        "bestLapTimeS": 181.84036936713008,
+        "improvementS": 1.3827621171593023
+      },
+      {
+        "stage": "joint",
+        "evaluations": 186,
+        "spacingM": 4,
+        "bestLapTimeS": 181.83911743005427,
+        "improvementS": 1.3840140542351094
+      },
+      {
+        "stage": "joint",
+        "evaluations": 188,
+        "spacingM": 4,
+        "bestLapTimeS": 181.83230527293102,
+        "improvementS": 1.390826211358359
+      },
+      {
+        "stage": "joint",
+        "evaluations": 194,
+        "spacingM": 4,
+        "bestLapTimeS": 181.64260291097546,
+        "improvementS": 1.5805285733139272
+      },
+      {
+        "stage": "joint",
+        "evaluations": 196,
+        "spacingM": 4,
+        "bestLapTimeS": 181.5878673366525,
+        "improvementS": 1.6352641476368888
+      },
+      {
+        "stage": "joint",
+        "evaluations": 198,
+        "spacingM": 4,
+        "bestLapTimeS": 181.5637257305213,
+        "improvementS": 1.659405753768084
+      },
+      {
+        "stage": "joint",
+        "evaluations": 200,
+        "spacingM": 4,
+        "bestLapTimeS": 181.494667373552,
+        "improvementS": 1.7284641107373773
+      },
+      {
+        "stage": "joint",
+        "evaluations": 202,
+        "spacingM": 4,
+        "bestLapTimeS": 181.49237939735724,
+        "improvementS": 1.7307520869321422
+      },
+      {
+        "stage": "joint",
+        "evaluations": 204,
+        "spacingM": 4,
+        "bestLapTimeS": 181.46853590750408,
+        "improvementS": 1.7545955767853059
+      },
+      {
+        "stage": "joint",
+        "evaluations": 208,
+        "spacingM": 4,
+        "bestLapTimeS": 181.46138788376246,
+        "improvementS": 1.761743600526927
+      },
+      {
+        "stage": "joint",
+        "evaluations": 210,
+        "spacingM": 4,
+        "bestLapTimeS": 181.4527997586076,
+        "improvementS": 1.7703317256817854
+      },
+      {
+        "stage": "joint",
+        "evaluations": 212,
+        "spacingM": 4,
+        "bestLapTimeS": 181.45158151594464,
+        "improvementS": 1.7715499683447433
+      },
+      {
+        "stage": "joint",
+        "evaluations": 214,
+        "spacingM": 4,
+        "bestLapTimeS": 181.4260333316713,
+        "improvementS": 1.7970981526180765
+      },
+      {
+        "stage": "joint",
+        "evaluations": 216,
+        "spacingM": 4,
+        "bestLapTimeS": 181.4246940632279,
+        "improvementS": 1.798437421061493
+      },
+      {
+        "stage": "joint",
+        "evaluations": 218,
+        "spacingM": 4,
+        "bestLapTimeS": 181.41479082045146,
+        "improvementS": 1.8083406638379245
+      },
+      {
+        "stage": "joint",
+        "evaluations": 222,
+        "spacingM": 4,
+        "bestLapTimeS": 181.29501479578042,
+        "improvementS": 1.9281166885089647
+      },
+      {
+        "stage": "joint",
+        "evaluations": 224,
+        "spacingM": 4,
+        "bestLapTimeS": 181.1185766238972,
+        "improvementS": 2.10455486039217
+      },
+      {
+        "stage": "joint",
+        "evaluations": 226,
+        "spacingM": 4,
+        "bestLapTimeS": 181.1177405633576,
+        "improvementS": 2.1053909209317965
+      },
+      {
+        "stage": "joint",
+        "evaluations": 234,
+        "spacingM": 4,
+        "bestLapTimeS": 181.1155187962628,
+        "improvementS": 2.1076126880265917
+      },
+      {
+        "stage": "joint",
+        "evaluations": 236,
+        "spacingM": 4,
+        "bestLapTimeS": 181.1124223587489,
+        "improvementS": 2.1107091255404953
+      },
+      {
+        "stage": "joint",
+        "evaluations": 238,
+        "spacingM": 4,
+        "bestLapTimeS": 181.11170281217312,
+        "improvementS": 2.1114286721162614
+      },
+      {
+        "stage": "joint",
+        "evaluations": 240,
+        "spacingM": 4,
+        "bestLapTimeS": 181.10963721527673,
+        "improvementS": 2.113494269012648
+      },
+      {
+        "stage": "joint",
+        "evaluations": 242,
+        "spacingM": 4,
+        "bestLapTimeS": 181.09179468552878,
+        "improvementS": 2.1313367987606
+      },
+      {
+        "stage": "joint",
+        "evaluations": 244,
+        "spacingM": 4,
+        "bestLapTimeS": 181.0868453519594,
+        "improvementS": 2.1362861323299853
+      },
+      {
+        "stage": "joint",
+        "evaluations": 246,
+        "spacingM": 4,
+        "bestLapTimeS": 181.07804102127534,
+        "improvementS": 2.145090463014043
+      },
+      {
+        "stage": "joint",
+        "evaluations": 248,
+        "spacingM": 4,
+        "bestLapTimeS": 181.07036789087707,
+        "improvementS": 2.152763593412317
+      },
+      {
+        "stage": "joint",
+        "evaluations": 250,
+        "spacingM": 4,
+        "bestLapTimeS": 181.05489200205258,
+        "improvementS": 2.1682394822367996
+      },
+      {
+        "stage": "joint",
+        "evaluations": 252,
+        "spacingM": 4,
+        "bestLapTimeS": 181.04846953175417,
+        "improvementS": 2.1746619525352173
+      },
+      {
+        "stage": "joint",
+        "evaluations": 254,
+        "spacingM": 4,
+        "bestLapTimeS": 181.0418794670938,
+        "improvementS": 2.1812520171955896
+      },
+      {
+        "stage": "joint",
+        "evaluations": 258,
+        "spacingM": 4,
+        "bestLapTimeS": 181.03413710070538,
+        "improvementS": 2.188994383584003
+      },
+      {
+        "stage": "joint",
+        "evaluations": 260,
+        "spacingM": 4,
+        "bestLapTimeS": 181.03007245344472,
+        "improvementS": 2.1930590308446654
+      },
+      {
+        "stage": "joint",
+        "evaluations": 262,
+        "spacingM": 4,
+        "bestLapTimeS": 181.0062526601442,
+        "improvementS": 2.2168788241451693
+      },
+      {
+        "stage": "joint",
+        "evaluations": 264,
+        "spacingM": 4,
+        "bestLapTimeS": 180.9998334374453,
+        "improvementS": 2.223298046844093
+      },
+      {
+        "stage": "joint",
+        "evaluations": 266,
+        "spacingM": 4,
+        "bestLapTimeS": 180.9973252865577,
+        "improvementS": 2.2258061977316856
+      },
+      {
+        "stage": "joint",
+        "evaluations": 268,
+        "spacingM": 4,
+        "bestLapTimeS": 180.98806738604034,
+        "improvementS": 2.2350640982490404
+      },
+      {
+        "stage": "joint",
+        "evaluations": 270,
+        "spacingM": 4,
+        "bestLapTimeS": 180.95412776067056,
+        "improvementS": 2.269003723618823
+      },
+      {
+        "stage": "joint",
+        "evaluations": 272,
+        "spacingM": 4,
+        "bestLapTimeS": 180.95349811238594,
+        "improvementS": 2.2696333719034385
+      },
+      {
+        "stage": "joint",
+        "evaluations": 274,
+        "spacingM": 4,
+        "bestLapTimeS": 180.9379599900529,
+        "improvementS": 2.2851714942364936
+      },
+      {
+        "stage": "joint",
+        "evaluations": 276,
+        "spacingM": 4,
+        "bestLapTimeS": 180.93749700607276,
+        "improvementS": 2.285634478216622
+      },
+      {
+        "stage": "joint",
+        "evaluations": 280,
+        "spacingM": 4,
+        "bestLapTimeS": 180.92020847662297,
+        "improvementS": 2.302923007666408
+      },
+      {
+        "stage": "joint",
+        "evaluations": 282,
+        "spacingM": 4,
+        "bestLapTimeS": 180.8942627126561,
+        "improvementS": 2.328868771633296
+      },
+      {
+        "stage": "joint",
+        "evaluations": 284,
+        "spacingM": 4,
+        "bestLapTimeS": 180.8841445044304,
+        "improvementS": 2.338986979858987
+      },
+      {
+        "stage": "joint",
+        "evaluations": 286,
+        "spacingM": 4,
+        "bestLapTimeS": 180.87641974034267,
+        "improvementS": 2.346711743946713
+      },
+      {
+        "stage": "joint",
+        "evaluations": 288,
+        "spacingM": 4,
+        "bestLapTimeS": 180.84541711826634,
+        "improvementS": 2.377714366023042
+      },
+      {
+        "stage": "joint",
+        "evaluations": 290,
+        "spacingM": 4,
+        "bestLapTimeS": 180.79773098416817,
+        "improvementS": 2.4254005001212136
+      },
+      {
+        "stage": "joint",
+        "evaluations": 292,
+        "spacingM": 4,
+        "bestLapTimeS": 180.78808114935174,
+        "improvementS": 2.4350503349376424
+      },
+      {
+        "stage": "joint",
+        "evaluations": 294,
+        "spacingM": 4,
+        "bestLapTimeS": 180.71520532246194,
+        "improvementS": 2.5079261618274415
+      },
+      {
+        "stage": "joint",
+        "evaluations": 296,
+        "spacingM": 4,
+        "bestLapTimeS": 180.69535151706359,
+        "improvementS": 2.527779967225797
+      },
+      {
+        "stage": "joint",
+        "evaluations": 298,
+        "spacingM": 4,
+        "bestLapTimeS": 180.66349365895758,
+        "improvementS": 2.559637825331805
+      },
+      {
+        "stage": "joint",
+        "evaluations": 300,
+        "spacingM": 4,
+        "bestLapTimeS": 180.65841909941045,
+        "improvementS": 2.5647123848789306
+      },
+      {
+        "stage": "joint",
+        "evaluations": 306,
+        "spacingM": 4,
+        "bestLapTimeS": 180.65310215189473,
+        "improvementS": 2.570029332394654
+      },
+      {
+        "stage": "joint",
+        "evaluations": 308,
+        "spacingM": 4,
+        "bestLapTimeS": 180.6421148688862,
+        "improvementS": 2.581016615403172
+      },
+      {
+        "stage": "joint",
+        "evaluations": 312,
+        "spacingM": 4,
+        "bestLapTimeS": 180.63431462304038,
+        "improvementS": 2.5888168612490006
+      },
+      {
+        "stage": "joint",
+        "evaluations": 314,
+        "spacingM": 4,
+        "bestLapTimeS": 180.60838428030902,
+        "improvementS": 2.6147472039803574
+      },
+      {
+        "stage": "joint",
+        "evaluations": 316,
+        "spacingM": 4,
+        "bestLapTimeS": 180.59899175945168,
+        "improvementS": 2.624139724837704
+      },
+      {
+        "stage": "joint",
+        "evaluations": 320,
+        "spacingM": 4,
+        "bestLapTimeS": 180.57746668938137,
+        "improvementS": 2.645664794908015
+      },
+      {
+        "stage": "joint",
+        "evaluations": 322,
+        "spacingM": 4,
+        "bestLapTimeS": 180.55749142312388,
+        "improvementS": 2.6656400611655044
+      },
+      {
+        "stage": "joint",
+        "evaluations": 324,
+        "spacingM": 4,
+        "bestLapTimeS": 180.55430311017102,
+        "improvementS": 2.6688283741183625
+      },
+      {
+        "stage": "joint",
+        "evaluations": 328,
+        "spacingM": 4,
+        "bestLapTimeS": 180.5384073342992,
+        "improvementS": 2.6847241499901884
+      },
+      {
+        "stage": "joint",
+        "evaluations": 330,
+        "spacingM": 4,
+        "bestLapTimeS": 180.5058463537928,
+        "improvementS": 2.7172851304965775
+      },
+      {
+        "stage": "joint",
+        "evaluations": 332,
+        "spacingM": 4,
+        "bestLapTimeS": 180.4913908193474,
+        "improvementS": 2.731740664941981
+      },
+      {
+        "stage": "joint",
+        "evaluations": 338,
+        "spacingM": 4,
+        "bestLapTimeS": 180.47752158824747,
+        "improvementS": 2.7456098960419126
+      },
+      {
+        "stage": "joint",
+        "evaluations": 340,
+        "spacingM": 4,
+        "bestLapTimeS": 180.46484593697073,
+        "improvementS": 2.75828554731865
+      },
+      {
+        "stage": "joint",
+        "evaluations": 341,
+        "spacingM": 4,
+        "bestLapTimeS": 180.42480962165234,
+        "improvementS": 2.7983218626370387
+      },
+      {
+        "stage": "joint",
+        "evaluations": 351,
+        "spacingM": 4,
+        "bestLapTimeS": 180.4011485893324,
+        "improvementS": 2.8219828949569887
+      },
+      {
+        "stage": "joint",
+        "evaluations": 358,
+        "spacingM": 4,
+        "bestLapTimeS": 180.35849081977275,
+        "improvementS": 2.864640664516628
+      },
+      {
+        "stage": "joint",
+        "evaluations": 366,
+        "spacingM": 4,
+        "bestLapTimeS": 180.35412226919874,
+        "improvementS": 2.8690092150906423
+      },
+      {
+        "stage": "joint",
+        "evaluations": 367,
+        "spacingM": 4,
+        "bestLapTimeS": 180.35127969658262,
+        "improvementS": 2.8718517877067598
+      },
+      {
+        "stage": "joint",
+        "evaluations": 381,
+        "spacingM": 4,
+        "bestLapTimeS": 180.3459806283298,
+        "improvementS": 2.87715085595957
+      },
+      {
+        "stage": "joint",
+        "evaluations": 400,
+        "spacingM": 4,
+        "bestLapTimeS": 180.34300392557353,
+        "improvementS": 2.8801275587158557
+      },
+      {
+        "stage": "joint",
+        "evaluations": 405,
+        "spacingM": 4,
+        "bestLapTimeS": 180.32574252758496,
+        "improvementS": 2.897388956704418
+      },
+      {
+        "stage": "joint",
+        "evaluations": 407,
+        "spacingM": 4,
+        "bestLapTimeS": 180.3126006428144,
+        "improvementS": 2.91053084147498
+      },
+      {
+        "stage": "joint",
+        "evaluations": 437,
+        "spacingM": 4,
+        "bestLapTimeS": 180.3079977540176,
+        "improvementS": 2.9151337302717764
+      },
+      {
+        "stage": "joint",
+        "evaluations": 445,
+        "spacingM": 4,
+        "bestLapTimeS": 180.28005078924895,
+        "improvementS": 2.943080695040436
+      },
+      {
+        "stage": "joint",
+        "evaluations": 453,
+        "spacingM": 4,
+        "bestLapTimeS": 180.23993710960997,
+        "improvementS": 2.983194374679414
+      },
+      {
+        "stage": "joint",
+        "evaluations": 455,
+        "spacingM": 4,
+        "bestLapTimeS": 180.22655844514875,
+        "improvementS": 2.9965730391406282
+      },
+      {
+        "stage": "joint",
+        "evaluations": 463,
+        "spacingM": 4,
+        "bestLapTimeS": 180.20760578455582,
+        "improvementS": 3.0155256997335584
+      },
+      {
+        "stage": "joint",
+        "evaluations": 469,
+        "spacingM": 4,
+        "bestLapTimeS": 180.2026724564,
+        "improvementS": 3.0204590278893875
+      },
+      {
+        "stage": "joint",
+        "evaluations": 477,
+        "spacingM": 4,
+        "bestLapTimeS": 180.17503554686067,
+        "improvementS": 3.0480959374287124
+      },
+      {
+        "stage": "joint",
+        "evaluations": 485,
+        "spacingM": 4,
+        "bestLapTimeS": 180.1658759244092,
+        "improvementS": 3.05725555988019
+      },
+      {
+        "stage": "joint",
+        "evaluations": 493,
+        "spacingM": 4,
+        "bestLapTimeS": 180.1215194355779,
+        "improvementS": 3.1016120487114733
+      },
+      {
+        "stage": "joint",
+        "evaluations": 501,
+        "spacingM": 4,
+        "bestLapTimeS": 180.09265496248935,
+        "improvementS": 3.130476521800034
+      },
+      {
+        "stage": "joint",
+        "evaluations": 512,
+        "spacingM": 4,
+        "bestLapTimeS": 180.08543810075278,
+        "improvementS": 3.1376933835366003
+      },
+      {
+        "stage": "joint",
+        "evaluations": 520,
+        "spacingM": 4,
+        "bestLapTimeS": 180.0726298145617,
+        "improvementS": 3.1505016697276744
+      },
+      {
+        "stage": "joint",
+        "evaluations": 526,
+        "spacingM": 4,
+        "bestLapTimeS": 180.06934691265417,
+        "improvementS": 3.1537845716352138
+      },
+      {
+        "stage": "joint",
+        "evaluations": 532,
+        "spacingM": 4,
+        "bestLapTimeS": 180.0594281759502,
+        "improvementS": 3.163703308339194
+      },
+      {
+        "stage": "joint",
+        "evaluations": 537,
+        "spacingM": 4,
+        "bestLapTimeS": 180.04716784566818,
+        "improvementS": 3.175963638621198
+      },
+      {
+        "stage": "joint",
+        "evaluations": 539,
+        "spacingM": 4,
+        "bestLapTimeS": 180.04590869072786,
+        "improvementS": 3.1772227935615263
+      },
+      {
+        "stage": "joint",
+        "evaluations": 546,
+        "spacingM": 4,
+        "bestLapTimeS": 180.03780851432748,
+        "improvementS": 3.185322969961902
+      },
+      {
+        "stage": "joint",
+        "evaluations": 549,
+        "spacingM": 4,
+        "bestLapTimeS": 179.99371213263,
+        "improvementS": 3.2294193516593737
+      },
+      {
+        "stage": "joint",
+        "evaluations": 552,
+        "spacingM": 4,
+        "bestLapTimeS": 179.97838032852064,
+        "improvementS": 3.244751155768739
+      },
+      {
+        "stage": "joint",
+        "evaluations": 553,
+        "spacingM": 4,
+        "bestLapTimeS": 179.97219426138471,
+        "improvementS": 3.2509372229046676
+      },
+      {
+        "stage": "joint",
+        "evaluations": 558,
+        "spacingM": 4,
+        "bestLapTimeS": 179.96814129092706,
+        "improvementS": 3.2549901933623175
+      },
+      {
+        "stage": "joint",
+        "evaluations": 561,
+        "spacingM": 4,
+        "bestLapTimeS": 179.94734097412143,
+        "improvementS": 3.275790510167951
+      },
+      {
+        "stage": "joint",
+        "evaluations": 565,
+        "spacingM": 4,
+        "bestLapTimeS": 179.94167219242686,
+        "improvementS": 3.281459291862518
+      },
+      {
+        "stage": "joint",
+        "evaluations": 566,
+        "spacingM": 4,
+        "bestLapTimeS": 179.9408631404259,
+        "improvementS": 3.2822683438634783
+      },
+      {
+        "stage": "joint",
+        "evaluations": 570,
+        "spacingM": 4,
+        "bestLapTimeS": 179.93774761617303,
+        "improvementS": 3.285383868116355
+      },
+      {
+        "stage": "joint",
+        "evaluations": 576,
+        "spacingM": 4,
+        "bestLapTimeS": 179.93751652402577,
+        "improvementS": 3.285614960263615
+      },
+      {
+        "stage": "joint",
+        "evaluations": 580,
+        "spacingM": 4,
+        "bestLapTimeS": 179.93663320996424,
+        "improvementS": 3.2864982743251403
+      },
+      {
+        "stage": "joint",
+        "evaluations": 585,
+        "spacingM": 4,
+        "bestLapTimeS": 179.93511923137564,
+        "improvementS": 3.288012252913745
+      },
+      {
+        "stage": "joint",
+        "evaluations": 589,
+        "spacingM": 4,
+        "bestLapTimeS": 179.9337959234508,
+        "improvementS": 3.2893355608385946
+      },
+      {
+        "stage": "joint",
+        "evaluations": 594,
+        "spacingM": 4,
+        "bestLapTimeS": 179.9263017028406,
+        "improvementS": 3.2968297814487926
+      },
+      {
+        "stage": "joint",
+        "evaluations": 609,
+        "spacingM": 4,
+        "bestLapTimeS": 179.92588464633982,
+        "improvementS": 3.297246837949558
+      },
+      {
+        "stage": "joint",
+        "evaluations": 613,
+        "spacingM": 4,
+        "bestLapTimeS": 179.92240341416525,
+        "improvementS": 3.300728070124137
+      },
+      {
+        "stage": "joint",
+        "evaluations": 615,
+        "spacingM": 4,
+        "bestLapTimeS": 179.91893049849884,
+        "improvementS": 3.304200985790544
+      },
+      {
+        "stage": "joint",
+        "evaluations": 630,
+        "spacingM": 4,
+        "bestLapTimeS": 179.91614041154085,
+        "improvementS": 3.3069910727485308
+      },
+      {
+        "stage": "joint",
+        "evaluations": 636,
+        "spacingM": 4,
+        "bestLapTimeS": 179.8999104331893,
+        "improvementS": 3.3232210511000915
+      },
+      {
+        "stage": "joint",
+        "evaluations": 637,
+        "spacingM": 4,
+        "bestLapTimeS": 179.8989061062636,
+        "improvementS": 3.3242253780257727
+      },
+      {
+        "stage": "joint",
+        "evaluations": 639,
+        "spacingM": 4,
+        "bestLapTimeS": 179.89331242477422,
+        "improvementS": 3.3298190595151596
+      },
+      {
+        "stage": "joint",
+        "evaluations": 641,
+        "spacingM": 4,
+        "bestLapTimeS": 179.85470031956308,
+        "improvementS": 3.368431164726303
+      },
+      {
+        "stage": "joint",
+        "evaluations": 644,
+        "spacingM": 4,
+        "bestLapTimeS": 179.83941621984428,
+        "improvementS": 3.383715264445101
+      },
+      {
+        "stage": "joint",
+        "evaluations": 646,
+        "spacingM": 4,
+        "bestLapTimeS": 179.8380092651311,
+        "improvementS": 3.3851222191582906
+      },
+      {
+        "stage": "joint",
+        "evaluations": 651,
+        "spacingM": 4,
+        "bestLapTimeS": 179.82351427619267,
+        "improvementS": 3.399617208096714
+      },
+      {
+        "stage": "joint",
+        "evaluations": 652,
+        "spacingM": 4,
+        "bestLapTimeS": 179.81878407929798,
+        "improvementS": 3.404347404991398
+      },
+      {
+        "stage": "joint",
+        "evaluations": 661,
+        "spacingM": 4,
+        "bestLapTimeS": 179.8185901758052,
+        "improvementS": 3.40454130848417
+      },
+      {
+        "stage": "joint",
+        "evaluations": 663,
+        "spacingM": 4,
+        "bestLapTimeS": 179.81256651762595,
+        "improvementS": 3.4105649666634292
+      },
+      {
+        "stage": "joint",
+        "evaluations": 671,
+        "spacingM": 4,
+        "bestLapTimeS": 179.79538090721834,
+        "improvementS": 3.4277505770710377
+      },
+      {
+        "stage": "joint",
+        "evaluations": 680,
+        "spacingM": 4,
+        "bestLapTimeS": 179.79330747299167,
+        "improvementS": 3.429824011297711
+      },
+      {
+        "stage": "joint",
+        "evaluations": 718,
+        "spacingM": 4,
+        "bestLapTimeS": 179.79160034538296,
+        "improvementS": 3.431531138906422
+      },
+      {
+        "stage": "joint",
+        "evaluations": 728,
+        "spacingM": 4,
+        "bestLapTimeS": 179.79135987666967,
+        "improvementS": 3.4317716076197087
+      },
+      {
+        "stage": "joint",
+        "evaluations": 731,
+        "spacingM": 4,
+        "bestLapTimeS": 179.79022794824138,
+        "improvementS": 3.432903536048002
+      },
+      {
+        "stage": "joint",
+        "evaluations": 740,
+        "spacingM": 4,
+        "bestLapTimeS": 179.78894658270121,
+        "improvementS": 3.434184901588168
+      },
+      {
+        "stage": "joint",
+        "evaluations": 747,
+        "spacingM": 4,
+        "bestLapTimeS": 179.78804156559767,
+        "improvementS": 3.435089918691716
+      },
+      {
+        "stage": "joint",
+        "evaluations": 763,
+        "spacingM": 4,
+        "bestLapTimeS": 179.78070733215682,
+        "improvementS": 3.44242415213256
+      },
+      {
+        "stage": "joint",
+        "evaluations": 764,
+        "spacingM": 4,
+        "bestLapTimeS": 179.76722005184075,
+        "improvementS": 3.45591143244863
+      },
+      {
+        "stage": "fine",
+        "evaluations": 781,
+        "spacingM": 1,
+        "bestLapTimeS": 177.6009401790064,
+        "improvementS": 3.3344776641144733
+      },
+      {
+        "stage": "fine",
+        "evaluations": 788,
+        "spacingM": 1,
+        "bestLapTimeS": 177.59699860280148,
+        "improvementS": 3.338419240319382
+      },
+      {
+        "stage": "fine",
+        "evaluations": 793,
+        "spacingM": 1,
+        "bestLapTimeS": 177.59468672988467,
+        "improvementS": 3.3407311132361883
+      },
+      {
+        "stage": "fine",
+        "evaluations": 794,
+        "spacingM": 1,
+        "bestLapTimeS": 177.5914808411474,
+        "improvementS": 3.3439370019734724
+      },
+      {
+        "stage": "fine",
+        "evaluations": 795,
+        "spacingM": 1,
+        "bestLapTimeS": 177.5806008637898,
+        "improvementS": 3.354816979331048
+      },
+      {
+        "stage": "fine",
+        "evaluations": 803,
+        "spacingM": 1,
+        "bestLapTimeS": 177.57251774048586,
+        "improvementS": 3.3629001026349954
+      },
+      {
+        "stage": "fine",
+        "evaluations": 812,
+        "spacingM": 1,
+        "bestLapTimeS": 177.5606000004147,
+        "improvementS": 3.3748178427061646
+      },
+      {
+        "stage": "fine",
+        "evaluations": 815,
+        "spacingM": 1,
+        "bestLapTimeS": 177.55980308632363,
+        "improvementS": 3.3756147567972334
+      },
+      {
+        "stage": "fine",
+        "evaluations": 818,
+        "spacingM": 1,
+        "bestLapTimeS": 177.55779168335155,
+        "improvementS": 3.3776261597693065
+      },
+      {
+        "stage": "fine",
+        "evaluations": 819,
+        "spacingM": 1,
+        "bestLapTimeS": 177.5545725395417,
+        "improvementS": 3.38084530357915
+      },
+      {
+        "stage": "complete",
+        "evaluations": 829,
+        "spacingM": 1,
+        "bestLapTimeS": 177.5545725395417,
+        "improvementS": 3.38084530357915
+      }
+    ],
+    "settings": {
+      "globalBudget": 160,
+      "jointBudget": 600,
+      "fineBudget": 48,
+      "shortlistSize": 8,
+      "coarseSpacingM": 4,
+      "fineSpacingM": 1,
+      "validationSpacingM": 0.5,
+      "sequenceOffset": 0,
+      "simulation": {
+        "marginM": 0.25,
+        "maxIterations": 90,
+        "toleranceMps": 0.00005,
+        "curvatureMode": "trajectory"
+      }
+    }
+  }
+}

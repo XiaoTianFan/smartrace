@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://smartrace.xiaotianfanx.com/schema/vehicle-configuration.v1.schema.json",
+  "title": "Smartplay vehicle configuration v1",
+  "description": "Complete bounded physical-parameter snapshot for a named base vehicle profile. Built-in defaults are illustrative; no telemetry calibration is implied.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "smartplay-vehicle"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[a-zA-Z0-9_.:-]+$",
+      "not": {
+        "enum": [
+          "__proto__",
+          "prototype",
+          "constructor"
+        ]
+      }
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "baseVehicleId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "^[a-zA-Z0-9_.:-]+$",
+      "not": {
+        "enum": [
+          "__proto__",
+          "prototype",
+          "constructor"
+        ]
+      }
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "massKg": {
+          "type": "number",
+          "minimum": 200,
+          "maximum": 3000,
+          "description": "Total running mass, including the driver and fuel."
+        },
+        "widthM": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 2.6,
+          "description": "Vehicle width reserves clearance from both road edges."
+        },
+        "wheelbaseM": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 4.5,
+          "description": "Changes longitudinal load transfer and the geometric steering angle."
+        },
+        "cgHeightM": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1.2,
+          "description": "Higher centers of gravity transfer more normal load rearward under acceleration."
+        },
+        "staticFrontWeightFraction": {
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 0.75,
+          "description": "Fraction of static vehicle weight carried by the front axle on level ground."
+        },
+        "steeringRatio": {
+          "type": "number",
+          "minimum": 5,
+          "maximum": 30,
+          "description": "Steering-wheel rotation per equivalent road-wheel rotation; changes the display angle, not tire grip."
+        },
+        "wheelPowerKw": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 1500,
+          "description": "Power at the driven wheels; high-speed propulsion is limited by power divided by speed."
+        },
+        "maxDriveForceN": {
+          "type": "number",
+          "minimum": 500,
+          "maximum": 100000,
+          "description": "Low-speed wheel-force limit, representing available wheel torque and gearing."
+        },
+        "maxSpeedKph": {
+          "type": "number",
+          "minimum": 60,
+          "maximum": 500,
+          "description": "Hard gearing or electronic speed cap; drag and power may prevent reaching it."
+        },
+        "driveGripFraction": {
+          "type": "number",
+          "minimum": 0.4,
+          "maximum": 1,
+          "description": "Usable fraction of the driven axle’s remaining friction-circle capacity."
+        },
+        "frictionCoefficient": {
+          "type": "number",
+          "minimum": 0.4,
+          "maximum": 2.5,
+          "description": "Constant dry tire-road friction; longitudinal and lateral force share the same grip budget."
+        },
+        "maxBrakeDecelMps2": {
+          "type": "number",
+          "minimum": 2,
+          "maximum": 60,
+          "description": "Maximum wheel braking force divided by mass; tire grip may impose a lower limit."
+        },
+        "rollingResistanceCoefficient": {
+          "type": "number",
+          "minimum": 0.003,
+          "maximum": 0.05,
+          "description": "Rolling resistance scales with normal load and opposes motion."
+        },
+        "dragCoefficientAreaM2": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 3,
+          "description": "Drag equals half air density × CdA × speed squared."
+        },
+        "downforceCoefficientAreaM2": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "Positive downforce adds speed-squared normal load; this setting is independent of drag area."
+        },
+        "frontAeroFraction": {
+          "type": "number",
+          "minimum": 0.15,
+          "maximum": 0.85,
+          "description": "Fraction of downforce acting at the front axle; affects its remaining traction capacity."
+        },
+        "drivetrain": {
+          "enum": [
+            "FWD",
+            "RWD",
+            "AWD"
+          ]
+        }
+      },
+      "required": [
+        "massKg",
+        "widthM",
+        "wheelbaseM",
+        "cgHeightM",
+        "staticFrontWeightFraction",
+        "steeringRatio",
+        "wheelPowerKw",
+        "maxDriveForceN",
+        "maxSpeedKph",
+        "driveGripFraction",
+        "frictionCoefficient",
+        "maxBrakeDecelMps2",
+        "rollingResistanceCoefficient",
+        "dragCoefficientAreaM2",
+        "downforceCoefficientAreaM2",
+        "frontAeroFraction",
+        "drivetrain"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "format",
+    "schemaVersion",
+    "id",
+    "name",
+    "baseVehicleId",
+    "updatedAt",
+    "parameters"
+  ],
+  "additionalProperties": false
+}

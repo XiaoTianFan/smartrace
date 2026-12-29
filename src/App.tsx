@@ -1,0 +1,166 @@
+import { memo, lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { tracks, TURN_GUIDES } from './data';
+import { compareLapResults, simulateLap, defaultLineSetup, sampleLapAtProgress, sampleLapAtTime, vehicleProfiles, DEFAULT_VEHICLE_ID, validateElevationProfile, applyVehicleConfiguration, validateVehicleConfiguration, type CircuitStudySession, type LineSetup, type TravelDirection, type VehicleConfiguration } from './model';
+import { loadSession, saveSession, sessionFromHash } from './lib/persistence';
+import { loadElevationProfiles, saveElevationProfiles, tracksWithElevation } from './lib/elevationPersistence';
+import type { TrackLens } from './lib/trackLens';
+import { HeaderControls } from './components/HeaderControls';
+import { SectionRail } from './components/SectionRail';
+import { ReplayControls } from './components/ReplayControls';
+import { TrackViewport } from './components/TrackViewport';
+import { TurnInspector, type ParameterKey, type ParameterScope } from './components/TurnInspector';
+import { TelemetryDock } from './components/TelemetryDock';
+import { ModelDrawer, PresetDrawer } from './components/Drawers';
+import { DriveErrorBoundary, ViewModeControls, readViewPreference, type MainView, type DrivingCamera } from './components/ViewModeControls';
+import { VehicleConfigModal } from './components/VehicleConfigModal';
+import { SectorTimingOverlay } from './components/SectorTimingOverlay';
+import { loadPreferredVehicleConfiguration, rememberVehicleConfiguration } from './lib/vehicleConfigurations';
+import { focusedCornerId } from './lib/turnFocus';
+import {computeRacingApexes} from './lib/racingApex';
+import {freshOptimizedStudy,migrateUntouchedCandidates,normalizeStudyBaselines,optimizationRecordFor,optimizedSetupFor,resetOptimizedCorner,resetStudyBaseline,switchStudyVehicle} from './lib/optimizedDefaults';
+import { useI18n } from './i18n';
+
+// Leave map zoom and pan mounted, but skip its SVG work behind the 3D canvas.
+const RetainedMap=memo(({hidden,...props}:React.ComponentProps<typeof TrackViewport>&{hidden:boolean})=><TrackViewport {...props}/>,
+  (prev,next)=>prev.hidden&&next.hidden);
+const DriveViewport=lazy(()=>import('./components/DriveViewport').then(module=>({default:module.DriveViewport})));
+
+const FULL_LENS:TrackLens={startProgress:0,endProgress:1,empty:false,fullLap:true,carVisible:true};
+const FORMULA_DEFAULT_KEY='smartplay.formula-default.v1';
+const OPTIMIZED_DEFAULT_KEY='smartplay.optimized-defaults.v1';
+
+function freshSession(trackId=tracks[0].id,vehicleId=DEFAULT_VEHICLE_ID,configuration?:VehicleConfiguration|null,availableTracks=tracks):CircuitStudySession {
+  const vehicleConfiguration=configuration===undefined?loadPreferredVehicleConfiguration(vehicleId):configuration;
+  const selectedTrack=availableTracks.find(item=>item.id===trackId)||availableTracks[0],profile=vehicleProfiles.find(item=>item.id===vehicleId)||vehicleProfiles.find(item=>item.id===DEFAULT_VEHICLE_ID)!;
+  return freshOptimizedStudy(selectedTrack,profile,vehicleConfiguration);
+}
+function canonicalBaselines(session:CircuitStudySession,availableTracks=tracks):CircuitStudySession {
+  const track=availableTracks.find(item=>item.id===session.trackId);
+  const profile=vehicleProfiles.find(item=>item.id===session.vehicleId);
+  return track&&profile?normalizeStudyBaselines(session,track,profile):session;
+}
+function initialSession(availableTracks=tracks) {
+  try {
+    let adoptedFormulaDefault=false;
+    let adoptedOptimizedDefault=false;
+    try {
+      adoptedFormulaDefault=localStorage.getItem(FORMULA_DEFAULT_KEY)==='1';
+      if(!adoptedFormulaDefault)localStorage.setItem(FORMULA_DEFAULT_KEY,'1');
+      adoptedOptimizedDefault=localStorage.getItem(OPTIMIZED_DEFAULT_KEY)==='1';
+      if(!adoptedOptimizedDefault)localStorage.setItem(OPTIMIZED_DEFAULT_KEY,'1');
+    } catch {/* The Formula default also works when browser storage is unavailable. */}
+    const shared=sessionFromHash(window.location.hash,tracks,vehicleProfiles);
+    if(shared)return canonicalBaselines(shared,availableTracks);
+    const restored=loadSession(tracks,vehicleProfiles);
+    if(!restored)return freshSession(undefined,undefined,undefined,availableTracks);
+    // Apply the requested starting car once, retaining all saved line edits.
+    // Explicit shared studies and named presets keep their own vehicle selection.
+    const retained=adoptedFormulaDefault||restored.vehicleConfiguration?restored:{...restored,vehicleId:DEFAULT_VEHICLE_ID,vehicleConfiguration:loadPreferredVehicleConfiguration(DEFAULT_VEHICLE_ID)||undefined};
+    const selectedTrack=availableTracks.find(item=>item.id===retained.trackId)||availableTracks[0],profile=vehicleProfiles.find(item=>item.id===retained.vehicleId)!;
+    return canonicalBaselines(adoptedOptimizedDefault?retained:migrateUntouchedCandidates(retained,selectedTrack,profile),availableTracks);
+  } catch{return freshSession(undefined,undefined,undefined,availableTracks);}
+}
+export default function App() {
+  const {t}=useI18n();
+  const [elevationProfiles,setElevationProfiles]=useState(()=>loadElevationProfiles(tracks));
+  const activeTracks=useMemo(()=>tracksWithElevation(tracks,elevationProfiles),[elevationProfiles]);
+  const [session,setSession]=useState<CircuitStudySession>(()=>initialSession(activeTracks));
+  const [elapsed,setElapsed]=useState(0);
+  const [playbackEpoch,setPlaybackEpoch]=useState(0);
+  const [playing,setPlaying]=useState(false);
+  const [rate,setRate]=useState(1);
+  const [showBaseline,setShowBaseline]=useState(true);
+  const [mainView,setMainView]=useState<MainView>(()=>readViewPreference().view);
+  const [drivingCamera,setDrivingCamera]=useState<DrivingCamera>(()=>readViewPreference().camera);
+  const [lens,setLens]=useState<TrackLens>(FULL_LENS);
+  const [drawer,setDrawer]=useState<'presets'|'model'|'vehicle'|null>(null);
+  const [notice,setNotice]=useState('');
+  const track=activeTracks.find(item=>item.id===session.trackId)||activeTracks[0];
+  const baseVehicle=vehicleProfiles.find(item=>item.id===session.vehicleId)||vehicleProfiles.find(item=>item.id===DEFAULT_VEHICLE_ID)||vehicleProfiles[0];
+  const vehicle=useMemo(()=>session.vehicleConfiguration?applyVehicleConfiguration(baseVehicle,session.vehicleConfiguration):baseVehicle,[baseVehicle,session.vehicleConfiguration]);
+  const optimization=useMemo(()=>optimizationRecordFor(track,vehicle,session.activeDirection),[track,vehicle,session.activeDirection]);
+  const active=session.setupsByDirection[session.activeDirection];
+  const deferredSession=useDeferredValue(session);
+  const candidateSetup=deferredSession.trackId===session.trackId&&deferredSession.vehicleId===session.vehicleId&&deferredSession.activeDirection===session.activeDirection?deferredSession.setupsByDirection[session.activeDirection].candidate:active.candidate;
+  const baseLap=useMemo(()=>simulateLap(track,vehicle,active.base),[track,vehicle,active.base]);
+  const candidateLap=useMemo(()=>simulateLap(track,vehicle,candidateSetup),[track,vehicle,candidateSetup]);
+  const candidateApexes=useMemo(()=>computeRacingApexes(track,candidateLap),[track,candidateLap]);
+  const comparison=useMemo(()=>compareLapResults(baseLap,candidateLap),[baseLap,candidateLap]);
+  const candidateFrame=useMemo(()=>sampleLapAtTime(comparison.candidate,elapsed),[comparison,elapsed]);
+  const baselineFrame=useMemo(()=>sampleLapAtTime(comparison.base,elapsed),[comparison,elapsed]);
+  const selected=focusedCornerId(comparison.candidate,candidateFrame,track.lengthM);
+  useEffect(()=>{setSession(current=>current.trackId===track.id&&current.vehicleId===baseVehicle.id?normalizeStudyBaselines(current,track,baseVehicle):current);},[track,baseVehicle,session.vehicleConfiguration]);
+  const updateLens=useCallback((next:TrackLens)=>setLens(previous=>
+    previous.empty===next.empty&&previous.fullLap===next.fullLap&&previous.carVisible===next.carVisible&&
+    Math.abs(previous.startProgress-next.startProgress)<1e-6&&Math.abs(previous.endProgress-next.endProgress)<1e-6
+      ?previous:next),[]);
+  useEffect(()=>{const timer=setTimeout(()=>{try{saveSession(session);}catch{/* Preset export remains available if browser storage is full. */}},250);return()=>clearTimeout(timer);},[session]);
+  useEffect(()=>{try{localStorage.setItem('smartplay.view.v1',JSON.stringify({view:mainView,camera:drivingCamera}));}catch{/* View selection works without storage. */}},[mainView,drivingCamera]);
+  useEffect(()=>{setElapsed(0);setPlaying(false);setPlaybackEpoch(value=>value+1);},[track.id,vehicle.id,session.activeDirection]);
+  useEffect(()=>{if(!playing)return;let id=0,last=performance.now();function tick(now:number){const dt=Math.min(.1,(now-last)/1000);last=now;setElapsed(value=>(value+dt*rate)%comparison.candidate.lapTimeS);id=requestAnimationFrame(tick);}id=requestAnimationFrame(tick);return()=>cancelAnimationFrame(id);},[playing,rate,comparison.candidate.lapTimeS]);
+  useEffect(()=>{if(!notice)return;const id=setTimeout(()=>setNotice(''),2500);return()=>clearTimeout(id);},[notice]);
+  function updateCandidate(fn:(setup:LineSetup)=>LineSetup){setSession(current=>{const direction=current.activeDirection;return {...current,setupsByDirection:{...current.setupsByDirection,[direction]:{...current.setupsByDirection[direction],candidate:fn(current.setupsByDirection[direction].candidate)}}};});}
+  function setParameter(key:ParameterKey,value:number,scope:ParameterScope){setPlaying(false);updateCandidate(setup=>scope==='global'?{...setup,global:{...setup.global,[key]:value}}:{...setup,corners:{...setup.corners,[selected]:{...setup.corners[selected],[key]:value-setup.global[key]}}});}
+  function reset(scope:ParameterScope){setPlaying(false);updateCandidate(setup=>scope==='global'?optimizedSetupFor(track,vehicle,setup.direction):resetOptimizedCorner(setup,selected,track,vehicle));setNotice(scope==='global'?(optimization?'OPTIMIZED DIRECTION RESTORED':'DIRECTION SETUP RESET'):(optimization?'OPTIMIZED SECTION RESTORED':'SECTION RESET'));}
+  function applyOptimized(){setPlaying(false);updateCandidate(setup=>optimizedSetupFor(track,vehicle,setup.direction));restartPlayback();setNotice('OPTIMIZED SETUP APPLIED');}
+  function applyReference(){setPlaying(false);updateCandidate(setup=>defaultLineSetup(setup.direction));restartPlayback();setNotice('ORIGINAL PARAMETERS APPLIED');}
+  function pinBaseline(){setSession(current=>{const direction=current.activeDirection,pair=current.setupsByDirection[direction];return{...current,setupsByDirection:{...current.setupsByDirection,[direction]:{...pair,base:structuredClone(pair.candidate)}}};});setNotice('CANDIDATE PINNED AS BASELINE');}
+  function resetBaseline(){setSession(current=>resetStudyBaseline(current,track,baseVehicle));setNotice(optimization?'OPTIMIZED BASELINE RESTORED':'REFERENCE BASELINE RESTORED');}
+  function seek(progress:number){setPlaying(false);setPlaybackEpoch(value=>value+1);setElapsed(sampleLapAtProgress(comparison.candidate,Math.min(.999999,progress)).timeS);}
+  function selectSection(id:string){const apex=candidateApexes.find(item=>item.cornerId===id);if(apex)seek(apex.progress);}
+  function setDirection(direction:TravelDirection){setSession(current=>({...current,activeDirection:direction}));}
+  function restartPlayback(){setElapsed(0);setPlaying(false);setPlaybackEpoch(value=>value+1);}
+  function loadStudy(next:CircuitStudySession){setSession(canonicalBaselines(next,activeTracks));restartPlayback();setNotice('STUDY LOADED');}
+  function chooseVehicle(id:string){const nextProfile=vehicleProfiles.find(item=>item.id===id)!;setSession(current=>switchStudyVehicle(current,track,baseVehicle,nextProfile,loadPreferredVehicleConfiguration(id)));restartPlayback();}
+  function applyConfiguration(input:VehicleConfiguration|null){
+    const configuration=input?validateVehicleConfiguration(input,vehicleProfiles):null;
+    const id=configuration?.baseVehicleId||baseVehicle.id;
+    let saved=true;try{rememberVehicleConfiguration(id,configuration);}catch{saved=false;}
+    const nextProfile=vehicleProfiles.find(item=>item.id===id)!;
+    setSession(current=>switchStudyVehicle(current,track,baseVehicle,nextProfile,configuration));restartPlayback();
+    setNotice(saved?'VEHICLE CONFIGURATION APPLIED':'VEHICLE APPLIED · LOCAL SAVE UNAVAILABLE');
+  }
+  function importElevation(input:unknown){
+    const original=tracks.find(item=>item.id===track.id)!;
+    const profile=validateElevationProfile(input,original);
+    const next={...elevationProfiles,[track.id]:profile};
+    const saved=saveElevationProfiles(next);
+    setElevationProfiles(next);restartPlayback();
+    setNotice(saved?'ELEVATION APPLIED':'ELEVATION APPLIED · LOCAL SAVE UNAVAILABLE');
+    return saved?'PROFILE APPLIED AND SAVED':'PROFILE APPLIED FOR THIS VISIT; LOCAL SAVE UNAVAILABLE';
+  }
+  function resetElevation(){
+    const next={...elevationProfiles};delete next[track.id];
+    const saved=saveElevationProfiles(next);setElevationProfiles(next);restartPlayback();
+    setNotice(saved?'REFERENCE ELEVATION RESTORED':'RESTORED FOR THIS VISIT · LOCAL SAVE UNAVAILABLE');
+  }
+  const guide=TURN_GUIDES[track.id]?.[session.activeDirection]?.[selected];
+  return <div className="smartplay-app">
+    <HeaderControls tracks={tracks} track={track} vehicles={vehicleProfiles} vehicleId={vehicle.id} vehicleConfigured={!!session.vehicleConfiguration} direction={session.activeDirection} onTrack={id=>{if(id!==track.id)setSession(freshSession(id,vehicle.id,session.vehicleConfiguration||null,activeTracks));}} onVehicle={chooseVehicle} onVehicleConfigure={()=>{setPlaying(false);setDrawer('vehicle');}} onDirection={setDirection} onSave={()=>setDrawer('presets')} onLoad={()=>setDrawer('presets')} onModel={()=>setDrawer('model')}/>
+    <main className="workspace">
+      <SectionRail comparison={comparison} selectedId={selected} onSelect={selectSection}/>
+      <section className="scene-viewport" aria-label={t('Circuit viewing area')} data-view={mainView}>
+        <ViewModeControls view={mainView} camera={drivingCamera} onView={setMainView} onCamera={setDrivingCamera}/>
+        <div className={`view-surface map-surface ${mainView==='map'?'is-active':''}`} aria-hidden={mainView!=='map'} inert={mainView!=='map'}>
+          <RetainedMap hidden={mainView==='drive'} track={track} candidate={comparison.candidate} baseline={comparison.base} candidateFrame={candidateFrame} baselineFrame={baselineFrame} selectedId={selected} showBaseline={showBaseline} playing={playing&&mainView==='map'} onLensChange={updateLens} onBaselineVisibility={()=>setShowBaseline(value=>!value)} onSelect={selectSection} onSeek={seek}/>
+        </div>
+        {mainView==='drive'&&<div className="view-surface is-active drive-surface">
+          <DriveErrorBoundary onMapView={()=>setMainView('map')}>
+            <Suspense fallback={<div className="drive-status" role="status">{t('Loading 3D view…')}</div>}>
+              <DriveViewport baseline={comparison.base} baselineFrame={baselineFrame} showBaseline={showBaseline} onBaselineVisibility={()=>setShowBaseline(value=>!value)} track={track} lap={comparison.candidate} frame={candidateFrame} vehicle={vehicle} cameraMode={drivingCamera} playing={playing} onMapView={()=>setMainView('map')}/>
+            </Suspense>
+          </DriveErrorBoundary>
+        </div>}
+        {mainView==='drive'&&<ReplayControls playing={playing} time={candidateFrame.playbackTimeS} duration={candidateLap.lapTimeS} rate={rate} onPlay={()=>setPlaying(value=>!value)} onRestart={restartPlayback} onRate={setRate} onScrub={seconds=>{setPlaying(false);setPlaybackEpoch(v=>v+1);setElapsed(Math.min(seconds,candidateLap.lapTimeS-.00001))}}/>}
+        <SectorTimingOverlay track={track} lap={comparison.candidate} frame={candidateFrame} view={mainView} playing={playing} playbackEpoch={playbackEpoch}/>
+        {track.sources.some(source=>source.url.includes('openstreetmap.org'))&&<a className="scene-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{t('© OpenStreetMap contributors')}</a>}
+      </section>
+      <TurnInspector comparison={comparison} frame={candidateFrame} selectedId={selected} setup={active.candidate} vehicle={vehicle} guide={guide} onParameter={setParameter} onReset={reset} onSetBaseline={pinBaseline} onResetBaseline={resetBaseline}/>
+    </main>
+    <TelemetryDock candidate={comparison.candidate} baseline={comparison.base} frame={candidateFrame} elapsed={candidateFrame.playbackTimeS} playing={playing} rate={rate} showBaseline={showBaseline} selectedId={selected} trackLength={track.lengthM} mode={mainView} lens={mainView==='map'?lens:FULL_LENS} onPlay={()=>setPlaying(value=>!value)} onRestart={restartPlayback} onRate={setRate} onSeek={seek}/>
+    {notice&&<output className="app-notice" aria-live="polite">{t(notice)}</output>}
+    {drawer==='presets'&&<PresetDrawer session={session} tracks={tracks} vehicles={vehicleProfiles} onLoad={loadStudy} onClose={()=>setDrawer(null)}/>}
+    {drawer==='model'&&<ModelDrawer track={track} vehicle={vehicle} comparison={comparison} optimization={optimization} onApplyOptimized={applyOptimized} onApplyReference={applyReference} onElevationImport={importElevation} onElevationReset={resetElevation} onClose={()=>setDrawer(null)}/>}
+    {drawer==='vehicle'&&<VehicleConfigModal baseVehicle={baseVehicle} configuration={session.vehicleConfiguration} onApply={applyConfiguration} onClose={()=>setDrawer(null)}/>}
+  </div>;
+}
