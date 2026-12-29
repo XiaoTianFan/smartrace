@@ -55,15 +55,8 @@ def decals():
             # Keep the three flashes ahead of both possible end letters
             # even where the pod curves away under the cooling outlet.
             paint(P,s,letters(P,-.146*s,.463,.196,'SMARTRACE',.056*s,.79),.004)
-            paint(Y,s,stripe(Y,[(-1.152,.261,.004),(-.91,.267,.031),
-              (-.625,.269,.066),(-.226,.311,.051),(.165,.363,.021),(.455,.403,.003)],s),.004)
-            paint(P,s,stripe(P,[(-.936,.294,.003),(-.595,.316,.007),(-.442,.326,.006),
-                               (-.178,.354,.003)],s),.0033)
-            # Keep the engine cover graphics independent of the sidepod.
-            paint(Y,s,stripe(Y,[(-1.63,.555,.011),(-1.354,.722,.083),
-                    (-.962,.875,.096),(-.687,.92,.05),(-.244,1.028,.006)],s),.004)
-            paint(P,s,letters(P,-.467*s,.905,.145,'A R C',.02*s,.92),.004)
-            paint(P,s,letters(P,-1.278*s,.555,.191,number),.003)
+            paint(P,s,letters(P,-.467*s,.886,.126,'A R C',.02*s,.92),.004)
+            paint(P,s,letters(P,-1.342*s,.618,.153,number),.003)
             paint(P,s,letters(P,1.286*s,.539,.074,'S R',0,.98),.003)
             # The race panel follows the rear wing as it turns inboard.
             def fence(p):return V((s*(wingFence(p.z)+.015),p.y,p.z))

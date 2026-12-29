@@ -8,4 +8,4 @@ Browser checks included Formula driver/chase views, Touring chase view, Momentum
 
 The 390×844 responsive iframe presents a compact header, 3D viewport and camera controls, four telemetry lanes, and then the turn inspector. The speed/steering HUD and pedal legend remain readable against the car body.
 
-Final captures: `docs/screenshots/3d-driver.jpg` and `docs/screenshots/3d-chase.jpg`.
+[Driver and chase views in the original screenshot archive](https://github.com/XiaoTianFan/smartrace/tree/5ae2df8999dc8a420cac98a7cdeb17bd0d620090/docs/screenshots).

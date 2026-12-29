@@ -4,7 +4,7 @@
 
 ## Vehicle comparison
 
-The [design reference](../screenshots/studio/design.jpg) set the layout, colours and copy. The page uses matched orthographic images from the Blender vehicles. The reference artwork is separate from the running site.
+The [design reference](../screenshots/studio/design.jpg) set the layout, colours and copy. The page uses matched orthographic images from the Blender vehicles. The reference artwork is separate from the running site. Both sides use SmartRace lettering. The earlier car uses the geometry from [df68306](https://github.com/XiaoTianFan/smartrace/tree/df68306/tools/blender), rendered at the same scale as the new car.
 
 [Desktop, 1,344 px](../screenshots/studio/formula-en-1344.png) · [GT, 390 px](../screenshots/studio/gt-en-390.png) · [Formula front, 390 px](../screenshots/studio/front-en-390.png) · [Cup in Chinese, 320 px](../screenshots/studio/cup-zh-CN-320.png)
 

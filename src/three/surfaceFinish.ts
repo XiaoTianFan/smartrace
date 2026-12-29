@@ -69,6 +69,10 @@ const tint=`
 `;
 
 const glazing=`
+  // In the shared glass batch the GT's lamp housings are forward of
+  // the windscreen. The clear polycarbonate transmits more light than
+  // the solar tint. Evaluate this before the dust and grazing reflection.
+  diffuseColor.a*=1.-.66*smoothstep(1.30,1.48,paintSpace.z);
   float film=(.11+.89*useLevel)*(.4*dust+.11*scan.r+.49*scuff);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.22,.196,.13),film*.52);
   diffuseColor.a=min(.94,diffuseColor.a+.44*film);

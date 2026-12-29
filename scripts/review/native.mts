@@ -60,6 +60,14 @@ const lenses = {
   low:{azimuth:2.78,elevation:.055}, back:{azimuth:-.53,elevation:.23},
   zoom:{azimuth:-2.5,elevation:.33,zoom:2.28}, top:{azimuth:.01,elevation:1.535,zoom:.8},
 };
+// Fixed inspection cameras for the Blender detailing checks, in local metres.
+const details={
+ bracket:[[.454,1.025,2.14],[2.15,1.55,.91],17],
+ duct:[[0,.49,1.89],[-.27,1.26,5.11],23],
+ sidepod:[[.14,.598,1.047],[2.79,1.22,1.7],24.2],
+ lamp:[[.655,.542,-1.93],[1.675,.86,-3.33],18],
+};
+for(const k in details)lenses[k]={};
 fs.mkdirSync('qa',{recursive:true});
 console.log('started',gl.getParameter(gl.VERSION),track.id,vehicle.id);
 for(const spec of specs){
@@ -80,6 +88,14 @@ for(const spec of specs){
  if(mode && !isDriver && mode!=='chase' && !Object.hasOwn(lenses,mode))throw new Error('Unknown camera '+mode);
  const orbit = mode in lenses?{...inspectionView(),...lenses[mode]}:undefined;
  adjust(pose,car,f,isDriver,+(process.env.FOV||59),!process.env.STILL,false,orbit,lap,onboard,process.env.FRAMING==='track');
+ if(details[mode]){
+   const [center,eye,fov]=details[mode];
+   const rig=car.suspension?.body||car.group;
+   rig.updateWorldMatrix(true,false);
+   camera.position.copy(rig.localToWorld(new T.Vector3(...eye)));
+   camera.lookAt(rig.localToWorld(new T.Vector3(...center)));
+   camera.near=.025;camera.fov=fov;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+ }
  if(ghost){
    const fraction=(Number(m)+Number(process.env.GHOST_M))/track.lengthM;
    const lead=sampleLapAtProgress(lap,fraction-Math.floor(fraction));

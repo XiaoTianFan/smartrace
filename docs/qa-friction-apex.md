@@ -20,7 +20,7 @@ Calculated apexes minimize lateral clearance from the car center to the inside r
 - Clicking the marker now seeks to its calculated station. A previously empty region between marker and label was given an invisible hit target after browser QA detected a click falling through to a nearby line position.
 - 3D rendered all 15 SCCA apex rings. At a manual seek, both the chase viewport and friction panel reported progress 0.365700. The circle ahead of the car aligned with the racing line. Native WebGL was unavailable in the cloud browser; the procedural 3D software fallback was inspected. Mesh pose/order/disposal is also covered by automated tests.
 - Phone-sized 390 × 844 iframe: inspected the responsive friction panel and controls. Panel width and scroll width both measured 375 px; no internal horizontal overflow. All line controls remain accessible below telemetry.
-- Screenshots: `screenshots/friction-apex-3d.jpg` and `screenshots/friction-phone.jpg`.
+- [Apex and phone views in the original screenshot archive](https://github.com/XiaoTianFan/smartrace/tree/5ae2df8999dc8a420cac98a7cdeb17bd0d620090/docs/screenshots).
 
 ## Modeling boundaries
 

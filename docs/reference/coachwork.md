@@ -57,6 +57,12 @@ The upper halo rail now sits lower. The driver’s eyes moved from 843 to 776 mm
 
 The [monocoque and sidepods](../../tools/blender/formula.py) taper in plan towards the gearbox. The [front wing](../../tools/blender/aero.py) rises from the central section into two rolled endplates. The [2023 FIA reference volumes, Appendix 1 §21](https://www.fia.com/sites/default/files/fia_2023_formula_1_technical_regulations_-_issue_4_-_2022-12-07.pdf#page=151) helped set the relative heights. This is a visual study without a legality check. The front fairings steer with the uprights while the tyres roll underneath. The mirrors use the live rear view in the cockpit and a reflective finish outside.
 
+The [AMR23 side view](https://cdn-2.motorsport.com/images/mgl/0oOX19P0/s1000/aston-martin-amr23-side-canadi-1.jpg) and [rear assembly](https://cdn-8.motorsport.com/images/mgl/0k7gWxo0/s1000/aston-martin-amr23-diffuser-te.jpg) helped locate the raised shoulders, narrow central spine and dark spaces around the exhaust. Each [cooling cover](../../tools/blender/cooling.py) has fourteen louvres. The gold stripe follows the surface across the shoulder. A rolled edge turns back into the duct on each side of the single rear wing support. A three-by-five lamp sits below the tailpipe. These details are estimates from photographs. The earlier [PERRINN open design](https://luke.cfd/2017-perrinn-f1-car/) provided a cross-check on the exposed suspension. Its 2017 body predates the halo.
+
+| Sidepod and upper vents | Exhaust, cooling exits and lamp |
+| --- | --- |
+| ![Aft edge of the sidepod](../screenshots/replay/sidepod.jpg) | ![Looking into the rear outlets](../screenshots/replay/duct.jpg) |
+
 ### Front-engine GT
 
 **Previous**
@@ -99,6 +105,14 @@ The [monocoque and sidepods](../../tools/blender/formula.py) taper in plan towar
 The [Mercedes-AMG customer racing brochure, p. 11](https://cdn.sanity.io/files/6qd6a25r/prod/e64bc3b65b061813a1b8754734dce54aa0a9ff63.pdf#page=11) gives maxima of 4,746 × 2,049 × 1,238 mm. The roof datum is 1,238 mm. The trim sits about 1 mm above it. The original aerial contributed to the previous maximum height, so the top of the glass is a better measure of the change in cabin proportions. The [performance manual, revision 02](https://www.scribd.com/document/972914318/Manual-N-ENG-Performance-R02) gives a 2,630 mm wheelbase, an 897 mm front overhang, a 73.5 mm splitter extension and a 1,024 mm rear body overhang. The shell is therefore 4,551 mm long before aero extensions. Front and rear hub spacing is 1,719 and 1,696 mm. Wheel radii differ by axle, so rear wheel rotation uses its own circumference.
 
 [Profile](https://51gt3.com/en/cardb/details/mercedes-amg-amg-gt3-evo-gt3-2021), [front three-quarter](https://www.motorauthority.com/news/1123722_mercedes-amg-rolls-out-a-sharper-gt3-race-car-for-2020-motorsport-season) and [race photographs](https://www.endurance-info.com/auto/article/81172-12h-bathurst-six-mercedes-amg-gt3-au-depart-dont-trois-evo-2020) helped locate the base of the windscreen, fender shoulders, side ducts and wing supports. The [body sections](../../tools/blender/grandtourer.py), [front clip](../../tools/blender/gt_front.py), [greenhouse](../../tools/blender/gt_canopy.py) and [tail](../../tools/blender/gt_tail.py) share the axle datums. The grille has an actual opening, an inner radiator and curved ribs.
+
+The [manufacturer image](https://www.mercedes-amg.com/media/images/b45047ebe824750aa7f066f69e8991cc1dc985b2-1440x810.jpg), [front detail](https://cimg1.ibsrv.net/ibimg/hgm/1920x1080-1/100/704/2020-mercedes-amg-gt3-race-car_100704777.jpg), [press photograph](https://editorial.pxcrush.net/carsales/general/editorial/mercedes-amg-gt3_4899.jpg?height=682&width=1024) and [vehicle listing](https://img2.51gt3.com/rac/car/202410/3da2d5308ed147c4900f00098744b360.JPG?x-oss-process=style%2F_nhd_en) provided angles for the nose, lamp housing and blade supports. The [vecarz model preview](https://sketchfab.com/3d-models/mercedes-amg-gt3-evo-2020-wwwvecarzcom-39e77243109f4e5cb7134b6f31c8f619) offered an additional silhouette check. Only visual references were used. The meshes, badges and livery are original.
+
+The [grille](../../tools/blender/gt_front.py) has a rolled perimeter, individual curved slats, a mesh and a recessed radiator. Three reflector bowls sit behind each clear headlamp lens. The [swan-neck brackets](../../tools/blender/gt_tail.py) curve over the rear blade. The [geometry tests](../../tests/vehicle-reference.test.ts) cast rays through the feet and pads to check that the joints overlap at both ends.
+
+| Left headlight and intake | Wing supports at the deck and upper surface |
+| --- | --- |
+| ![GT optical housing](../screenshots/replay/lamp.jpg) | ![GT swan-neck brackets](../screenshots/replay/bracket.jpg) |
 
 ### Front-drive cup hatch
 

@@ -20,4 +20,4 @@ The managed Chrome preview was exercised at the desktop viewport and inspected i
 
 Two-finger rotation, zoom and translation are covered by deterministic gesture-math tests. A physical multitouch device was not available in this browser session.
 
-The final desktop screenshot is `docs/screenshots/ui-update.jpg`.
+[Desktop layout in the original screenshot archive](https://github.com/XiaoTianFan/smartrace/tree/5ae2df8999dc8a420cac98a7cdeb17bd0d620090/docs/screenshots).

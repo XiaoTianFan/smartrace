@@ -134,6 +134,62 @@ def gtPlate(x,edge,h,material):
     f.extend((i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n))
     mesh([(x+d,y,z) for d in [-h*.5,h*.5] for y,z in edge],f,material,False,.0024,3,True)
 
+def gtUpright(sign,aero):
+    # The struts curl around the *front* of the foil. A single continuous
+    # loop rises out of each shoe and lands on top of the blade. Dimensions
+    # below are positive distances aft of the axle midpoint.
+    x=sign*.454
+    def deck(d):
+        y=-d
+        for _ in range(4):
+            p=gtDeck(x/gtSection(y)[0],y)
+            y+=-d-p.y
+        return p.z
+    shoe=[(-d,deck(d)-.006) for d in [2.035,2.068,2.118,2.155,2.191]]
+    gtPlate(x,shoe+[(-2.191,.843),(-2.178,.849),(-2.043,.849),(-2.035,.841)],.079,C)
+    # Through-opening in the triangular saddle. Build outer and inner
+    # rails in corresponding pairs to leave an actual window from either side.
+    def ring_plate(center,gauge,outer,inner):
+        n=len(outer)
+        assert n==len(inner)
+        v=[(center+delta,-d,z) for delta in [-gauge/2,gauge/2] for row in (outer,inner) for d,z in row]
+        f=[]
+        for i in range(n):
+            j=(i+1)%n
+            for a,b in [(0,n),(n,3*n),(3*n,2*n),(2*n,0)]:
+                f.append((i+a,j+a,j+b,i+b))
+        mesh(v,f,C,False,.00172,2,True)
+    outer=[(2.049,.844),(2.042,.854),(2.054,.893),(2.108,.976),(2.132,.981),
+           (2.213,.921),(2.219,.9),(2.177,.844),(2.111,.844)]
+    inner=[(2.076,.858),(2.066,.865),(2.075,.886),(2.097,.918),(2.108,.924),
+           (2.153,.89),(2.159,.881),(2.148,.859),(2.112,.858)]
+    for side in (-1,1):ring_plate(x+side*.026,.011,outer,inner)
+    # Forward leg with an elongated weight relief cut. The slot closes
+    # before the hook to carry the load into the top of the aerofoil.
+    fore=[(2.176,.898),(2.106,.952),(2.061,1.016),(2.015,1.106),
+          (1.998,1.154),(2.004,1.175),(2.066,1.166),(2.084,1.098),
+          (2.113,1.045),(2.15,.99),(2.214,.94),(2.209,.907)]
+    slot=[(2.131,.977),(2.11,1.001),(2.079,1.045),(2.048,1.106),
+          (2.034,1.14),(2.037,1.149),(2.049,1.145),(2.066,1.103),
+          (2.096,1.046),(2.121,1.013),(2.139,.987),(2.14,.979)]
+    ring_plate(x,.029,fore,slot)
+    gtPlate(x,[(-2.008,1.157),(-2.002,1.174),(-2.016,1.183),(-2.121,1.18),
+               (-2.203,1.17),(-2.25,1.145),(-2.267,1.13),(-2.187,1.13),
+               (-2.158,1.144),(-2.105,1.153),(-2.064,1.148),(-2.044,1.153)],.029,C)
+    # Make the bonded pad follow the cambered wing skin to within 2 mm.
+    seat=[]
+    for t in [.127,.173,.224,.29,.36,.412,.472]:
+        point=aero(x/.916,t,1)
+        seat.append((point.y,point.z-.002))
+    gtPlate(x,seat+[(seat[-1][0],1.135),(seat[0][0],1.135)],.052,C)
+    for d,z in [(2.113,.959),(2.127,.969),(2.181,.923),(2.19,.909)]:
+        disk((x,-d,z),.00765,.068,S,14)
+        for side in (-1,1):
+            disk((x+side*.0345,-d,z),.0044,.002,M,6)
+            disk((x+side*.0357,-d,z),.002,.001,B,6)
+    for d in [2.069,2.165]:
+        disk((x,-d,.85),.006,.004,M,10,'z')
+
 def gtSpoiler():
     joint('Exterior')
     # The measured span is 1,832 mm excluding the end fences. Each section
@@ -150,25 +206,19 @@ def gtSpoiler():
     grid(blade,C,True,True)
     tube([aero(i/28,.997,1)+V((0,0,.006)) for i in range(-28,29)],.0057,Y,9,aspect=.66)
     for s in both:
-        # Two folded ribs join each foot to the top element. Leave the
-        # openings between them visible from the side and from behind.
-        x=s*.453
-        block((x,-2.146,.824),(.071,.211,.035),C,b=.01,k=4)
-        for px in [s*.427,s*.481]:
-            for j in range(2):
-                y=-2.062-.123*j
-                gtPlate(px,[(y,.84),(y-.049,.849),(y-.103,.951),(y-.055,1.003),
-                    (y-.032,1.147),(y+.004,1.143),(y-.016,.997),(y-.059,.953)],.013,C)
-            gtPlate(px,[(-2.236,.829),(-2.291,.84),(-2.233,.962),
-                        (-2.173,.998),(-2.174,.953),(-2.196,.936)],.013,C)
-            for y,z in [(-2.109,.856),(-2.158,.957),(-2.213,.856),(-2.215,1.095)]:
-                disk((px+s*.007,y,z),.008,.007,S,10)
-        rod((s*.421,-2.168,.953),(s*.489,-2.168,.953),.009,S,10)
-        plate=[(-2.06,1.196),(-2.078,1.209),(-2.438,1.218),(-2.46,1.202),
-               (-2.46,1.058),(-2.414,1.035),(-2.073,.989),(-2.06,1.006)]
+        gtUpright(s,aero)
+        # The carbon fence tapers towards the back. The two columns of
+        # adjusters coincide with the root of the outermost wing section.
+        plate=[(-2.06,1.199),(-2.063,1.207),(-2.074,1.211),(-2.442,1.222),
+               (-2.454,1.218),(-2.46,1.209),(-2.46,1.087),(-2.457,1.079),
+               (-2.446,1.075),(-2.259,1.044),(-2.074,1.022),(-2.064,1.025),(-2.06,1.035)]
         gtPlate(s*.919,plate,.014,L)
-        tube([(s*.919,y,z) for y,z in plate[:3]],.005,Y,9)
-        label('SR / '+number,(s*.928,-2.247,1.118),.079,P,(pi/2,0,s*pi/2))
+        tube([(s*.925,y,z) for y,z in plate[:5]],.0024,Y,9)
+        for d,z in [(2.365,1.17)]+[(2.13+i*.013,1.128+j*.0123) for j in range(4) for i in range(2)]:
+            disk((s*.926,-d,z),.0057,.0024,C,12)
+            disk((s*.927,-d,z),.0041,.002,M,12)
+            disk((s*.928,-d,z),.002,.001,B,6)
+        label('SR / '+number,(s*.928,-2.282,1.122),.064,P,(pi/2,0,s*pi/2))
     vv=parts['Exterior',P][0]
     a=len(vv)
     label('S M A R T R A C E',(0,0,0),.246,P,(0,0,0),1.047)

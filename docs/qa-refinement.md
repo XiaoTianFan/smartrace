@@ -21,4 +21,4 @@ The QA browser has no WebGL2 context, so visual checks used the official Three.j
 
 Software-only ribbon simplification stays within 2 cm in XYZ and preserves input-color transitions. The shared simulation trajectory remains at approximately 1 m stations. The complete source retains the normal high-density WebGL path.
 
-Screenshots: `screenshots/map-refinement.jpg` and `screenshots/3d-refinement.jpg`.
+[Map and 3D refinements in the original screenshot archive](https://github.com/XiaoTianFan/smartrace/tree/5ae2df8999dc8a420cac98a7cdeb17bd0d620090/docs/screenshots).

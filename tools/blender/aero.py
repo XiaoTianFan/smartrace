@@ -157,10 +157,14 @@ def aero():
             tunnel=V((0,0,.005))
             tube([root-tunnel,root.lerp(tip,.54),tip+tunnel],.006,C,10,2,aspect=1.62)
             disk(tip+tunnel,.007,.004,S,10,'z')
-        # A swan-neck carries the wing clear of the upper engine fairing.
-        tube([(s*.082,-1.84,.281,.029),(s*.082,-1.903,.464,.034),
-              (s*.078,-1.923,.669,.039),(s*.066,-1.969,.747,.035),
-              (s*.061,-2.066,.712,.026)],0,C,14,6,aspect=.447)
+    # Single centre pylon on the rear cover, clear of the two cooling
+    # exits. An annular collar clears the bore and the titanium tailpipe.
+    lathe((0,-2.061,.472),[(0,.0605),(0,.067),(.004,.071),
+          (.016,.073),(.065,.075),(.102,.072),(.104,.061)],C,48,'y')
+    endplate(0,[(-1.938,.514),(-1.907,.529),(-1.91,.592),(-1.952,.691),
+                (-2.019,.708),(-2.09,.733),(-2.107,.715),(-2.059,.677),
+                (-2.035,.544),(-2.015,.532)],.023,C,.0032)
+    for s in both:
         # Each section of the end fence has a rounded leading edge and
         # a narrow return to the rear light. Two disjoint top edges keep
         # the through-slot between the DRS flap and the mainplane open.
@@ -212,12 +216,18 @@ def aero():
           (-2.121,0,.841,.021,.019),(-2.017,0,.801,.013,.011)],C,20,4,.62)
     tube([(0,-2.026,.703),(0,-2.034,.784),(0,-2.121,.843)],.014,C,10,3)
     rod((0,-2.248,.866),(0,-2.321,.895),.007,M,10)
-    # Wrap lettering around both faces of the moving plane.
+    # Offset each half of the wordmark around the centre DRS mechanism.
+    # Anchor it to the actual letter outlines, including the italic slant.
     for sign in [1,-1]:
         v,_,_=parts['Coachwork',P]
-        start=len(v)
-        label('S M A R T R A C E',(0,0,0),.154,P,(0,0,0),1.04)
-        for i in range(start,len(v)):
-            x,y,z=v[i]
-            face=V(flap(-x*sign,.56+y/.246,sign))
-            v[i]=tuple(face+V((0,.002*sign,.004*sign)))
+        for text,direction in [('S M A R T',-1),('R A C E',1)]:
+            start=len(v)
+            label(text,(0,0,0),.159,P,(0,0,0),1.02)
+            xs=[p[0]*direction for p in v[start:]]
+            edge=min(xs)
+            scale=min(1,.494/(max(xs)-edge))
+            for i in range(start,len(v)):
+                x,y,z=v[i]
+                station=direction*(.038+(x*direction-edge)*scale)
+                face=V(flap(-station*sign,.56+y/.246,sign))
+                v[i]=tuple(face+V((0,.002*sign,.004*sign)))

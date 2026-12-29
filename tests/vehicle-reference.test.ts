@@ -4,7 +4,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Box3, Mesh, Raycaster, Vector3} from 'three';
+import {Box3, DoubleSide, Mesh, Raycaster, Vector3} from 'three';
 import {vehicleProfiles} from '../src/model';
 import {loadVehicle} from '../src/three/vehicleAsset';
 import {register,type PoseName} from '../scripts/review/registration';
@@ -116,6 +116,28 @@ for(const profile of vehicleProfiles){
       check(body.max.y*1000,ref.height,'height',3);
 
       if(profile.id==='touringRWD'){
+        // Check material overlap through each complete mounting stack.
+        // The original open prongs did not reach the top of the aerofoil.
+        const bracket=visible.filter(m=>m.name==='Exterior-Carbon'||m.name==='Exterior-Lacquer');
+        const materials=new Set(bracket.flatMap(m=>m.material));
+        const was=new Map(Array.from(materials,m=>[m,m.side] as const));
+        for(const material of materials)material.side=DoubleSide;
+        try{
+          for(const sign of [-1,1]){
+            const fromAbove=(z:number)=>new Raycaster(new Vector3(sign*.453,1.4,z),new Vector3(0,-1,0))
+              .intersectObjects(bracket,false).map(hit=>hit.point.y);
+            const front=fromAbove(2.094);
+            check(front[0]*1000,1181,'Top of hook',3);
+            const foot=fromAbove(2.153).filter(y=>y>.8&&y<.855);
+            // The sole of the shoe is embedded in the rear deck.
+            assert.equal(foot.length,3);
+            check((foot[1]-foot[2])*1000,6,'Shoe penetration',1.5);
+            const layers=fromAbove(2.201).filter(y=>y>1.08);
+            assert.equal(layers.length,6);
+            check((layers[1]-layers[2])*1000,5,'Hook to pad overlap',1.5);
+            check((layers[3]-layers[4])*1000,2,'Pad to wing overlap',1);
+          }
+        }finally{for(const [material,side] of was)material.side=side}
         const exit=projection(visible,'gt-race','Exterior-Void',
           p=>p.x<-.68&&p.z<-.351&&p.z>-.906&&p.y>.284&&p.y<.719);
         marker(exit.min.x,232,6,'Leading edge of front extraction channel');
@@ -171,6 +193,18 @@ for(const profile of vehicleProfiles){
           p=>Math.abs(p.x)<.192&&p.z< -1.77&&p.z> -1.83);
         marker(nose.max.x-nose.min.x,65,6,'Nose width at front axle');
         check(car.driverEye.y*1000,776,'Formula eye height');
+        // At each rear cooling exit the sight line must run 170 mm into
+        // the lining. The sill and curved shoulder must remain intact.
+        for(const sign of [-1,1]){
+          const duct=(x:number,y:number)=>new Raycaster(new Vector3(sign*x,y,3.15),new Vector3(0,0,-1))
+            .intersectObjects(visible,false)[0];
+          const core=duct(.19,.58);
+          assert.equal(core?.object.name,'Coachwork-Void');
+          check(core.point.z*1000,1762,'Recessed cooling outlet',4);
+          const lip=duct(.19,.637);
+          assert.equal(lip?.object.name,'Coachwork-Lacquer');
+          check(lip.point.z*1000,1888,'Cooling shoulder',5);
+        }
         // The beam planes should clear the exhaust. Trace three rays
         // through its 112 mm bore to the recessed end of the dark liner.
         for(const x of [-.042,0,.042]){

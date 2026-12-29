@@ -31,7 +31,7 @@ The track schema also supports sourced/surveyed boundaries. Missing or invalid t
 - The named QA configuration with 850 kg and 240 kW survived reload and JSON roundtrip. The default 720 kg / 330 kW GP estimate was 1:22.900; the changed configuration estimated 1:28.131 with unchanged line controls. These are model outputs, not measured laps.
 - The 390 × 844 responsive harness showed a compact two-row header and a bounded, internally scrollable vehicle dialog. The lowest aero parameter remained editable with the footer actions visible. No new dependencies were added.
 
-Review captures: `screenshots/vehicle-sectors-map.jpg` and `screenshots/vehicle-configuration.jpg`.
+[Vehicle setup and sectors in the original screenshot archive](https://github.com/XiaoTianFan/smartrace/tree/5ae2df8999dc8a420cac98a7cdeb17bd0d620090/docs/screenshots).
 
 ## Practical limits
 

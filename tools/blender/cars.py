@@ -283,6 +283,7 @@ def steering():
 exec((ROOT/'tools'/'blender'/'footwell.py').read_text())
 if F:
     exec((ROOT/'tools'/'blender'/'aero.py').read_text())
+    exec((ROOT/'tools'/'blender'/'cooling.py').read_text())
     exec((ROOT/'tools'/'blender'/'formula.py').read_text())
     formula()
 else:

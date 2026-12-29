@@ -31,6 +31,4 @@ The numerical model remains an estimate rather than calibrated GRID telemetry. T
 
 ## Screenshots
 
-- [Chinese map and turn guide](screenshots/smartrace-v9-chinese-map.jpg).
-- [Chinese 3D driver view](screenshots/smartrace-v9-chinese-3d.jpg).
-- [Chinese vehicle configuration](screenshots/smartrace-v9-chinese-config.jpg).
+- [V9 Chinese map, driver view and vehicle setup in the original screenshot archive](https://github.com/XiaoTianFan/smartrace/tree/5ae2df8999dc8a420cac98a7cdeb17bd0d620090/docs/screenshots).
