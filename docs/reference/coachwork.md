@@ -6,19 +6,40 @@ The first bodies took their wheelbase and width from the generic handling preset
 
 The revised cars have their own hard points in metres. Each axle, tyre, windscreen, eye, steering column and body panel belongs to the same visual coordinate system. The replay uses the authored scale, including on the comparison car. The [handling presets](../../src/model/vehicles.ts) still determine the solved racing line, steering channel, collision margins and lap time. Changing a paint scheme or fitting these cars to the replay leaves saved laps reproducible.
 
-## Side views at a common scale
+## Four views at a common scale
 
-At full resolution one pixel equals 5 mm. The side views span 6.4 m, with the nose on the left. The midpoint of the two axles is fixed 24 pixels to the right of centre. The tyre contact line stays at a fixed height. The old sources are from [revision df68306](https://github.com/XiaoTianFan/smartrace/tree/df6830631befebfb64576a5c1db2dbde994b0b91/models). The [Blender camera script](../../tools/blender/profile.py) uses orthographic projection. In Orbit the camera uses a longer perspective lens and enough room for both overhangs.
+[Compare both generations in Vehicle studio](https://smartrace.xiaotianfanx.com/studio/?car=aeroFormula&angle=side&split=35). Drag the divider or use the arrow keys. Select **Previous** or **Rebuilt** to inspect a complete car. Copy the address to share a particular angle and split.
+
+At full resolution one pixel equals 5 mm. Side and overhead views span 6.4 m, with the nose on the left. The midpoint of the two axles is fixed 24 pixels to the right of centre. Front and rear views span 3.2 m. The tyre contact line stays at a fixed height in the upright views. Expand each comparison for the overhead, front and rear angles. The old sources are from [revision df68306](https://github.com/XiaoTianFan/smartrace/tree/df6830631befebfb64576a5c1db2dbde994b0b91/models). The [Blender camera script](../../tools/blender/profile.py) uses orthographic projection. In Orbit the camera uses a longer perspective lens and enough room for both overhangs.
 
 ### Open single-seater
 
 **Previous**
 
-![Previous Formula body](../screenshots/profile/old-aeroFormula.jpg)
+![Previous Formula body](../../studio/profiles/old-aeroFormula.jpg)
 
 **Rebuilt** · [Inspect the side](https://smartrace.xiaotianfanx.com/?view=orbit&angle=side&track=cota-gp&car=aeroFormula&at=680) · [Inspect the plan](https://smartrace.xiaotianfanx.com/?view=orbit&angle=top&track=cota-gp&car=aeroFormula&at=680)
 
-![Rebuilt Formula body](../screenshots/profile/new-aeroFormula.jpg)
+![Rebuilt Formula body](../../studio/profiles/new-aeroFormula.jpg)
+
+<details>
+<summary>Compare Formula width, overhangs, axle spacing and ride height</summary>
+
+**Overhead · previous**
+
+![Previous Formula from above](../../studio/profiles/old-aeroFormula-top.jpg)
+
+**Overhead · rebuilt**
+
+![Rebuilt Formula from above](../../studio/profiles/new-aeroFormula-top.jpg)
+
+| Front · previous | Rear · previous |
+| --- | --- |
+| ![Previous Formula front](../../studio/profiles/old-aeroFormula-front.jpg) | ![Previous Formula rear](../../studio/profiles/old-aeroFormula-rear.jpg) |
+| **Front · rebuilt** | **Rear · rebuilt** |
+| ![Rebuilt Formula front](../../studio/profiles/new-aeroFormula-front.jpg) | ![Rebuilt Formula rear](../../studio/profiles/new-aeroFormula-rear.jpg) |
+
+</details>
 
 | Dimension in mm | Previous | Rebuilt |
 | --- | ---: | ---: |
@@ -38,11 +59,30 @@ The [monocoque and sidepods](../../tools/blender/formula.py) taper in plan towar
 
 **Previous**
 
-![Previous GT body](../screenshots/profile/old-touringRWD.jpg)
+![Previous GT body](../../studio/profiles/old-touringRWD.jpg)
 
 **Rebuilt** · [Inspect the side](https://smartrace.xiaotianfanx.com/?view=orbit&angle=side&track=cota-gp&car=touringRWD&at=680) · [Inspect the rear](https://smartrace.xiaotianfanx.com/?view=orbit&angle=rear&track=cota-gp&car=touringRWD&at=680)
 
-![Rebuilt GT body](../screenshots/profile/new-touringRWD.jpg)
+![Rebuilt GT body](../../studio/profiles/new-touringRWD.jpg)
+
+<details>
+<summary>Compare GT width, overhangs, axle spacing and ride height</summary>
+
+**Overhead · previous**
+
+![Previous GT from above](../../studio/profiles/old-touringRWD-top.jpg)
+
+**Overhead · rebuilt**
+
+![Rebuilt GT from above](../../studio/profiles/new-touringRWD-top.jpg)
+
+| Front · previous | Rear · previous |
+| --- | --- |
+| ![Previous GT front](../../studio/profiles/old-touringRWD-front.jpg) | ![Previous GT rear](../../studio/profiles/old-touringRWD-rear.jpg) |
+| **Front · rebuilt** | **Rear · rebuilt** |
+| ![Rebuilt GT front](../../studio/profiles/new-touringRWD-front.jpg) | ![Rebuilt GT rear](../../studio/profiles/new-touringRWD-rear.jpg) |
+
+</details>
 
 | Dimension in mm | Previous | Rebuilt |
 | --- | ---: | ---: |
@@ -62,11 +102,30 @@ The [Mercedes-AMG customer racing brochure, p. 11](https://cdn.sanity.io/files/6
 
 **Previous**
 
-![Previous hatch body](../screenshots/profile/old-momentumFWD.jpg)
+![Previous hatch body](../../studio/profiles/old-momentumFWD.jpg)
 
 **Rebuilt** · [Inspect the side](https://smartrace.xiaotianfanx.com/?view=orbit&angle=side&track=silverstone-gp&car=momentumFWD&at=3463) · [Inspect the front](https://smartrace.xiaotianfanx.com/?view=orbit&angle=front&track=silverstone-gp&car=momentumFWD&at=3463)
 
-![Rebuilt cup hatch body](../screenshots/profile/new-momentumFWD.jpg)
+![Rebuilt cup hatch body](../../studio/profiles/new-momentumFWD.jpg)
+
+<details>
+<summary>Compare cup hatch width, overhangs, axle spacing and ride height</summary>
+
+**Overhead · previous**
+
+![Previous cup hatch from above](../../studio/profiles/old-momentumFWD-top.jpg)
+
+**Overhead · rebuilt**
+
+![Rebuilt cup hatch from above](../../studio/profiles/new-momentumFWD-top.jpg)
+
+| Front · previous | Rear · previous |
+| --- | --- |
+| ![Previous cup hatch front](../../studio/profiles/old-momentumFWD-front.jpg) | ![Previous cup hatch rear](../../studio/profiles/old-momentumFWD-rear.jpg) |
+| **Front · rebuilt** | **Rear · rebuilt** |
+| ![Rebuilt cup hatch front](../../studio/profiles/new-momentumFWD-front.jpg) | ![Rebuilt cup hatch rear](../../studio/profiles/new-momentumFWD-rear.jpg) |
+
+</details>
 
 | Dimension in mm | Previous | Rebuilt |
 | --- | ---: | ---: |

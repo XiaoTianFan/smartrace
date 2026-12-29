@@ -78,6 +78,9 @@ export const DriveOptions=memo(function DriveOptions({model,settings,change,driv
           <input type="color" value={value[i]} onChange={e=>{const p:Paint=[...value];p[i]=e.target.value;apply(p)}}/>{t(label)}
         </label>)}
       </div>
+      <a className="studio-link" href={'/studio/?car='+encodeURIComponent(model)} target="_blank" rel="noreferrer">
+        {t('Compare body dimensions')} <span aria-hidden="true">↗</span>
+      </a>
       <header><strong>{t('Camera')}</strong>
         <button type="button" onClick={()=>set({...defaults,paint:settings.paint,patterns:settings.patterns})}>{t('Reset camera')}</button>
       </header>

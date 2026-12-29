@@ -69,6 +69,28 @@ with ThreadPoolExecutor(max_workers=6) as pool:
         count+=1
         if count%25==0:print('Matched',count,flush=True)
 print(json.dumps({'origin':root,'matched':count,'bytes':total,'entry':entry}))
+def verify_studio():
+    page=fetch('/studio/').decode()
+    assert 'Vehicle studio' in page, 'Studio route missing'
+    module=re.search(r'<script[^>]+src="(/assets/studio-[^"]+\.js)"',page)[1]
+    for path in set(re.findall(r'href="(/assets/[^"]+\.(?:css|js))"', page)):
+        assert path in imports or not path.endswith('.js'), 'Unexpected code on comparison page'
+        if path not in wire:
+            body=fetch(path)
+            assert body and not body.startswith(b'<!doctype'),path
+    studio=fetch(module).decode()
+    assert 'DriveViewport-' not in studio and '/drive/' not in studio
+    pictures=set(re.findall(r'/assets/[\w-]+\.jpg',studio))
+    expected=list(Path('studio/profiles').glob('*.jpg'))
+    assert len(pictures)==len(expected)==24, 'Expected four pairs for each of the three cars'
+    def check(f):
+        files=[p for p in pictures if re.fullmatch('/assets/'+re.escape(f.stem)+r'-[\w-]{8}\.jpg',p)]
+        assert len(files)==1,f
+        assert fetch(files[0])==f.read_bytes(),f
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(pool.map(check,expected))
+    print(json.dumps({'studio':module,'matchedPlates':len(expected)}),flush=True)
+verify_studio()
 if args.trace:
     records=[json.loads(line[9:]) for line in args.trace.read_text().splitlines() if line.startswith('Requests ')]
     assert records,'No renderer requests in log'

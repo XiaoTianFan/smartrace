@@ -1,6 +1,7 @@
 import {cockpitBounds,driverRange} from './cockpitCull';
 import {livery,paintCoordinates} from './livery';
 import {reflectedTrack} from './reflections';
+import {suspension} from './suspension';
 import * as T from 'three';
 import type {VehicleProfile} from '../model';
 import type {CarModel} from './carModel';
@@ -169,7 +170,6 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     });
     const glass=exterior.getObjectByName('Exterior-Window');
     if(glass instanceof T.Mesh)fitWindscreen(glass,frame,interior,baseEye,vehicle.id,refresh);
-    const mirrors=mountMirrors(group);
     const lcd=mountDisplay(node('LCD'),wheel,group.getObjectByName('DashLeds'));
     const light=finishes.get('Ruby');
     const colors=['Lacquer','Flash','Pin'].map(k=>finishes.get(k));
@@ -179,10 +179,13 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     const bounds=new T.Box3().setFromObject(group,true);
     const ghostShadow=contact(data.width,data.wheelbase);
     frame.add(ghostShadow);
+    const mount=suspension(group);
+    const mirrors=mountMirrors(group,mount?.body);
     column.updateMatrix();
     let showHalo=true;
     const car:CarModel={
       group,bounds,mirrors,driverEye,driverLook,wheelRadiusM:data.radius,rearRadiusM:rearRadius,setReflections,
+      suspension:mount,
       setPaint(paint,pattern){
         colors.forEach((m,i)=>m!.color.set(paint[i]));
         finishes.get('Cuff')!.color.set(paint[1]);

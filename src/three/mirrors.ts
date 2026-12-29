@@ -2,7 +2,7 @@ import * as T from 'three';
 
 /** One narrow rear camera serves both exterior mirrors and the cabin mirror.
  * The two wings sample the outward parts of its horizontally flipped frame. */
-export function mountMirrors(body:T.Group){
+export function mountMirrors(body:T.Group,mount?:T.Object3D){
   const feed=new T.WebGLRenderTarget(448,128,{depthBuffer:true,stencilBuffer:false});
   const camera=new T.PerspectiveCamera(29,448/128,.45,300);
   const reverse=new T.Quaternion().setFromEuler(new T.Euler(-.082,Math.PI,0,'YXZ'));
@@ -43,9 +43,15 @@ export function mountMirrors(body:T.Group){
       const now=performance.now();
       if(playing&&now-last<65)return;
       last=now;
-      camera.position.set(0,1.05,1.10).applyQuaternion(body.quaternion).add(body.position);
-      camera.quaternion.copy(body.quaternion).multiply(reverse);
-      camera.up.copy(y).applyQuaternion(body.quaternion);
+      camera.position.set(0,1.05,1.10);
+      camera.quaternion.copy(body.quaternion);
+      if(mount){
+        camera.position.applyQuaternion(mount.quaternion).add(mount.position);
+        camera.quaternion.multiply(mount.quaternion);
+      }
+      camera.up.copy(y).applyQuaternion(camera.quaternion);
+      camera.position.applyQuaternion(body.quaternion).add(body.position);
+      camera.quaternion.multiply(reverse);
       const visible=body.visible,old=renderer.getRenderTarget(),auto=renderer.shadowMap.autoUpdate;
       // Reuse the previous frame's local shadow without another depth pass.
       body.visible=false;

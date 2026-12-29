@@ -14,6 +14,7 @@
     "bake:replays": "node --import tsx scripts/bake-replays.ts",
     "audit:assets": "node --import tsx scripts/audit-drive.ts",
     "audit:clearance": "node --import tsx tools/circuits/clearance.ts",
+    "audit:contact": "node --import tsx scripts/audit-contact.mts",
     "benchmark:replay": "node scripts/benchmark-replay.mjs"
   },
   "dependencies": {

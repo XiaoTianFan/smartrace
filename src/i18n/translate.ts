@@ -6,10 +6,11 @@ import { guideZh } from './guides.zh';
 import { noteZh } from './notes.zh';
 import { sourceZh } from './sources.zh';
 
-export type Language = 'en' | 'zh-CN';
+import type { Language } from './preferences';
+export type { Language } from './preferences';
 export type TranslationVariables = Record<string, string | number>;
 export type Translator = (source: string | null | undefined, variables?: TranslationVariables) => string;
-export const LANGUAGE_STORAGE_KEY = 'smartplay.language.v1';
+export { LANGUAGE_STORAGE_KEY, readLanguagePreference, resolveLanguage } from './preferences';
 export const chineseMessages: Readonly<Record<string, string>> = { ...commonZh, ...contentZh, ...guideZh, ...noteZh, ...sourceZh, ...dialogZh, ...viewZh };
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -40,15 +41,4 @@ export function translate(language: Language, source: string | null | undefined,
   if (source.startsWith('Elevation profile: ')) return `高程剖面：${translate(language, source.slice(19))}`;
   if (/^(Unexpected (token|end)|Expected (property name|double-quoted)|Unterminated string|Bad (control character|escaped character))/.test(source)) return 'JSON 格式无效，请检查文件内容。';
   return substitute(source, variables);
-}
-
-export function resolveLanguage(saved: string | null | undefined, preferredLanguages: readonly string[] = []): Language {
-  if (saved === 'en' || saved === 'zh-CN') return saved;
-  return preferredLanguages[0]?.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en';
-}
-
-export function readLanguagePreference(): Language {
-  let saved: string | null = null;
-  try { saved = localStorage.getItem(LANGUAGE_STORAGE_KEY); } catch { /* Language selection also works without storage. */ }
-  return resolveLanguage(saved, typeof navigator === 'undefined' ? [] : navigator.languages?.length ? navigator.languages : [navigator.language]);
 }

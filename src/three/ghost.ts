@@ -1,6 +1,8 @@
 import {ovalLift} from '../lib/ovalBank';
 import * as T from 'three';
-import type {LapResult,LapFrame} from '../model';
+import type {LapResult,LapFrame,VehicleProfile} from '../model';
+import {suspension} from './suspension';
+import type {RoadHeight} from './roadHeight';
 import type {CarModel} from './carModel';
 import {poseAtFrame} from './driveMath';
 
@@ -55,14 +57,18 @@ export function createGhost(car:CarModel){
       if(/^(front|rear)-.*-wheel$/.test(o.name))wheels.push(o);
     }
   });
+  const ride=suspension(group);
   group.visible=false;
   return {group,
-    update(lap:LapResult,f:LapFrame,enabled:boolean,camera?:T.PerspectiveCamera){
+    update(lap:LapResult,f:LapFrame,enabled:boolean,camera?:T.PerspectiveCamera,
+      surface?:RoadHeight,vehicle?:VehicleProfile,motion=true){
       if(!enabled){group.visible=false;return}
       const d2=group.position.set(f.x,f.elevationM+ovalLift(lap.trackId,f,lap.direction),-f.y).distanceToSquared(car.group.position);
       group.visible=d2>5.76&&d2<22500;
       if(!group.visible)return;
-      group.quaternion.copy(poseAtFrame(lap,f).quaternion);
+      const pose=poseAtFrame(lap,f);
+      group.quaternion.copy(pose.quaternion);
+      if(surface&&vehicle)ride?.update(pose,lap,f,surface,vehicle,motion);
       // 7 mm / (2 * 22 m) is about 0.17 pixels at 1080p when on-axis.
       // The moving limit accounts for both the chase offset and lens zoom.
       // A small overlap keeps the detail level stable around the cut.

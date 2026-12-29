@@ -27,6 +27,7 @@ export default defineConfig(({ command }) => {
     build: {
       target: 'es2022', sourcemap: false,
       rollupOptions: {
+        input: { index: 'index.html', studio: 'studio/index.html' },
         output: {
           manualChunks(id) {
             if (id.startsWith('\0smartplay-data/')) return id.split('/').pop();

@@ -279,35 +279,45 @@ function refineOffsets(geometry: OrientedTrackGeometry, initial: number[], ancho
     return points.map((p, i) => legacy ? clamp(spline.at(p.progress).value, -.97 * right[i], .97 * left[i]) : spline.at(p.progress).value);
   }
   const weights = new Float64Array(n), rhs = new Float64Array(n);
+  const diagonal = new Float64Array(n), preconditioner = new Float64Array(n);
   const cMinus2 = new Float64Array(n), cMinus1 = new Float64Array(n);
   const cPlus1 = new Float64Array(n), cPlus2 = new Float64Array(n);
-  const minus2 = new Int32Array(n), minus1 = new Int32Array(n), plus1 = new Int32Array(n), plus2 = new Int32Array(n);
   for (let i = 0; i < n; i++) {
     const p = points[i];
-    minus2[i] = (i + n - 2) % n; minus1[i] = (i + n - 1) % n;
-    plus1[i] = (i + 1) % n; plus2[i] = (i + 2) % n;
     let closest = Infinity;
     for (const a of anchors) closest = Math.min(closest, Math.abs(wrap(p.trackSM - a.s + L / 2, L) - L / 2));
     weights[i] = weightScale * (.00002 + .025 * Math.exp(-((closest / 8) ** 2)));
-    const m2 = points[minus2[i]], m1 = points[minus1[i]], p1 = points[plus1[i]], p2 = points[plus2[i]];
+    const m2 = points[(i+n-2)%n], m1 = points[(i+n-1)%n], p1 = points[(i+1)%n], p2 = points[(i+2)%n];
     const x = m2.x - 4 * m1.x + 6 * p.x - 4 * p1.x + p2.x + distanceWeight * (2 * p.x - m1.x - p1.x);
     const y = m2.y - 4 * m1.y + 6 * p.y - 4 * p1.y + p2.y + distanceWeight * (2 * p.y - m1.y - p1.y);
     const z = m2.elevationM - 4 * m1.elevationM + 6 * p.elevationM - 4 * p1.elevationM + p2.elevationM + distanceWeight * (2 * p.elevationM - m1.elevationM - p1.elevationM);
     const nz = -Math.sin(p.bankRad);
+    diagonal[i] = (6 + 2 * distanceWeight) * (1 + nz ** 2) + weights[i];
+    preconditioner[i] = 6 + 2 * distanceWeight + weights[i];
     rhs[i] = -(p.normalX * x + p.normalY * y + nz * z) + weights[i] * initial[i];
     const alignment = (q: GeometrySample) => p.normalX * q.normalX + p.normalY * q.normalY - nz * Math.sin(q.bankRad);
     cMinus2[i] = alignment(m2); cMinus1[i] = (-4 - distanceWeight) * alignment(m1);
     cPlus1[i] = (-4 - distanceWeight) * alignment(p1); cPlus2[i] = alignment(p2);
   }
   const fixed = new Uint8Array(n);
+  // Two samples from the opposite end on each side make the five-point
+  // stencil contiguous, including at the lap seam. On free-variable passes
+  // x and direction already contain zero at every constrained station.
+  const padded = new Float64Array(n+4);
   const multiply = (d: Float64Array, out: Float64Array, mask: boolean) => {
+    padded[0]=d[n-2]; padded[1]=d[n-1];
+    padded.set(d,2);
+    padded[n+2]=d[0]; padded[n+3]=d[1];
+    let product=0;
     for (let i = 0; i < n; i++) {
       if (mask && fixed[i]) { out[i] = 0; continue; }
-      const m2 = minus2[i], m1 = minus1[i], p1 = plus1[i], p2 = plus2[i];
-      out[i] = ((6 + 2 * distanceWeight) * (1 + Math.sin(points[i].bankRad) ** 2) + weights[i]) * d[i]
-        + cMinus2[i] * (mask && fixed[m2] ? 0 : d[m2]) + cMinus1[i] * (mask && fixed[m1] ? 0 : d[m1])
-        + cPlus1[i] * (mask && fixed[p1] ? 0 : d[p1]) + cPlus2[i] * (mask && fixed[p2] ? 0 : d[p2]);
+      const y=diagonal[i]*padded[i+2]
+        + cMinus2[i]*padded[i] + cMinus1[i]*padded[i+1]
+        + cPlus1[i]*padded[i+3] + cPlus2[i]*padded[i+4];
+      out[i]=y;
+      product+=d[i]*y;
     }
+    return product;
   };
   const result = Float64Array.from(initial);
   const fixedValues = new Float64Array(n), fixedEffect = new Float64Array(n);
@@ -320,18 +330,16 @@ function refineOffsets(geometry: OrientedTrackGeometry, initial: number[], ancho
     let rz = 0;
     for (let i = 0; i < n; i++) {
       r[i] = fixed[i] ? 0 : rhs[i] - fixedEffect[i] - ad[i];
-      z[i] = r[i] / (6 + 2 * distanceWeight + weights[i]); direction[i] = z[i]; rz += r[i] * z[i];
+      z[i] = r[i] / preconditioner[i]; direction[i] = z[i]; rz += r[i] * z[i];
     }
     for (let iteration = 0; iteration < 420 && rz > 1e-14; iteration++) {
-      multiply(direction, ad, true);
-      let denominator = 0;
-      for (let i = 0; i < n; i++) denominator += direction[i] * ad[i];
+      const denominator = multiply(direction, ad, true);
       if (denominator < 1e-22) break;
       const alpha = rz / denominator;
       let nextRz = 0;
       for (let i = 0; i < n; i++) {
         x[i] += alpha * direction[i]; r[i] -= alpha * ad[i];
-        z[i] = r[i] / (6 + 2 * distanceWeight + weights[i]); nextRz += r[i] * z[i];
+        z[i] = r[i] / preconditioner[i]; nextRz += r[i] * z[i];
       }
       const beta = nextRz / rz;
       for (let i = 0; i < n; i++) direction[i] = z[i] + beta * direction[i];
@@ -518,12 +526,15 @@ function boundedForceState(v2:number,p:SegmentGeometry,car:VehicleProfile,mu:num
   // A zero-bank force evaluation encodes the lower normal-load / upper lateral-
   // demand envelope in the existing axle solver. This is a constraint calculation,
   // never the rendered/exported trajectory or its vertical-curvature telemetry.
-  const boundedGeometry:SegmentGeometry={...p,grade:0,bank:0,curvature:lateral/squaredSpeed,
+  const boundedGeometry:SegmentGeometry={brakeUtil:p.brakeUtil,throttleUtil:p.throttleUtil,
+    grade:0,bank:0,curvature:lateral/squaredSpeed,
     verticalCurvature:e.normalSpeedMinimum+(vertical?p.verticalCurvature:0)+(e.normalMinimum-G)/squaredSpeed};
   const f=forceState(squaredSpeed,boundedGeometry,car,mu,true,mode);
   const rollingSpread=car.rollingResistanceCoefficient*Math.max(0,e.normalMaximum-e.normalMinimum+v2*(e.normalSpeedMaximum-e.normalSpeedMinimum));
-  return {...f,maxAccel:f.propulsion-f.resistance-rollingSpread-e.gravityMaximum,
-    maxDecel:f.braking+f.resistance+e.gravityMinimum};
+  // forceState returns a new record. Reuse it in these inner bisections.
+  f.maxAccel=f.propulsion-f.resistance-rollingSpread-e.gravityMaximum;
+  f.maxDecel=f.braking+f.resistance+e.gravityMinimum;
+  return f;
 }
 
 function lateralSpeedLimit(p: SegmentGeometry, car: VehicleProfile, mu: number, vertical: boolean, envelope?:SegmentForceEnvelope): number {

@@ -15,6 +15,7 @@ import { createCarModel } from '../three/carModel';
 import { createTrackScene,loadTrackScene } from '../three/trackScene';
 import {regripFor} from '../three/driverHands';
 import { poseAtFrame } from '../three/driveMath';
+import {roadHeight,type RoadHeight} from '../three/roadHeight';
 import { createDriveRenderer, prepareSoftwareCar, prepareSoftwareTrack, updateSoftwareBoardOrder, type DriveRenderer } from '../three/softwareRenderer';
 import { DriveMinimap } from './DriveMinimap';
 
@@ -43,6 +44,7 @@ interface SceneRuntime {
   draw: () => void;
   ghost?:ReturnType<typeof createGhost>;
   lighting?:ReturnType<typeof daylight>;
+  surface?:RoadHeight;
   vehicle?:VehicleProfile;
   track?:TrackDefinition;
   refresh:()=>void;
@@ -146,10 +148,12 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       car.setPose(input.frame.roadWheelDeg * degreesToRadians, input.frame.steeringWheelDeg * degreesToRadians,
         wheelDistance / car.wheelRadiusM, isDriver, isDriver && regripFor(input.lap,input.frame));
       if (renderer.kind === 'svg' && car.group.userData.softwareDriverView !== isDriver) prepareSoftwareCar(car.group, isDriver);
-      car.updateInstruments?.(input.frame,input.playing && input.settings.motion && !reduced.matches);
+      const motion=input.settings.motion&&!reduced.matches;
+      if(current.surface&&current.vehicle)car.suspension?.update(pose,input.lap,input.frame,current.surface,current.vehicle,motion);
+      car.updateInstruments?.(input.frame,input.playing && motion);
       updateCamera(pose, car, input.frame, isDriver, input.settings.fov, input.settings.motion && !reduced.matches,
         renderer.kind === 'svg', input.cameraMode==='orbit'?orbit.current:undefined,input.lap);
-      current.ghost?.update(input.baseline,input.baselineFrame,input.showBaseline,camera);
+      current.ghost?.update(input.baseline,input.baselineFrame,input.showBaseline,camera,current.surface,current.vehicle,motion);
       if (renderer.kind === 'svg') updateSoftwareBoardOrder(current.road.group, camera);
       const renderStarted = performance.now();
       renderer.render(scene, camera,input.playing,isDriver?car.mirrors:undefined);
@@ -227,6 +231,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       if(!gpu){prepareSoftwareTrack(road.group);prepareSoftwareCar(car.group)}
       if(current.road!==road){
         current.road?.group.removeFromParent();current.road?.dispose();
+        current.surface=gpu?roadHeight(road.group):undefined;
         if(gpu)circuitVisibility(road.group);
       }
       if(current.car!==car){

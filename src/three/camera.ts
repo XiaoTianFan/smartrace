@@ -50,10 +50,19 @@ export function driveCamera(camera: PerspectiveCamera) {
       camera.updateProjectionMatrix();
       return;
     }
-    camera.position.copy(driver ? car.driverEye : chaseEye).applyQuaternion(pose.quaternion).add(pose.position);
-    target.copy(driver ? car.driverLook : chaseLook).applyQuaternion(pose.quaternion).add(pose.position);
+    camera.position.copy(driver ? car.driverEye : chaseEye);
+    target.copy(driver ? car.driverLook : chaseLook);
+    if(driver&&car.suspension){
+      // Keep both the driver's eyes and the dashboard on the sprung mass.
+      const body=car.suspension.body;
+      camera.position.applyQuaternion(body.quaternion).add(body.position);
+      target.applyQuaternion(body.quaternion).add(body.position);
+      camera.up.set(0,1,0).applyQuaternion(body.quaternion).applyQuaternion(pose.quaternion);
+    }
+    camera.position.applyQuaternion(pose.quaternion).add(pose.position);
+    target.applyQuaternion(pose.quaternion).add(pose.position);
     if (driver) {
-      target.addScaledVector(pose.up, -3.36);
+      target.addScaledVector(camera.up, -3.36);
       if (motion) {
         const lateral = MathUtils.clamp(frame.lateralAccelMps2 / 9.81, -2, 2);
         const longitudinal = MathUtils.clamp(frame.longitudinalAccelMps2 / 9.81, -2, 2);

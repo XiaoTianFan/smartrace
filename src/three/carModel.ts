@@ -4,6 +4,7 @@ import type { LapFrame, VehicleProfile } from '../model';
 /** Local forward −Z, right +X, up +Y for both the glTF and SVG renderers. */
 export interface CarModel {
   group: THREE.Group;
+  suspension?:import('./suspension').Mount;
   /** Local hull extent in metres. Excludes the contact shadow. */
   bounds?: THREE.Box3;
   wheelRadiusM: number;

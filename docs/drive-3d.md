@@ -14,6 +14,10 @@ The gloves stay on the grips in ordinary bends. At larger steering angles, as at
 
 On tall screens the camera reveals the column, suit and knee panels below the wheel. The open car has a recessed carbon tub. In the two enclosed cars, the glass reflects the dashboard and its vents. Blender traces the reflection from the driver's eye. Its strength follows the viewing angle and sun. The reflected shapes stay fixed on the glass, so the map omits the moving controls and hands.
 
+The four hubs now follow the rendered road separately. A short history of simulated acceleration drives body pitch and roll. The driver's eyes, mirrors and column ride with the body. The same frame reproduces the same pose after a seek. Turning off motion keeps the wheels on the road and removes the load response. The spring and roll rates in [suspension.ts](../src/three/suspension.ts) are visual estimates.
+
+Use **View and livery → Compare body dimensions** to open [Vehicle studio](https://smartrace.xiaotianfanx.com/studio/). Compare two generations at a common physical scale, then choose **Open replay** for the corresponding on-track view. [Measurements](reference/coachwork.md) include tyre and glass heights and the dimensions of the reference cars.
+
 ## See a particular corner
 
 The [illustrated circuit index](circuit-index.md) includes links for every installed layout, with two directions and three cameras. Open **Widths** beside a layout to inspect its road, kerbs and runoff or jump to a specific turn. The [complete measurements](reference/sections.csv) cover both sides at entry, apex and exit for 261 mapped bends. They describe the modeled cross sections after local widening, tapering and pit-lane transitions.
@@ -78,9 +82,13 @@ The Vite production build needs Node and the root lockfile. No Blender, native g
 
 ## Verification
 
+The [tyre contact audit](reference/contact.json) covered 1,976,712 tyre centres on 102 laps. On the GT at [1,268 m in Austria](https://smartrace.xiaotianfanx.com/?view=orbit&track=red-bull-ring-gp&car=touringRWD&at=1268&angle=side), the previous shared tangent plane missed the front-right contact height by 52.73 mm. The new hub positions agreed to within 0.001 mm at all sampled centres. The smallest sampled clearance at the underbody probes was 11.61 mm. The check concerns tyre centres and selected low vertices. It does not model deformation across a whole contact patch.
+
+Run `npm run --silent audit:contact > contact.json` to regenerate these measurements from the exported geometry. [Verification notes and static layouts](reference/verification.md) explain the renderer, UI checks and limitations.
+
 The [suit clearance test](../tests/blender-car.test.ts) checks the exported vertices in four-degree increments from −180° to +180° with both grip modes. The closest vertical separation from the wheel, hands and sleeves was 16.3 mm for Formula and 29.8 mm for the GT and hatch. During a grip change, the [hand test](../tests/hand-motion.test.ts) projects the moving fingers and palms onto the axis between the two grips, in one-degree increments from 82° to 151° in both directions. The smallest measured gap was 10.0 mm. These are sampled model checks.
 
-The [visibility comparison](reference/visibility.json) used 68 native 512 × 288 images across all 17 layouts. With the same shadows and guides, drawing the visible ranges produced identical RGBA output to drawing complete meshes. The main camera, shadow and mirror passes submitted 26,197,394 triangles in total, down from 40,970,516 (36.1%). The 34 driver views alone dropped from 23,008,378 to 13,125,689 (43.0%). The counts compare the same set of cameras and shading. They measure submitted geometry, separate from frame rate or loading time. [Repeat the check](../scripts/review).
+The [visibility comparison](reference/visibility.json) used 68 native 512 × 288 images across all 17 layouts. With the same shadows and guides, drawing the visible ranges produced identical RGBA output to drawing complete meshes. The main camera, shadow and mirror passes submitted 26,198,467 triangles in total, down from 40,971,792 (36.1%). The 34 driver views alone dropped from 23,009,654 to 13,126,762 (43.0%). The counts compare the same set of cameras and shading. They measure submitted geometry, separate from frame rate or loading time. [Repeat the check](../scripts/review).
 
 Run `npm test`, `npm run audit:assets` and `npm run benchmark:replay`. The benchmark compares the original two live solves with loading a local stock file through the first interpolated frame, including the section table and apexes. It measures CPU work on the host, excluding network latency, DOM layout, GPU execution and presentation. Mesh counts are independent of browser frame rates.
 

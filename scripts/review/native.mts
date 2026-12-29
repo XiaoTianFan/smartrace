@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import {width,height,gl,surface as fake,pending,createCanvas,textureFiles} from './context.mts';
 import {loadVehicle, stockPaint} from '../../src/three/vehicleAsset.ts';
 import {loadCircuit} from '../../src/three/venues.ts';
+import {roadHeight} from '../../src/three/roadHeight.ts';
 import {createTrackScene} from '../../src/three/trackScene.ts';
 import {daylight} from '../../src/three/daylight.ts';
 import {poseAtFrame} from '../../src/three/driveMath.ts';
@@ -34,6 +35,7 @@ const stock=gunzipSync(fs.readFileSync('public'+replayPath(record)));
 const {lap}=unpackReplay(Uint8Array.from(stock).buffer,track,vehicle,record);
 const scene=new T.Scene();
 const environment=createTrackScene(track,lap,road);
+const surface=roadHeight(environment.group);
 environment.setGuides(!!process.env.GUIDES);
 if(!process.env.DISABLE_TILES)circuitVisibility(environment.group);
 const compare=process.env.CHECK_VISIBILITY?visibilityComparison(environment.group,car.group):null;
@@ -65,6 +67,7 @@ for(const spec of specs){
  car.group.position.copy(pose.position);car.group.quaternion.copy(pose.quaternion);
  car.setPose(f.roadWheelDeg*Math.PI/180,f.steeringWheelDeg*Math.PI/180,f.sM/car.wheelRadiusM,isDriver,
    isDriver&&regripFor(lap,f));
+ if(surface&&!process.env.NO_RIDE)car.suspension?.update(pose,lap,f,surface,vehicle,!process.env.STILL);
  car.updateInstruments?.(f);
  car.setReflections?.(process.env.NO_BAND?undefined:sky.band,f.canonicalSM/track.lengthM);
  sky.follow(pose.position,pose.forward,isDriver?'driver':mode==='chase'?'chase':'orbit');
@@ -74,7 +77,7 @@ for(const spec of specs){
  if(ghost){
    const fraction=(Number(m)+Number(process.env.GHOST_M))/track.lengthM;
    const lead=sampleLapAtProgress(lap,fraction-Math.floor(fraction));
-   ghost.update(lap,lead,true,process.env.FULL_GHOST?undefined:camera);
+   ghost.update(lap,lead,true,process.env.FULL_GHOST?undefined:camera,surface,vehicle,!process.env.STILL);
    let triangles=0,draws=0,parts=0;
    ghost.group.traverseVisible(o=>{
      if(o instanceof T.Mesh){
