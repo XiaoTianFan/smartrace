@@ -1,3 +1,4 @@
+import {instanceGroves} from './instancing.mjs';
 import {spatialIndex} from './tiles.mjs';
 import {NodeIO} from '@gltf-transform/core';
 import {ALL_EXTENSIONS,EXTMeshoptCompression} from '@gltf-transform/extensions';
@@ -21,6 +22,7 @@ for(const id of process.argv.slice(2)){
   }
   await doc.transform(dedup(),quantize({pattern:/^(NORMAL|COLOR_0)$/,quantizeNormal:8,quantizeColor:8}),
     weld(),reorder({encoder:MeshoptEncoder,target:'size'}));
+  instanceGroves(doc);
   for (const mesh of doc.getRoot().listMeshes()) spatialIndex(mesh);
   doc.createExtension(EXTMeshoptCompression).setRequired(true)
     .setEncoderOptions({method:EXTMeshoptCompression.EncoderMethod.QUANTIZE});

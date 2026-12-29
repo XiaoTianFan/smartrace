@@ -26,7 +26,18 @@ for(const track of tracks){
     const g=o.geometry;
     if(!g.attributes.position.array.every(Number.isFinite))throw new Error('NaN in '+track.id+'/'+o.name);
     if(o.name==='Drive'){drive=g;return}
-    pieces.push({geometry:g,name:o.name});vertices+=g.attributes.position.count;indices+=g.index.count;
+    // Test the same placements that GLTFLoader submits to WebGL. A shared
+    // local mesh at the origin says nothing about trackside clearance.
+    const count=o.isInstancedMesh?o.count:1;
+    const matrix=new T.Matrix4();
+    for(let i=0;i<count;i++){
+      if(o.isInstancedMesh)o.getMatrixAt(i,matrix);
+      else matrix.identity();
+      matrix.premultiply(o.matrixWorld);
+      const transformed=o.isInstancedMesh?g.clone().applyMatrix4(matrix):g;
+      pieces.push({geometry:transformed,name:o.name});
+      vertices+=g.attributes.position.count;indices+=g.index.count;
+    }
   });
   const roadway=new MeshBVH(drive!,{indirect:true});
   const geometry=new T.BufferGeometry(),positions=new Float32Array(vertices*3),triangles=new Uint32Array(indices);

@@ -43,7 +43,7 @@ The Vite production build needs Node and the root lockfile. No Blender, native g
 
 * The sky and fallback probes use [Kloofendal](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) and [Qwantani](https://polyhaven.com/a/qwantani_sunset_puresky). Day and evening radiance comes from [Zwartkops Start Afternoon](https://polyhaven.com/a/zwartkops_start_afternoon) and [Zwartkops Straight Sunset](https://polyhaven.com/a/zwartkops_straight_sunset). These are lighting references shared across layouts.
 * Surface textures use [clean asphalt](https://polyhaven.com/a/clean_asphalt), [pit asphalt](https://polyhaven.com/a/asphalt_pit_lane), [limestone gravel](https://polyhaven.com/a/stadium_limestone_gravel_floor), [grass](https://polyhaven.com/a/grass_ground), [dry ground](https://polyhaven.com/a/dry_ground_01) and [concrete](https://polyhaven.com/a/concrete_wall_004).
-* Tree cards derive from [fir](https://polyhaven.com/a/fir_tree_01), [pine](https://polyhaven.com/a/pine_tree_01), [island tree](https://polyhaven.com/a/island_tree_01) and [small tree](https://polyhaven.com/a/tree_small_02). The grandstand audience is an original Blender Cycles atlas.
+* Tree cards derive from [fir](https://polyhaven.com/a/fir_tree_01), [pine](https://polyhaven.com/a/pine_tree_01), [island tree](https://polyhaven.com/a/island_tree_01) and [small tree](https://polyhaven.com/a/tree_small_02). The palm foliage and grandstand audience use original Blender Cycles atlases. Individual palms share geometry within the circuit and use a separate transform per tree.
 
 ## Verification
 

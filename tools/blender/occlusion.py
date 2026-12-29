@@ -80,7 +80,7 @@ def bake_venue():
     for ob in bpy.context.scene.objects:
         if ob.type!='MESH':continue
         key=ob.active_material.name
-        if key in ['Letter','Wire','Lamp','Water','Crowd','Ground']:continue
+        if key in ['Letter','Wire','Lamp','Water','Crowd','Fronds','Bark','Ground']:continue
         if key!='Enamel':blockers.add(ob)
         if key in ['Facade','Steel','Bridge','Roof','Glass','Seats','Drive','Paint','Pasture','Stones','Runoff','Concrete','Guard','Cushion','Tower']:
             target.append(ob)

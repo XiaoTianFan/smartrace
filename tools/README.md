@@ -19,6 +19,7 @@ npm ci
 npm ci --prefix tools
 tools/blender/build.sh
 blender -t 3 -b --python-exit-code 2 -P tools/blender/terrace.py
+blender -t 3 -b --python-exit-code 2 -P tools/blender/fronds.py
 python3 tools/circuits/texture_fields.py
 SAVE_BLEND=1 tools/circuits/build.sh
 blender -b --python-exit-code 2 -P tools/blender/check_scenes.py
@@ -31,6 +32,7 @@ To edit one item, pass its ID, for example `tools/blender/build.sh aeroFormula` 
 * [cars.py](blender/cars.py), [saloon.py](blender/saloon.py), [chassis.py](blender/chassis.py) [glazing.py](blender/glazing.py), [driver.py](blender/driver.py) and [livery.py](blender/livery.py) define the surfaces, functional pivots, labels and projected livery. The driver camera reads the eye point from the `Frame` empty. Keep the named transforms and paint materials intact when editing the Blender files.
 * [layouts.py](circuits/layouts.py) contains estimated kerb widths, colors, pit and stand stations and corner-by-corner runoff parameters. [road.py](circuits/road.py) lofts the surface and limits overlapping aprons at tight corners. [structures.py](circuits/structures.py), [landmarks.py](circuits/landmarks.py) and [landscape.py](circuits/landscape.py) build the architecture, terrain and tree placements. See the [reference notes](../docs/reference).
 * [bake.cpp](blender/bake.cpp) and [occlusion.py](blender/occlusion.py) trace contact occlusion into vertex tint. [pack.mjs](circuits/pack.mjs) uses a common millimetre grid for adjacent meshes, then welds and reorders the geometry. [tiles.mjs](circuits/tiles.mjs) indexes it for camera culling. The first UV layer is material space. The second road UV layer follows the dry racing line.
+* [fronds.py](blender/fronds.py) renders folded leaflets with Cycles. A linked pair of trunk and crown meshes in Blender lets the individual trees keep their placement, height and yaw. [instancing.mjs](circuits/instancing.mjs) exports these in spatial batches with `EXT_mesh_gpu_instancing` for the two Yas layouts and Sepang.
 * [clearance.ts](circuits/clearance.ts) reads the final compressed files, tests five positions per metre and writes `qa/clearance-report.json`. Review the report and update [the published snapshot](../docs/reference/clearance.json) after track changes. The asset audit also tests that every indexed triangle stays inside its culling volume.
 
 The [car stage](blender/studio.py) and [track stage](circuits/studio.py) run after exporting the geometry. Regeneration overwrites the selected generated sources. Save hand edits on a separate branch or copy before rebuilding. Run [the native review tool](../scripts/review) for images from the web geometry and shaders.

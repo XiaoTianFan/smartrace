@@ -21,6 +21,20 @@ function audit(group:T.Group) {
     const g=o.geometry as T.BufferGeometry, p=g.attributes.position;
     const idx=g.getIndex()?.array;
     for (const a of Object.values(g.attributes))assert.ok(a.array.every(Number.isFinite),o.name);
+    g.computeBoundingBox();
+    const box=g.boundingBox!;
+    // Giant but finite polygons can occlude an entire lap. Validate the
+    // source mesh as well as all transforms delivered by the glTF extension.
+    assert.ok(box.min.length()<8000&&box.max.length()<8000,'oversized '+o.name);
+    if(o instanceof T.InstancedMesh && /^(Bark|Fronds)-/.test(o.name)){
+      const matrix=new T.Matrix4(),position=new T.Vector3();
+      assert.ok(box.min.length()<18&&box.max.length()<18,'oversized tree '+o.name);
+      for(let i=0;i<o.count;i++){
+        o.getMatrixAt(i,matrix);
+        const scale=matrix.getMaxScaleOnAxis();
+        assert.ok(scale>.5&&scale<1.6&&position.setFromMatrixPosition(matrix).length()<7000,'bad placement '+o.name);
+      }
+    }
     meshes++;
     triangles+=(idx?.length??p.count)/3*(o instanceof T.InstancedMesh?o.count:1);
     const ranges:number[]|undefined=o.userData.ranges;

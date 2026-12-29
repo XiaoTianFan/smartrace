@@ -44,9 +44,11 @@ function heightCorrection(track:TrackDefinition){
 }
 
 function sceneryMaterial(key:string,texture:(key:string,linear?:boolean)=>T.Texture,desert:boolean){
-  if(key==='Crowd'){
-    const map=texture('terrace');map.flipY=false;
-    return new T.MeshBasicMaterial({name:key,map,vertexColors:true,alphaTest:.44,side:T.DoubleSide});
+  if(key==='Crowd'||key==='Fronds'){
+    const leaves=key==='Fronds';
+    const map=texture(leaves?'fronds':'terrace');map.flipY=false;
+    if(leaves)map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
+    return new T.MeshBasicMaterial({name:key,map,vertexColors:true,alphaTest:leaves?.36:.44,side:T.DoubleSide});
   }
   const m=new T.MeshStandardMaterial({name:key,side:T.DoubleSide,vertexColors:true,roughness:.84});
   switch(key){
@@ -158,7 +160,23 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
       replaced.add(o.material);o.material=mat;
       if(key==='Drive')o.name='road';
       o.receiveShadow=!['Glass','Lamp','Wire','Ground'].includes(key);
-      o.castShadow=['Facade','Roof','Bridge','Steel','Glass','Tower','Cushion','Concrete','Guard'].includes(key);
+      o.castShadow=['Facade','Fronds','Bark','Roof','Bridge','Steel','Glass','Tower','Cushion','Concrete','Guard'].includes(key);
+      if(o instanceof T.InstancedMesh){
+        if(correct){
+          // Move a planted tree as a rigid object. Its geometry is shared by
+          // all placements, including the other batches of this grove.
+          const transform=new T.Matrix4();
+          for(let i=0;i<o.count;i++){
+            o.getMatrixAt(i,transform);
+            const e=transform.elements;
+            e[13]+=correct(e[12],-e[14]);
+            o.setMatrixAt(i,transform);
+          }
+          o.instanceMatrix.needsUpdate=true;
+        }
+        o.computeBoundingSphere();
+        return;
+      }
       if(correct){
         // Imported elevations can move scenery outside its authored bounds.
         if(o.userData.ranges){

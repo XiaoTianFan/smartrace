@@ -141,13 +141,65 @@ def water(c,s,side,x,w,d,z,id):
     return q
 
 def palm(q,x,y,height):
+    # A separate seed keeps the positions of trees and distant buildings
+    # stable when adjusting leaf density or stipe details.
+    rng=np.random.default_rng(round(height*1.e6))
     q.reserve(x,y,5.9)
-    top=(x+.6,y,height)
-    q.rod((x,y,-3.2),top,.258,'7c6554',n=7)
-    for j in range(13):
-        a=j*2.4;u,v=cos(a),sin(a);l=3.1+j%3
-        q.panel([top,(x+.6+u*l*.61-v*.49,y+v*l*.61+u*.49,height+1.1),(x+.6+u*l,y+v*l,height+1.27-j*.29),
-                 (x+.6+u*l*.61+v*.49,y+v*l*.61-u*.49,height+.66)],['437038','4d7838','557739','527135'][j%4])
+    trees=q.b.instances[q.zone]
+    turn=rng.uniform(0,2*pi)
+    trees.append((q.pos(x,y,0.),turn,(rng.uniform(.83,1.18),rng.uniform(.85,1.17),height/11)))
+    if len(trees)>1:return
+    # One local-space master shared by all of the editable Blender copies.
+    right=np.array([1.,0.,0.])
+    ahead=np.array([0.,1.,0.])
+    rng=np.random.default_rng(583149)
+    phase=1.6
+    lean=.5
+    shift=np.array([cos(phase),sin(phase)])*lean
+    def center(t):
+        a,b=shift*max(t,0.)**1.41
+        return np.array([a,b,11*t])
+    # The scaly root collar and remnant leaf bases thicken the crown.
+    levels=[(-.4,.32,'756454'),(.16,.246,'97836c'),(.54,.201,'85725b'),(.9,.19,'736049'),
+            (.921,.243,'564431'),(.935,.348,'856c4b'),(.964,.329,'503a2c'),(.98,.405,'695435'),(1.021,.21,'543920')]
+    def ring(t,r):
+        a=phase+np.linspace(0,2*pi,9)[:,None]
+        return center(t)+r*(np.cos(a)*right+np.sin(a)*ahead)
+    prev=ring(*levels[0][:2])
+    for t,r,color in levels[1:]:
+        edge=ring(t,r)
+        pts=np.stack((prev[:-1],prev[1:],edge[1:],edge[:-1]),axis=1)
+        q.b.add('Bark',pts,rgb(color)*rng.uniform(.90,1.1,(8,1)),zone=q.zone)
+        prev=edge
+    # Successive leaves spiral about the crown. Emerging leaves point up,
+    # older ones curl down. A small torsion keeps edge-on views legible.
+    size=1.06
+    leaves=26
+    for j in range(leaves):
+        rank=j/(leaves-1)
+        a=phase+j*2.39996+rng.uniform(-.14,.14)
+        ray=right*cos(a)+ahead*sin(a)
+        side=ahead*cos(a)-right*sin(a)
+        root=center(1.015-.068*rank)
+        length=size*rng.uniform(3.9,4.67)*(.72+.28*sin(rank*pi*.91))
+        half=.1875*length
+        pitch=1.41-1.26*rank+rng.uniform(-.155,.155)
+        curve=.74+1.65*rank+rng.uniform(-.25,.2)
+        twist=rng.uniform(-.72,.72)
+        u=np.linspace(0.,1.,6)[:,None]
+        theta=pitch-u*curve
+        # Integral of ray*cos(theta) + up*sin(theta).
+        middle=root+length*((sin(pitch)-np.sin(theta))*ray+(np.cos(theta)-cos(pitch))*up)/curve
+        lateral=half*(side*np.cos(twist*u)+up*np.sin(twist*u))
+        port=middle-lateral;starboard=middle+lateral
+        points=np.stack((port[:-1],starboard[:-1],starboard[1:],port[1:]),axis=1)
+        if np.abs(points).max()>16:raise ValueError('Oversize palm prototype')
+        start=.5*int(rng.uniform()<.23 or rank>.8)
+        lo,hi=start+.003,start+.497
+        uv=[[(lo,v),(hi,v),(hi,v+.198),(lo,v+.198)] for v in .005+np.arange(5)*.198]
+        tint=rgb('dbe6da' if rank<.82 else 'edc796')*rng.uniform(.85,1.0)
+        intensity=(.53+.39*u**.42+.12*(1-rank)).reshape(-1)
+        q.b.add('Fronds',points,intensity[np.arange(5)[:,None]+[0,0,1,1]][:,:,None]*tint,uv,zone=q.zone)
 
 def palms(c):
     for s in np.arange(0,c.L,22):
@@ -226,9 +278,36 @@ def marina(c):
         x=c.rng.uniform(197,311)
         if not q.clear(x,0,64,49,24):continue
         h=c.rng.uniform(21,69)
-        q.box(x,0,h/2-5,38,30,h+10,'74828d','Glass')
-        q.box(x,0,h+2,23,16,5.63,ROCK)
-        for j in range(int(h/5)):q.box(x,0,4.5*j,39,31,.71,'d3c8b4')
+        # Midrise apartment blocks and hotel wings have different setbacks,
+        # slab projections and vertical service cores. Keep them out of the
+        # protected road corridor, and leave gaps between adjacent silhouettes.
+        rng=np.random.default_rng(7963+i*23)
+        floors=max(5,round(h/3.9));h=3.9*floors
+        dx,dy=rng.uniform(19,32),rng.uniform(24,39)
+        tone=['a09984','bcb8a6','7593a3','d4c5bc'][i%4]
+        glass=['536775','66717a','739aa6','536f84'][i%4]
+        q.box(x,0,h/2-4,dx,dy,h+8,glass,'Glass')
+        q.box(x+.19*dx,-.13*dy,h+1,dx*.36,dy*.46,4.7,tone)
+        q.box(x+.16*dx,-.11*dy,h+2,dx*.23,dy*.33,4.73,'788286')
+        q.box(x,-dy*.36,h/2,dx+.94,dy*.18,h+3.7,tone)
+        q.box(x+dx*.29,0,h/2,dx*.22,dy+.72,h+.8,tone)
+        for k in [-1,1]:
+            q.box(x+k*dx*.5,0,h/2,.98,dy*.19,h+1.5,tone)
+            q.box(x,dy*k*.5,h/2,.74*dx,.86,h+1.5,tone)
+            for m in range(-5,6):
+                q.box(x+k*dx*.51,dy*m*.087,h/2,.82,.23,h+.16,'b5b7ac')
+        for j in range(floors+1):
+            step=j*3.9
+            lip=.45 if i%2==1 else (1.62 if j<floors*.69 else .76)
+            q.box(x,0,step,dx+lip,dy+lip,.28 if j%3 else .61,tone)
+            for k in [-1,1]:
+                for m in [-4,-3,-2,1,2,3,4]:
+                    if rng.random()>.39:continue
+                    q.box(x+k*dx*.5,dy*(m+.5)*.087,step-1.97,.147,dy*.077,2.81,
+                          'e0cf95' if rng.random()>.5 else '354d5e','Glass')
+        if i%3==0:
+            q.rod((x,0,h),(x,0,h+7.66),.163,METAL)
+            q.box(x,0,h+7.7,.23,.23,.38,'ee4538','Lamp')
     palms(c)
 
 def lotus(c):

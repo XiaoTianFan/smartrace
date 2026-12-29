@@ -58,16 +58,59 @@ class Station:
         # Longitudinally cut fabric panels, with cable stays and a central mast.
         b=self.box;panel=self.panel;r=self.rod
         if style in ['sail','scallop']:
-            peak=2.1 if style=='scallop' else 3.54
-            for i in range(8):
-                f=i/8;g=f+1/8
-                def corner(k,d):
-                    h=peak*sin(pi*k)**.68
-                    return (x+w*d,y+l*(k-.5),z+h*(1-.45*d)+.82*d)
-                panel([corner(f,0),corner(f,1),corner(g,1),corner(g,0)],'fff9ed','Roof')
-                panel([corner(f,0),corner(g,0),np.array(corner(g,0))-up*.27,np.array(corner(f,0))-up*.27],'aac1c7','Roof')
-            r((x+w*.69,y,z-.5),(x+w*.69,y,z+peak+1.75),.106,WHITE)
-            for s in [-1,1]:r((x,y+s*.49*l,z),(x+w*.69,y,z+peak+1.65),.038,WHITE)
+            # Tensioned fabric at Yas peaks around a mast. Sepang has a
+            # folded, pointed leading edge. Istanbul follows a shallow arch.
+            marina=self.c.id=='yas-marina'
+            arch=style=='scallop'
+            peak=2.1 if arch else 3.54 if marina else 2.92
+            mast=.625 if marina else .69
+            def corner(k,d):
+                arc=max(0,sin(pi*k))
+                if marina:
+                    radius=((k-.5)**2+(.87*(d-mast))**2)**.5
+                    h=.55*arc+4.57*max(0,1-(radius/.71)**.62)+.86*d
+                    bow=.102*arc
+                elif arch:
+                    h=peak*arc**.68*(1-.45*d)+.82*d
+                    bow=.01*arc
+                else:
+                    h=peak*(1-abs(k-.5)*2)*(1-d*.4)+.78*d+1.1*arc*sin(pi*d)
+                    bow=-.09*arc
+                return (x+w*(d+bow*(1-d)),y+l*(k-.5),z+h)
+            depths=[0,.32,mast-.11,mast,mast+.11,1] if marina else [0,.36,mast,1]
+            cuts=12 if marina else 8
+            for i in range(cuts):
+                f=i/cuts;g=(i+1)/cuts
+                for a,d in zip(depths,depths[1:]):
+                    panel([corner(f,a),corner(f,d),corner(g,d),corner(g,a)],'fff9ed','Roof')
+                panel([corner(f,0),corner(g,0),np.array(corner(g,0))-up*.23,np.array(corner(f,0))-up*.23],'b5c5cd','Roof')
+                if marina or i%2==0:
+                    r(corner(f,0),corner(g if marina else g+1/cuts,0),.115,'dedeca')
+            # One rear support per bay. Beam under the outer edge, back
+            # spine, triangular struts and stays all share their end points.
+            foot=corner(0,1);far=corner(1,1)
+            r((foot[0],foot[1],-3.5),foot,.225,ROCK)
+            r((far[0],far[1],-3.5),far,.168,ROCK)
+            r(foot,far,.166,WHITE)
+            joint=(x+w,y,z+.24)
+            r(foot,joint,.14,METAL);r(joint,far,.14,METAL)
+            r((x+w,y,-3.5),joint,.207,ROCK)
+            tip=np.array(corner(.5,mast))+up*(.68 if marina else 1.91)
+            r(joint,tip,.215,WHITE)
+            r((x+w,y,z-2.57),corner(.5,mast),.16,METAL)
+            for k in [0,.5,1]:
+                for a,d in zip(depths,depths[1:]):
+                    r(corner(k,a),corner(k,d),.114 if k==.5 else .132,WHITE)
+                if k!=.5:
+                    r((x+w,y+l*(k-.5),z-3.71),corner(k,.32),.146,METAL)
+                    r(corner(k,0),tip,.052,WHITE)
+                    r(corner(k,1),tip,.075,WHITE)
+                    r(corner(k,0),joint,.086,WHITE)
+            if marina:
+                for k in (.16,.33,.67,.84):
+                    pt=np.array(corner(k,0))-up*.247
+                    r(pt,pt-up*.17,.17,WHITE,'Lamp',6)
+            return
         elif style=='blade':
             p=self.pos(x+.5*w,y,z)
             self.b.solid(self.zone,'Roof','cccece',p,self.x*(w/2)-up*.94,self.y*(l/2),up*.24)

@@ -225,7 +225,23 @@ class Circuit:
             style[(s>1108)&(s<1665)]=1
             style[(s>2450)&(s<2690)]=2
             style[(s>3660)&(s<3975)]=3
-        if name=='yas-marina':style[pit<.2]=4
+        if name=='yas-marina':
+            style[pit<.2]=4
+            # Fixed-width white margin. Two offset blue sweeps appear only
+            # in broad escape areas, fading into solid turquoise at the ends.
+            active=style==4
+            wide=smooth((np.abs(b-a)-7.)/12.)
+            line=a+side*np.minimum(.149,np.abs(b-a)*.13)
+            self.stripe(a,line,0,0,'Paint','f5f5eb',4.4,active)
+            wave=.1*np.sin(s*.035)+.08*np.cos(s*.073)
+            k1=wide*(.32+wave)
+            k2=wide*(.66+wave*.65)
+            last=line
+            for pos,tint in [(k1,'16bbcc'),(k1+.083*wide,'136483'),(k2,'0facbd'),
+                             (k2+.16*wide,'106585'),(1.,'17bace')]:
+                edge=line+(b-line)*pos
+                self.stripe(last,edge,0,0,'Paint',tint,4.2,active)
+                last=edge
         if name=='spa-francorchamps' and side==1:style[(s>910)&(s<1147)]=5
         if name=='hockenheim':
             style[np.isin(corner,[1,8,9,12])]=6
@@ -238,7 +254,6 @@ class Circuit:
           1:['cc222e','f3efec','1a3672','fcfcf5','c92930','f3f0ee','1a3672','f4f2ed','bd2431'],
           2:['1fa4a2','398d90','43b1b5'],
           3:['d02c31','f3efe8','153873','153873','153873','153873','eeeade','bf2730'],
-          4:['f4f6f2','1b98ba','41c7d0','40c0cf','4db5d1','258eb7','349fbe','1e7fa1','2f9db7','64c9d1'],
           5:['b2252c','edbf32','c73126','efbe34','c33529','585b5d','595b5c'],
           6:['2584c0','348acc','34917e','45b5a5','579d90'],
           7:['292e32','37383c','2b3036'],
@@ -250,8 +265,7 @@ class Circuit:
                 def limit(j):
                     x=j/len(colors)
                     if j in [0,len(colors)]:return a+(b-a)*x
-                    if key==4:x+=.027*np.sin(s*.29+j*.3)
-                    elif key in [1,3,5,8]:x+=.09*np.sin(s*.041+x*1.5)*np.sin(x*np.pi)
+                    if key in [1,3,5,8]:x+=.09*np.sin(s*.041+x*1.5)*np.sin(x*np.pi)
                     return a+(b-a)*x
                 self.stripe(limit(i),limit(i+1),0,0,'Paint',tint,5.,active)
         if name=='cota' and side==-1:

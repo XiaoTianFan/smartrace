@@ -26,6 +26,7 @@ class Builder:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         self.name=name
         self.chunks=defaultdict(list)
+        self.instances=defaultdict(list)
         self.pieces=defaultdict(list)
         self.master=bpy.data.objects.new('Circuit',None)
         bpy.context.collection.objects.link(self.master)
@@ -103,8 +104,10 @@ class Builder:
                 col=tree.nodes.new('ShaderNodeVertexColor');col.layer_name='Tint'
                 tree.links.new(col.outputs['Color'],p.inputs['Base Color'])
             mesh.materials.append(material)
-            ob=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(ob)
-            ob.parent=self.master
+            for origin,angle,scale in self.instances.get(zone,[((0,0,0),0,(1,1,1))]):
+                ob=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(ob)
+                ob.parent=self.master
+                ob.location=origin;ob.rotation_euler.z=angle;ob.scale=scale
             chunks.clear()
     def export(self,save=False):
         self.emit()

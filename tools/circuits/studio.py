@@ -37,7 +37,7 @@ groups={n:collection(n) for n in ['01  Track','02  Safety','03  Structures','04 
 def bucket(key):
     if key in ['Drive','Runoff','Enamel','Paint','Stones','Rubber']:return groups['01  Track']
     if key in ['Wire','Steel','Guard','Cushion','Concrete']:return groups['02  Safety']
-    if key in ['Pasture','Ground','Water']:return groups['04  Landscape']
+    if key in ['Pasture','Ground','Water','Fronds','Bark']:return groups['04  Landscape']
     return groups['03  Structures']
 for ob in list(scene.objects):
     if ob.type!='MESH':continue
@@ -131,11 +131,11 @@ def material(mat):
     grass='dry' if master['landscape']=='desert' else 'grass_ground'
     maps={'Drive':'clean_asphalt','Paint':'clean_asphalt','Concrete':'wall','Ground':grass,'Pasture':grass,
        'Stones':'stadium_limestone_gravel_floor','Runoff':'asphalt_pit_lane','Seats':'seating.png',
-       'Crowd':'terrace','Foliage':master['tree']}
+       'Fronds':'fronds','Crowd':'terrace','Foliage':master['tree']}
     if name in maps:
-        t=photo(maps[name],80,flip=name not in ('Crowd','Foliage'))
+        t=photo(maps[name],80,flip=name not in ('Crowd','Foliage','Fronds'))
         base=mul(base,t.outputs['Color'],-283,231)
-        if name in ('Crowd','Foliage'):
+        if name in ('Crowd','Foliage','Fronds'):
             link(t.outputs['Alpha'],inp['Alpha'])
             link(base,inp['Emission Color'])
             inp['Emission Strength'].default_value=.53 if name=='Foliage' else .25
