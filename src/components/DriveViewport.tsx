@@ -124,10 +124,9 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       const input = latest.current;
       const pose = poseAtFrame(input.lap, input.frame);
       const car = current.car;
-      current.lighting?.follow(pose.position,pose.forward);
+      current.lighting?.follow(pose.position,pose.forward,input.cameraMode);
       car.group.position.copy(pose.position);
       car.group.quaternion.copy(pose.quaternion);
-      current.ghost?.update(input.baseline,input.baselineFrame,input.showBaseline);
       // Keep tire phase continuous over a playing lap seam. Explicit seeks use
       // the same deterministic distance-based wheel pose at any playback rate.
       if (current.lap !== input.lap) {
@@ -149,6 +148,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       car.updateInstruments?.(input.frame,input.playing && input.settings.motion && !reduced.matches);
       updateCamera(pose, car, input.frame, isDriver, input.settings.fov, input.settings.motion && !reduced.matches,
         renderer.kind === 'svg', input.cameraMode==='orbit'?orbit.current:undefined,input.lap);
+      current.ghost?.update(input.baseline,input.baselineFrame,input.showBaseline,camera);
       if (renderer.kind === 'svg') updateSoftwareBoardOrder(current.road.group, camera);
       const renderStarted = performance.now();
       renderer.render(scene, camera,input.playing,isDriver?car.mirrors:undefined);

@@ -27,7 +27,7 @@ for obj in scene.objects:
     if obj.type!='MESH':continue
     if obj==screen:continue
     obj.visible_camera=False
-    obj.hide_render=not (obj.parent and obj.parent.name=='Interior' and obj.active_material.name not in ['Lamp','Mirror','Ruby'])
+    obj.hide_render=not (obj.parent and obj.parent.name in ['Interior','DashLeds'] and obj.active_material.name not in ['Lamp','Mirror','Ruby'])
 screen.visible_shadow=False
 screen.visible_diffuse=False
 screen.visible_glossy=False

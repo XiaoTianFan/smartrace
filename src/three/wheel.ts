@@ -2,18 +2,29 @@ import {indicatorMaterial,mountLCD} from './instrument';
 import * as T from 'three';
 import type {LapFrame} from '../model';
 
-/** Live pedal lights on the wheel and the optional fixed dashboard. Values
+/** Live pedal lights on the moving rim or fixed instrument cluster. Values
  * come from the lap sampler. There is no inferred gear or engine-speed channel. */
 export function mountDisplay(lcd:T.Object3D,steering:T.Object3D,dash?:T.Object3D){
-  const leds=new T.InstancedMesh(new T.PlaneGeometry(.012,.012),indicatorMaterial(),15);
+  const panel=dash?.userData.panel as [number,number]|undefined;
+  const diameter=panel ? .0098 : .012;
+  const leds=new T.InstancedMesh(new T.PlaneGeometry(diameter,diameter),indicatorMaterial(),15);
   leds.name='pedal-feedback';
   const m=new T.Matrix4();
-  for(let i=0;i<15;i++)leds.setMatrixAt(i,m.makeTranslation((i-7)*.0091,.066,.030));
-  steering.add(leds);
-  const second=dash?new T.InstancedMesh(new T.PlaneGeometry(.016,.012),leds.material,15):undefined;
+  for(let i=0;i<15;i++){
+    const u=(i-7)/7;
+    if(panel)m.makeTranslation(panel[0]*.816*u,panel[1]+.010-.006*u*u,.0141);
+    else m.makeTranslation((i-7)*.0091,.066,.030);
+    leds.setMatrixAt(i,m);
+  }
+  (panel&&dash?dash:steering).add(leds);
+  const second=dash?new T.InstancedMesh(panel?indicatorPair(panel[0]+.012):new T.PlaneGeometry(.016,.012),leds.material,15):undefined;
   if(second&&dash){
     second.name='console-feedback';
-    for(let i=0;i<15;i++)second.setMatrixAt(i,m.makeTranslation((i-7)*.016,0,.0021));
+    for(let i=0;i<15;i++){
+      if(panel)m.makeTranslation(0,(i-7)*(panel[1]-.005)/7,.0141);
+      else m.makeTranslation((i-7)*.016,0,.0021);
+      second.setMatrixAt(i,m);
+    }
     dash.add(second);
   }
   const display=mountLCD(lcd);
@@ -36,4 +47,16 @@ export function mountDisplay(lcd:T.Object3D,steering:T.Object3D,dash?:T.Object3D
     lastSpeed=speed;lastSteer=angle;lastGas=gas;lastBrake=brake;
     display?.set(speed,angle,brake,gas);
   };
+}
+
+// A pair of lamps per instance mirrors the bar on both sides of the LCD.
+// All three strips share one material, one colour update and two draws.
+function indicatorPair(x:number) {
+  const d=.0034;
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(
+    [-x,x].flatMap(u=>[u-d,-d,0,u+d,-d,0,u-d,d,0,u+d,d,0]),3));
+  g.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,0,1,1,1,0,0,1,0,0,1,1,1],2));
+  g.setIndex([0,1,2,1,3,2,4,5,6,5,7,6]);
+  return g;
 }

@@ -6,6 +6,11 @@ import {circuitVisibility} from '../src/three/visibility';
 import {loadVehicle} from '../src/three/vehicleAsset';
 import {vehicleProfiles} from '../src/model';
 import {createGhost} from '../src/three/ghost';
+import {gunzipSync} from 'node:zlib';
+import {tracks} from '../src/data';
+import {sampleLapAtProgress} from '../src/model';
+import {optimizationRecordFor} from '../src/lib/optimizedDefaults';
+import {replayPath,unpackReplay} from '../src/lib/replayFile';
 
 function frustum(x:number,span:number){
   const camera=new T.OrthographicCamera(-span,span,3,-3,.01,10);
@@ -13,6 +18,66 @@ function frustum(x:number,span:number){
   camera.updateMatrixWorld();
   return new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
 }
+
+test('only a small ghost switches to shared coarse geometry and it recovers on zoom',async()=>{
+  const track=tracks.find(t=>t.id==='cota-gp')!;
+  for(const vehicle of vehicleProfiles){
+    const bytes=readFileSync('public/drive/models/'+vehicle.id+'.glb');
+    const car=await loadVehicle(vehicle,Uint8Array.from(bytes).buffer);
+    const record=optimizationRecordFor(track,vehicle,'forward')!;
+    const payload=gunzipSync(readFileSync('public'+replayPath(record)));
+    const {lap}=unpackReplay(Uint8Array.from(payload).buffer,track,vehicle,record);
+    const f=sampleLapAtProgress(lap,680/track.lengthM);
+    const camera=new T.PerspectiveCamera(59,16/9,.075,1200);
+    car.setPose(0,0,0,true);
+    car.group.position.set(f.x,f.elevationM,55-f.y);
+    const ghost=createGhost(car),sources=new Set<T.BufferGeometry>();
+    car.group.traverse(o=>{if(o instanceof T.Mesh&&o.layers.isEnabled(1))sources.add(o.geometry)});
+    function count(){
+      let triangles=0,draws=0,coarse=0,windows=0;
+      ghost.group.traverseVisible(o=>{
+        if(!(o instanceof T.Mesh))return;
+        assert.equal(o.layers.mask,1);
+        if(o.name.startsWith('Distant-')){
+          assert.ok(sources.has(o.geometry));coarse++;
+        }
+        if(o.name.endsWith('-Window'))windows++;
+        triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;
+        draws++;
+      });
+      return {triangles,draws,coarse,windows};
+    }
+    camera.position.set(f.x,f.elevationM,15-f.y);
+    ghost.update(lap,f,true,camera);
+    const detailed=count();
+    assert.ok(detailed.triangles>100000&&detailed.coarse===0);
+    camera.position.copy(car.group.position);
+    ghost.update(lap,f,true,camera);
+    const distant=count();
+    assert.ok(distant.coarse===6&&distant.windows===detailed.windows);
+    assert.ok(distant.triangles<detailed.triangles/4&&distant.draws<detailed.draws/2);
+    console.log(vehicle.id,'ghost detail',detailed,distant);
+    const wheel=ghost.group.getObjectByName('rear-left-wheel')!;
+    assert.equal(wheel.rotation.x,-f.sM/(car.rearRadiusM??car.wheelRadiusM));
+    const pivot=ghost.group.getObjectByName('front-right-steering')!;
+    assert.equal(pivot.rotation.y,T.MathUtils.degToRad(f.roadWheelDeg));
+    camera.position.set(f.x,f.elevationM,21*camera.projectionMatrix.elements[5]-f.y);
+    ghost.update(lap,f,true,camera);
+    assert.deepEqual(count(),distant);
+    camera.position.copy(car.group.position);
+    ghost.update(lap,f,false,camera);
+    assert.equal(ghost.group.visible,false);
+    camera.zoom=2;camera.updateProjectionMatrix();
+    ghost.update(lap,f,true,camera);
+    assert.deepEqual(count(),detailed);
+    car.group.traverse(o=>{
+      if(o instanceof T.Mesh&&sources.has(o.geometry)){
+        assert.ok(o.layers.isEnabled(1)&&o.castShadow);
+      }
+    });
+    ghost.dispose();car.dispose();
+  }
+});
 test('a shadow draw cannot overwrite queued road spans and contiguous tiles use one draw',()=>{
   const road=new T.Group();
   const surface=new T.Mesh(new T.BoxGeometry(30,1,1),new T.MeshStandardMaterial());

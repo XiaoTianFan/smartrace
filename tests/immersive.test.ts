@@ -136,7 +136,8 @@ test('a baseline ghost shares geometry, fades at overlap and follows its own sam
   const ghost=createGhost(car);
   for(const side of ['left','right']){
     const parts=ghost.group.getObjectByName('rear-'+side+'-wheel')!.children;
-    assert.ok(parts.length>0&&parts.every(o=>o.visible&&!o.layers.isEnabled(1)));
+    assert.ok(parts.length>0&&parts.every(o=>o.visible===!o.name.startsWith('Distant-')&&!o.layers.isEnabled(1)));
+    assert.ok(parts.some(o=>o.name.endsWith('-Tyre')&&o.visible));
   }
   const lap=simulateLap(tracks[0],vehicle,defaultLineSetup('forward'));
   const a=sampleLapAtProgress(lap,0),b=sampleLapAtProgress(lap,.005);

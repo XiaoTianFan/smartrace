@@ -35,17 +35,20 @@ def aero():
             t=abs(x)/.974
             tip=smooth(remap(t,.68,1))
             peak=smooth(remap(t,.1,.53))
-            up=.043*peak-.067*tip+.068*t**11
+            # FIA 2023 Appendix 1, section 21. The slotted region drops
+            # towards the shoulder of the tyre and curls up at the tip.
+            # The bottom of the central section is above the nose skid.
+            up=.019*peak-.059*tip+.027*t**11
             offset,chord,start,lift,gauge,camber=[
-                (.0,.282,.096,.039,.013,.009),
-                (.226,.16,.149,.047,.0082,.009),
-                (.365,.155,.207,.056,.0065,.0065),
-                (.501,.145,.267,.061,.006,.006)
+                (.0,.282,.159,.026,.011,.007),
+                (.226,.16,.196,.035,.0082,.009),
+                (.365,.155,.242,.036,.0065,.0065),
+                (.501,.145,.286,.027,.006,.006)
             ][which]
-            lead=2.997-.286*t**1.1-.016*sin(pi*t*2)**2
-            spread=.918-.216*t**4+.09*sin(pi*t)**2
-            height=.64+.48*peak-.54*tip
-            return foil(x,lead-offset*spread,spread*chord,.093+up+(start-.093)*height,
+            lead=2.997-.260*t**1.21-.021*sin(pi*t)**2
+            spread=.905-.207*t**4+.058*sin(pi*t)**2
+            height=.848+.13*peak-.508*tip
+            return foil(x,lead-offset*spread,spread*chord,.159+up+(start-.159)*height,
                         lift*height,u,sign,gauge,camber)
         return section
     for i,m in enumerate([C,L,C,L]):
@@ -68,25 +71,34 @@ def aero():
                     tube([a,a+V((0,0,.037)),a+V((.018*s,-.021,.064))],.006,S,8,3)
     for s in both:
         # Narrow triangular foot, outwash slot and returning carbon lip.
-        plate=[(2.745,.097),(2.729,.151),(2.688,.213),(2.601,.270),
-               (2.479,.310),(2.335,.319),(2.229,.307),(2.219,.264),
-               (2.238,.223),(2.303,.19),(2.343,.148),(2.325,.102),
-               (2.291,.073),(2.323,.052),(2.594,.059),(2.719,.073)]
+        plate=[(2.756,.144),(2.728,.223),(2.694,.297),(2.647,.356),
+               (2.536,.398),(2.385,.424),(2.282,.427),(2.279,.358),
+               (2.281,.299),(2.303,.266),(2.36,.221),(2.327,.177),
+               (2.297,.143),(2.336,.123),(2.614,.116),(2.722,.122)]
         endplate(s*.976,plate,.017,L,.004)
         tube([(s*.977,y,z) for y,z in plate[1:7]],.006,Y,10,5,aspect=1.52)
         tube([(s*.982,y,z) for y,z in plate[11:]+plate[:1]],.011,C,11,4,aspect=1.41)
-        tube([(s*.982,2.606,.124,.003),(s*.987,2.524,.172,.012),
-              (s*.986,2.401,.194,.011),(s*.978,2.297,.17,.003)],0,C,10,4,aspect=1.03)
-        for y,z in [(2.65,.13),(2.342,.264),(2.422,.143)]:
+        tube([(s*.982,2.661,.184,.003),(s*.987,2.524,.213,.012),
+              (s*.986,2.412,.241,.011),(s*.978,2.314,.284,.003)],0,C,10,4,aspect=1.03)
+        # Dark lower return and external dive plane below the race number.
+        rows=[]
+        for j in range(24):
+            t=j/23
+            y=mix(2.653,2.313,t)
+            z=.205+.071*t*t
+            rows.append([(s*x,y,z+h) for x,h in [(.981,.006),(.993,.003),
+                         (.999,.0),(.994,-.006),(.981,-.012)]])
+        grid(rows,C,True,True,s<0)
+        for y,z in [(2.65,.248),(2.311,.393),(2.42,.158)]:
             disk((s*.984,y,z),.005,.003,S,10)
         # Small foot plates and end fences beneath the upper flaps.
         for x in [.88,.694]:
             p=front(0)(s*x,.72,-1)
-            endplate(x*s,[(p[1]+.063,p[2]),(p[1]+.018,.063),
-                           (p[1]-.063,.057),(p[1]-.16,.152)],.005,C,.001)
+            endplate(x*s,[(p[1]+.063,p[2]),(p[1]+.018,.122),
+                           (p[1]-.063,.118),(p[1]-.16,.17)],.005,C,.001)
         for j in range(3):
-            tube([(s*.985,2.55-.052*j,.221+.015*j),
-                  (s*.985,2.507-.052*j,.189+.016*j)],.004,P,8)
+            tube([(s*.985,2.582-.042*j,.235+.007*j),
+                  (s*.985,2.559-.042*j,.212+.007*j)],.0032,P,8)
 
     # The curved upper rear wing spans 1.22 m. A short span beam wing
     # lives between the wheels and runs just above the diffuser throat.
@@ -108,6 +120,14 @@ def aero():
         blade(m,surface,half,28)
     tube([flap(k*.591/38,.992,1) for k in range(-38,39)],.0064,Y,8,1,aspect=1.28)
     for s in both:
+        # The beam wing consists of two separate elements. Bridge the
+        # slot at four pickup points, leaving the rest of the gap open.
+        for x in [.164,.451]:
+            root=V(beam(x*s,.775,1))
+            tip=V(small(x*s,.316,-1))
+            tunnel=V((0,0,.005))
+            tube([root-tunnel,root.lerp(tip,.54),tip+tunnel],.006,C,10,2,aspect=1.62)
+            disk(tip+tunnel,.007,.004,S,10,'z')
         # A swan-neck carries the wing clear of the upper engine fairing.
         tube([(s*.082,-1.842,.281,.029),(s*.082,-2.041,.464,.034),
               (s*.078,-2.09,.686,.039),(s*.066,-2.154,.727,.035),

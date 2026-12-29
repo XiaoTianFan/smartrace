@@ -1,4 +1,5 @@
 import {inspectionView} from '../../src/three/inspection.ts';
+import {createGhost} from '../../src/three/ghost';
 import {visibilityComparison} from './visibility.mts';
 import {regripFor} from '../../src/three/driverHands';
 import { circuitVisibility } from '../../src/three/visibility';
@@ -39,6 +40,8 @@ const compare=process.env.CHECK_VISIBILITY?visibilityComparison(environment.grou
 const camera=new T.PerspectiveCamera(59,width/height,.075,1200);
 const sun=new T.DirectionalLight('#fff0d7',2.65);
 scene.add(sun,new T.HemisphereLight('#d6e8ff','#b8aba3',1.5),car.group,environment.group);
+const ghost=process.env.GHOST_M?createGhost(car):undefined;
+if(ghost)scene.add(ghost.group);
 const sky=daylight(scene,sun,()=>{});sky.setTrack(track.id);await Promise.all(pending);
 if(process.env.TRACE_RESOURCES){
  const files=[...textureFiles,replayPath(record),'/drive/circuits/'+track.id+'.glb','/drive/models/'+vehicle.id+'.glb'];
@@ -63,10 +66,24 @@ for(const spec of specs){
  car.setPose(f.roadWheelDeg*Math.PI/180,f.steeringWheelDeg*Math.PI/180,f.sM/car.wheelRadiusM,isDriver,
    isDriver&&regripFor(lap,f));
  car.updateInstruments?.(f);
- sky.follow(pose.position,pose.forward);
+ sky.follow(pose.position,pose.forward,isDriver?'driver':mode==='chase'?'chase':'orbit');
  if(mode && !isDriver && mode!=='chase' && !Object.hasOwn(lenses,mode))throw new Error('Unknown camera '+mode);
  const orbit = mode in lenses?{...inspectionView(),...lenses[mode]}:undefined;
  adjust(pose,car,f,isDriver,+(process.env.FOV||59),!process.env.STILL,false,orbit,lap);
+ if(ghost){
+   const fraction=(Number(m)+Number(process.env.GHOST_M))/track.lengthM;
+   const lead=sampleLapAtProgress(lap,fraction-Math.floor(fraction));
+   ghost.update(lap,lead,true,process.env.FULL_GHOST?undefined:camera);
+   let triangles=0,draws=0,parts=0;
+   ghost.group.traverseVisible(o=>{
+     if(o instanceof T.Mesh){
+       triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;
+       draws++;
+       if(o.name.startsWith('Distant-'))parts++;
+     }
+   });
+   console.log('Comparison',JSON.stringify({spec,parts,triangles,draws}));
+ }
  function capture(){
    if(isDriver)car.mirrors?.render(renderer,scene,false);
    const rear=isDriver?renderer.info.render.triangles:0;
@@ -123,4 +140,5 @@ for(const spec of specs){
  console.log(target,Math.round(performance.now()-start),err,renderer.info.render.calls,renderer.info.render.triangles);
  if (err || renderer.info.programs?.some(p=>p.diagnostics?.runnable===false)) throw new Error('GLES draw failed');
 }
+ghost?.dispose();
 renderer.dispose();gl.destroy();

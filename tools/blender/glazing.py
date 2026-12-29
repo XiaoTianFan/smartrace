@@ -1,85 +1,129 @@
-"""Closed-car glass, sheet-metal roof, trim and driver cell. The curves
-meet at the same four hard points, preventing floating window pillars.
-Executed with saloon()'s belt line and roof stations."""
-def canopy(windshield,roofFront,roofRear,rearFoot,top,roofW):
+"""Cup hatch greenhouse, rear door pulls, roof vent and short spoiler."""
+def canopy():
     joint('Exterior')
-    def screen(u,v,back=False):
-        # U runs from driver's left to right, V from the sill to the roof.
-        k=-1 if back else 1
-        waist=rearFoot if back else windshield
-        brow=roofRear if back else roofFront
-        low=waist+k*(.045-.171*u**2)
-        high=brow+k*(.093-.11*u**2)
-        x=u*(mix(X*(.829 if back else .811),roofW,v)-.006*sin(pi*v))
-        y=mix(low,high,v)+k*(.038 if H else .049)*sin(pi*v)
-        z=mix((.797 if H else .754)+.015*u**2,top+.031-.055*u**2,v)+.017*sin(pi*v)
-        return V((x,y,z))
-    def side(s,t,v):
-        back=screen(s,v,True);front=screen(s,v)
-        p=back.lerp(front,t)
-        p.x+=s*(.043-.037*v)*sin(t*pi)
-        p.z+=(.008+.021*v)*sin(t*pi)
-        return p
+    # The front pane and rear hatch glass use their own inclination. The
+    # side glass, roof and pillars all meet these same edge curves.
+    def glass(u,t,back=False):
+        a=u*u
+        if back:
+            x=mix(.711,.596,t)
+            y=mix(-1.836+.212*a,-1.448+.117*a,t)-.029*sin(pi*t)
+            z=mix(.965+.031*a,1.291-.052*a,t)+.008*sin(pi*t)
+        else:
+            x=mix(.749,.617,t)
+            y=mix(1.044-.214*a,.093-.134*a,t)+.058*sin(pi*t)
+            z=mix(.874-.018*a,1.319-.061*a,t)+.053*sin(pi*t)
+        return V((u*(x-.009*sin(pi*t)),y,z))
     def roof(u,t):
-        a=screen(u,1,True);b=screen(u,1)
-        p=a.lerp(b,t)
-        p.z+=(.052-.023*u*u)*sin(t*pi)
-        p.x+=u*.006*sin(t*pi)
+        p=glass(u,1,True).lerp(glass(u,1),t)
+        p.z+=(.058-.008*u*u)*sin(pi*t)
+        p.x+=u*.018*sin(pi*t)
         return p
-    def shell(func,n,m,material,flip=False):
-        grid([[func(2*i/n-1,j/m) for i in range(n+1)] for j in range(m+1)],material,False,False,flip)
-    shell(roof,28,16,L)
-    shell(lambda u,v:roof(u,v)-V((0,0,.026)),20,8,C,True)
-    for back in [False,True]:
+    def side(s,t,v):
+        p=glass(s,v,True).lerp(glass(s,v),t)
+        p.x+=s*(.063-.049*v)*sin(pi*t)
+        p.z+=(.057*v-.042*(1-v))*sin(pi*t)
+        # The edge of the rear quarter glass rises towards the hidden pull.
+        p.z+=(1-v)*.025*exp(-((t-.165)/.14)**2)
+        return p
+    def surface(fn,m,n=28,k=15,flip=False):
+        grid([[fn(i/n,j/k) for i in range(n+1)] for j in range(k+1)],m,reverse=flip)
+    def sheet(fn,m,n=28,k=15,flip=False):
+        surface(lambda u,v:fn(2*u-1,v),m,n,k,flip)
+    sheet(roof,L,40,23)
+    sheet(lambda u,v:roof(u,v)-V((0,0,.026)),C,18,12,True)
+    for sign in both:
+        for u,d,m in [(.919,.005,B),(.93,.009,L)]:
+            tube([roof(sign*u,i/27)+V((0,0,.002)) for i in range(28)],d,m,7)
+    for back in (False,True):
         k=-1 if back else 1
-        shell(lambda u,v:screen(u,v,back),32,12,'Window',not back)
-        for t,width,m in [(0,.021,C),(1,.019,L)]:
-            tube([screen(u/16,t,back) for u in range(-16,17)],width,m,10)
-        # Painted frit and rubber seal around the base and top of the window.
-        shell(lambda u,v:screen(u,.039*v,back)+V((0,.003*k,.002)),32,2,B,not back)
-        shell(lambda u,v:screen(u,.96+.04*v,back)+V((0,.003*k,.002)),32,2,B,not back)
+        def pane(u,v):return glass(u,v,back)
+        sheet(pane,'Window',40,19,not back)
+        # Ceramic borders on the inside of the glass and rolled screen seal.
+        for v,k2 in [(0,1),(1,-1)]:
+            path=[pane(i/20,v) for i in range(-20,21)]
+            tube(path,.017,L if back or v else C,10)
+            sheet(lambda x,t:pane(x,v+k2*.054*t)+V((0,k*.004,.003)),C,36,2,not back)
         for s in both:
-            tube([screen(s,v/14,back) for v in range(15)],.046 if back else .032,L,14)
-            tube([screen(s*.95,v/14,back) for v in range(15)],.012,C,9)
+            for u,r,m in [(1,.043 if back else .033,L),(.947,.009,C)]:
+                tube([pane(s*u,i/19) for i in range(20)],r,m,12)
+            surface(lambda t,v:pane(s*(.943+.053*t),v)+V((0,k*.003,.002)),B,4,15)
+    # Continuous side glass with a sloping B pillar. Front pull handles are
+    # on the doors. The small rear pulls sit high within the black triangle.
     for s in both:
-        shell(lambda u,v:side(s,(u+1)/2,v),26,10,'Window',s<0)
-        for t,width,m in [(0,.018,L),(.043,.013,C),(1,.019,L),(.944,.014,C)]:
-            tube([side(s,i/22,t) for i in range(23)],width,m,12)
-        for rear,u,w,material in [(True,.112,.028,L),(True,.168,.014,C),(True,.304,.024,C),(False,.946,.014,C)]:
-            tube([side(s,u+.042*(i/12-.5)*(1 if rear else -1),i/12) for i in range(13)],w,material,12)
-        # Swept quarter window infill, driver's sliding vent and six flush rivets.
-        shell(lambda u,v:side(s,(u+1)*.079,v)+V((s*.008,0,0)),6,8,L,s>0)
-        x=lambda u,v:side(s,u,v)+V((s*.013,0,0))
-        if s==-1:
-            tube([x(.518,.356),x(.662,.356),x(.688,.41),x(.688,.658),x(.669,.706),x(.507,.706),x(.493,.668),x(.493,.411)],.005,C,7,3,True)
-        for j in range(6):
-            disk(x(.13+j*.143,.059),.0055,.009,M,8)
-        # Roll cage, shoulder gussets, diagonal rear bracing and section behind the seat.
-        path=[screen(s*.87,.021),screen(s*.92,.86),side(s,.802,.937),side(s,.285,.925),screen(s*.885,.823,True),screen(s*.846,.032,True)]
-        tube([p-V((s*.057,0,.024)) for p in path],.025,S,10,4)
-        rod(side(s,.31,.947)-V((s*.098,0,.012)),screen(-s*.689,.046,True),.024,S,10)
-        rod(side(s,.308,.888)-V((s*.102,0,0)),side(s,.301,0)-V((s*.1,0,.023)),.028,C,10)
-    block((0,eyey+.042,.757),(1.483,1.295,.134),B,b=.049)
-    # The top of the dashboard falls away at the edges of the bowed glass.
-    skin([(windshield-.595,0,.815,.548,.076),(windshield-.464,0,.822,.654,.077),
-          (windshield-.305,0,.823,.678,.059),(windshield-.218,0,.793,.668,.043),
-          (windshield-.153,0,.766,.586,.022)],'Alcantara',28,4,.48)
-    block((0,windshield-.449,.893),(.396,.088,.039),C,b=.016)
-    cable=roof(0,.365)
-    disk(cable,.034,.027,B,18,'z')
-    tube([(*cable,.013),(*(cable+V((0,-.086,.195))),.002)],0,C,8)
-    # Windshield streamer, lettering draped over the double curvature and compact wiper.
-    shell(lambda u,v:screen(u,.842+.158*v)+V((0,.009,.005)),32,3,C,True)
-    shell(lambda u,v:screen(u,.832+.017*v)+V((0,.009,.006)),32,2,Y,True)
-    def print_on_screen(text,center,height,material):
-        points,faces,shading=parts.setdefault(('Exterior',material),([],[],[]))
-        first=len(points)
-        label(text,(0,0,0),height,material,(0,0,0))
-        for i in range(first,len(points)):
-            x,y,z=points[i]
-            u=center-x/roofW
-            points[i]=tuple(screen(u,.912+y/(top-.76))+V((0,.014,.012)))
-    print_on_screen('S M A R T P L A Y',0,.088,'Shell')
-    print_on_screen(number,-.754,.091,Y)
-    tube([screen(x,.041+.069*(x+.54))+V((0,.009,.01)) for x in [-.54,-.385,-.216,-.075,.12,.32,.49,.61]],.009,C,8)
-    tube([screen(-.46,0),screen(-.259,.038)+V((0,.014,.013)),screen(.045,.086)+V((0,.009,.01))],.011,C,8)
+        def at(t,v,d=0):return side(s,t,v)+V((s*d,0,0))
+        surface(at,'Window',40,14,s<0)
+        rail=[at(i/39,0) for i in range(40)]
+        sill=[]
+        for q in rail:
+            y=q.y
+            sill.append([q,cpDeck(s*.898,y),cpDeck(s*.969,y),cpDeck(s*.999,y)])
+        grid(sill,L,reverse=s>0)
+        tube(rail,.011,B,9)
+        tube([p+V((s*.011,0,-.004)) for p in rail],.0036,S,7)
+        tube([at(i/34,1) for i in range(35)],.026,L,11)
+        tube([at(i/34,.959,.004) for i in range(35)],.009,C,8)
+        # Painted return from the hatch skin to the rear door's hidden pull.
+        def border(t):return .122+.11*(t-.334)**2+.061*t
+        surface(lambda u,v:at(u*border(v),v,.012),L,9,16,s<0)
+        surface(lambda u,v:at(border(v)+.086*u,v,.018),C,6,16,s<0)
+        tube([at(border(i/20)+.082,i/20,.021) for i in range(21)],.006,C,8)
+        tube([at(border(i/17),i/17,.024) for i in range(18)],.003,B,7)
+        tube([at(border(t)+.037,t,.024) for t in [.198,.262,.414,.562,.622]],.014,'Alcantara',10,4)
+        def pillar(v):return mix(.535,.645,v)
+        surface(lambda u,v:at(pillar(v)+(u-.5)*(.065+.028*v),v,.009),C,4,13,s<0)
+        tube([at(pillar(i/16),i/16,.014) for i in range(17)],.003,B,7)
+        for j in range(5):
+            disk(at(.29+.135*j,.064,.009),.0048,.009,S,10)
+        # A-pillar return to the first edge of the hood. The small reveal
+        # below the triangular side light is where the mirror is mounted.
+        surface(lambda u,v:at(.912+.088*u,v,.005),C,6,14,s<0)
+        tube([at(.912,i/14,.009) for i in range(15)],.008,C,8)
+        # Exposed pale roll cage tubes and welded rear bracing.
+        hoops=[glass(s*.9,.04),glass(s*.935,.831),at(.744,.892),at(.344,.908),
+              glass(s*.891,.82,True),glass(s*.864,.036,True)]
+        tube([p-V((s*.057,0,.025)) for p in hoops],.023,'Shell',11,4)
+        rod(at(.54,.898,-.086),at(.552,.0,-.14),.025,'Shell')
+        rod(at(.54,.889,-.084),glass(-s*.763,.02,True),.022,'Shell')
+        rod(at(.46,.03,-.106),at(.923,.282,-.089),.024,'Shell')
+        rod(at(.519,.513,-.093),at(.881,.005,-.09),.022,'Shell')
+    # Dashboard behind the exterior windshield. The inner camera uses the
+    # higher-detail dashboard with the same upper outline.
+    block((0,-.328,.778),(1.435,1.475,.073),B,b=.031)
+    skin([(.51,0,.808,.664,.087),(.625,0,.829,.699,.081),(.73,0,.854,.721,.052),
+          (.916,0,.872,.698,.026),(1.03,0,.872,.507,.014)],'Alcantara',28,4,.54)
+    # Sunstrip follows the curved windscreen instead of a rectangular plane.
+    sheet(lambda u,v:glass(u,.832+.168*v)+V((0,.008,.007)),C,40,4,True)
+    sheet(lambda u,v:glass(u,.817+.018*v)+V((0,.008,.007)),Y,40,2,True)
+    for text,mid,height,m in [('S M A R T P L A Y',0,.12,'Shell'),(number,-.77,.122,Y)]:
+        pts,faces,shade=parts.setdefault(('Exterior',m),([],[],[]))
+        start=len(pts)
+        label(text,(0,0,0),height,m,(0,0,0))
+        for i in range(start,len(pts)):
+            x,y,z=pts[i]
+            pts[i]=tuple(glass(mid-x/.633,.908+y/1.045)+V((0,.013,.013)))
+    # Narrow cooling scoop, seal and sculpted overhang on the hatch.
+    skin([(-.602,0,1.354,.057,.004),(-.496,0,1.362,.127,.013),
+          (-.364,0,1.368,.158,.026),(-.257,0,1.369,.173,.031),
+          (-.215,0,1.366,.17,.033)],C,32,5,.49)
+    ell((0,-.209,1.377),(.142,.009,.015),B,n=24,k=9,power=.52)
+    for x in [-.092,0,.092]:
+        block((x,-.206,1.377),(.006,.014,.028),S,b=.002)
+    lip=[]
+    for i in range(-22,23):
+        u=i/22
+        seat=roof(u,0)
+        lip.append([seat+V((u*.016*t,y,z+.031*u*u*t)) for y,z,t in [
+            (.098,.0,0),(.021,.023,.4),(-.12,.035,1),(-.186,.048,1),
+            (-.197,.034,1),(-.177,.005,1),(-.121,-.021,.6),(.017,-.061,0)]])
+    grid(lip,L,True,True)
+    tube([row[4] for row in lip],.006,C,8)
+    tube([row[5]-V((0,0,.005)) for row in lip[12:33]],.005,'Ruby',8)
+    # Driver and outside views share the same wiper position.
+    use('Coachwork')
+    for x in [-.49,.274]:
+        p=glass(x,0)+V((0,.008,.014))
+        disk(p,.018,.02,C,20,'z')
+        tube([p,glass(x+.12,.012)+V((0,.009,.019)),glass(x+.215,.053)+V((0,.009,.019))],.007,C,8,4)
+        tube([glass(x+.251+t*.321,.051+.029*t)+V((0,.007,.012)) for t in
+              [-1,-.66,-.33,0,.33,.67,1]],.008,C,8,4)

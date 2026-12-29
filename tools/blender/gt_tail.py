@@ -8,16 +8,17 @@ def gtTailPanel():
         fold=(1-smooth(remap(z,.196,.468)))*(1-smooth(remap(abs(x),.578,w)))
         return V((x,gtSweep(x,gtTail,z)+fold*.161-d,z))
     rows=[]
-    for j in range(25):
-        t=j/24
+    for j in range(gtSideSteps+1):
+        t=j/gtSideSteps
         row=[]
-        for i in range(-42,43):
-            u=i/42
+        for u in [-x for x in reversed(gtUs[1:])]+gtUs:
             z=gtHeight(u,gtTail)
             start=gtSill+.244*(1-smooth(remap(abs(u),.586,.942)))
-            row.append(face(u*w,mix(start,z,t)))
+            p=face(u*w,mix(start,z,t))
+            if abs(u)==1:p=gtSide(u,gtTail,p.z)
+            row.append(p if j<gtSideSteps else gtDeck(u,gtTail))
         rows.append(row)
-    grid(rows,L)
+    gtPanel(rows)
     tube([gtDeck(i/38,gtTail,.001) for i in range(-38,39)],.005,C,8)
     tube([face(i*w/40,.499+.009*(i/40)**6,.002) for i in range(-40,41)],.0028,C,7)
     for s in both:
@@ -48,7 +49,13 @@ def gtTailPanel():
     for j in [-1,0,1]:
         rod(face(-.008+.019*j,.649+.005*j,.018),face(.008+.019*j,.683+.005*j,.018),.0036,Y if j==1 else M,7)
     tube([face(.055*cos(i*pi/24),.664+.055*sin(i*pi/24),.012) for i in range(49)],.004,M,7)
-    label('S M A R T P L A Y',(0,gtTail-.004,.564),.073,P)
+    # Curve the lettering onto the return of the bumper at both ends.
+    vertices=parts.setdefault(('Exterior',P),([],[],[]))[0]
+    first=len(vertices)
+    label('S M A R T P L A Y',(0,gtTail,.564),.073,P)
+    for i in range(first,len(vertices)):
+        x,y,z=vertices[i]
+        vertices[i]=face(x,z,.0024)
     # A separate rising tunnel surface and thin, cambered vertical fences.
     def diffuserEdge(x):
         # Return the tunnel into the bumper corners. Pull the floor and

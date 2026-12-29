@@ -81,12 +81,27 @@ def occupant():
         tube([at(s*.159,.061,-.191),at(s*.201,.118,-.226),(cx+s*.21,cy+.186,steerz-.122),
               (cx+s*.159,steery-.04,steerz-.014)],.047,'Suit',14,6)
         tube([at(s*.168,.057,-.149),at(s*.222,.136,-.183),(cx+s*.232,cy+.187,steerz-.087)],.006,P,6,5)
-    # Exterior proxy stays readable at roof height. The first-person rig
-    # has individual finger joints, its own LCD, rotating buttons and sleeves.
+    # Outside the car the rim shares each wheel's silhouette and pivot.
+    # The screen stays on the car on both fixed-dash vehicles.
     joint('RimOutside',(eyex,steery,steerz),'Exterior',(radians(-13),0,0)).scale=(rimScale,)*3
-    block((0,0,0),(.243,.036,.132),C,b=.014)
+    if F:
+        block((0,0,0),(.243,.036,.132),C,b=.014)
+    elif H:
+        ring((0,0,0),.154,.018,'Alcantara',56,9,'y')
+        block((0,0,-.009),(.298,.027,.062),C,b=.011)
+        block((0,0,-.082),(.044,.024,.142),C,b=.009)
+        tube([(.154*sin(i/20),0,.154*cos(i/20)) for i in range(-6,7)],.019,Y,9)
+    else:
+        block((0,0,-.013),(.254,.035,.081),C,b=.015)
+        for s in both:
+            block((s*.11,0,.0),(.052,.036,.133),C,b=.015)
+    if not F:
+        use('Exterior')
+        block((eyex,steery+.128,steerz+(.038 if H else .066)),
+              (.206,.082,.127),C,(-.24,0,0),.016)
+        use('RimOutside')
     for s in both:
-        tube([(s*.079,0,.049),(s*.135,0,.084),(s*.154,0,.011),(s*.131,0,-.079),(s*.085,0,-.049)],.018,'Alcantara',10,6)
+        if not H:tube([(s*.079,0,.049),(s*.135,0,.084),(s*.154,0,.011),(s*.131,0,-.079),(s*.085,0,-.049)],.018,'Alcantara',10,6)
         ell((s*.155,-.017,0),(.041,.052,.062),'Leather',n=18,k=10,power=.71)
         tube([(s*.135,-.048,-.018),(s*.166,-.056,-.01),(s*.191,-.031,0)],.006,Y,8,5)
     use('Exterior')

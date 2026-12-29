@@ -11,6 +11,8 @@ export interface SolveRequest {
   initial?: {fit: VehicleLineFit; grip: number};
 }
 
+export interface SolveProgress { completed:number }
+
 // Keep one exact layout warm. A repeated edit sends only the changed settings,
 // avoiding cloning the entire centreline and rebuilding its periodic splines.
 let current: {fingerprint:string;track:TrackDefinition}|undefined;
@@ -21,7 +23,15 @@ self.onmessage=({data}:MessageEvent<SolveRequest>)=>{
   const {track}=current;
   if(initial)retainVehicleFit(track,vehicle,record.direction,initial.grip,initial.fit);
   let segments!:readonly SegmentGeometry[];
-  const lap=simulateLap(track,vehicle,record.setup,{},values=>{segments=values});
+  // A cold grip search can take more than 30 seconds under contention.
+  // Only report completed work. Fast edits still transfer just one packet.
+  let last=performance.now();
+  const lap=simulateLap(track,vehicle,record.setup,{},values=>{segments=values},completed=>{
+    const now=performance.now();
+    if(now-last<4000)return;
+    last=now;
+    self.postMessage({completed} satisfies SolveProgress);
+  });
   // Preserve all diagnostics for an unconverged simulation, which cannot
   // use the stricter on-disk publication format.
   if(!lap.diagnostics.converged){self.postMessage({lap});return}

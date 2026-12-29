@@ -52,7 +52,9 @@ def decals():
                   (s*.052,2.723,.052),(s*.009,2.919,.034)]),.004)
             paint(P,0,stripe(P,[(s*.15,1.075,.003),(s*.116,1.293,.006),
                   (s*.071,1.74,.005),(s*.059,2.297,.003)]),.002)
-            paint(P,s,letters(P,-.099*s,.46,.206,'SMARTPLAY',.056*s,.84),.004)
+            # Keep the three flashes ahead of both possible end letters
+            # even where the pod curves away under the cooling outlet.
+            paint(P,s,letters(P,-.146*s,.463,.196,'SMARTPLAY',.056*s,.79),.004)
             paint(Y,s,stripe(Y,[(-1.152,.261,.004),(-.91,.267,.031),
               (-.625,.269,.066),(-.226,.311,.051),(.165,.363,.021),(.455,.403,.003)],s),.004)
             paint(P,s,stripe(P,[(-.936,.294,.003),(-.595,.316,.007),(-.442,.326,.006),
@@ -64,7 +66,7 @@ def decals():
             paint(P,s,letters(P,-1.278*s,.555,.191,number),.003)
             paint(P,s,letters(P,1.286*s,.539,.074,'S P',0,.98),.003)
             label('SR',(s*.609,-2.326,.677),.162,P,(pi/2,0,s*pi/2))
-            label('ARC',(s*.986,2.436,.209),.075,P,(pi/2,0,s*pi/2))
+            label('ARC',(s*.986,2.446,.329),.107,P,(pi/2,0,s*pi/2))
             for k in range(3):
                 paint(Y,s,stripe(Y,[(.217+k*.044,.456,.019),(.251+k*.044,.506,.021),
                                      (.276+k*.044,.565,.005)],s),.003)
@@ -91,12 +93,12 @@ def decals():
             def panel(m,lo,hi):
                 return lambda:grid([[(s*(.058+i*.273/16),mix(lo,hi,k/12),0) for i in range(17)]
                                     for k in range(13)],m,reverse=s<0)
-            paint(P,s,panel(P,.413,.724),.005)
-            paint(B,s,panel(B,.65,.711),.009)
-            paint(Y,s,panel(Y,.418,.469),.008)
-            paint(B,s,letters(B,.192*s,.561,.294,number,0,1.005),.011)
-            paint(P,s,letters(P,.192*s,.68,.052,'S M A R T',0,1),.013)
-            paint(B,s,letters(B,.194*s,.442,.052,'PRO',0,.99),.015)
+            paint(P,s,panel(P,.413,.724),.0022)
+            paint(B,s,panel(B,.65,.711),.0041)
+            paint(Y,s,panel(Y,.418,.469),.0041)
+            paint(B,s,letters(B,.192*s,.561,.294,number,0,1.005),.0045)
+            paint(P,s,letters(P,.192*s,.68,.052,'S M A R T',0,1),.0066)
+            paint(B,s,letters(B,.194*s,.442,.052,'PRO',0,.99),.0066)
             for j in range(2):
                 m=Y if j==0 else P
                 path=[(.296,2.09,.013),(.408,1.943,.045),(.448,1.584,.124),

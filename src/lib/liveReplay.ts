@@ -4,9 +4,9 @@ import {trackOptimizationFingerprint,vehicleOptimizationFingerprint} from '../mo
 import {retainRacingApexes} from './racingApex';
 import {unpackReplay,type ReplayIdentity} from './replayFile';
 import {setupKey} from './replayLaps';
-import type {SolveRequest} from './solve.worker';
+import type {SolveRequest,SolveProgress} from './solve.worker';
 
-type WorkerResult=ArrayBuffer|{lap:LapResult};
+type WorkerResult=ArrayBuffer|{lap:LapResult}|SolveProgress;
 type WorkerFactory=()=>Worker;
 const makeWorker=()=>new Worker(new URL('./solve.worker.ts',import.meta.url),{type:'module',name:'smartplay-lap'});
 
@@ -26,7 +26,8 @@ export function createLapQueue(factory:WorkerFactory=makeWorker){
   function compute(track:TrackDefinition,vehicle:VehicleProfile,record:ReplayIdentity,stock?:LapResult){
     clearTimeout(idle);
     return new Promise<LapResult>((resolve,reject)=>{
-      const timer=setTimeout(()=>failed(new Error('Lap worker timed out')),30000);
+      const timeout=()=>failed(new Error('Lap worker stopped making progress'));
+      let timer=setTimeout(timeout,30000),completed=0;
       function cleanup(){
         clearTimeout(timer);
         if(worker)worker.onmessage=worker.onerror=worker.onmessageerror=null;
@@ -49,6 +50,15 @@ export function createLapQueue(factory:WorkerFactory=makeWorker){
               const {lap,apexes}=unpackReplay(data,track,vehicle,record);
               retainRacingApexes(track,lap,apexes);
               resolve(lap);
+            }else if(data && 'completed' in data){
+              // Ten possible line fits, geometry, path and final speed pass.
+              // Only real, bounded advances extend the inactivity deadline.
+              if(Number.isInteger(data.completed)&&data.completed>completed&&data.completed<=13){
+                completed=data.completed;
+                clearTimeout(timer);
+                timer=setTimeout(timeout,30000);
+              }
+              return;
             }else if(data?.lap?.trackId===track.id && data.lap.vehicleId===vehicle.id &&
               setupKey(data.lap.setup)===setupKey(record.setup)){
               resolve(data.lap);

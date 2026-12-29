@@ -7,14 +7,14 @@ ID=sys.argv[-1]; F=ID=='aeroFormula'; H=ID=='momentumFWD'
 w,wb,R,eyex,eyey,eyez,steery,steerz,number={
  'aeroFormula':(2.000,3.600,.360,0,.225,.843,.727,.553,'27'),
  'touringRWD':(2.049,2.630,.340,-.342,-.516,1.042,.012,.741,'64'),
- 'momentumFWD':(1.78,2.55,.319,-.311,-.318,1.226,.213,.93,'19')
+ 'momentumFWD':(1.798,2.579,.305,-.311,-.197,1.134,.334,.838,'19')
 }[ID]
 A=wb*.5;X=w/2;both=(-1,1)
 # The visual hard points remain in real-world metres. The archived
 # point-mass profiles govern lap times and are independent of the skin.
 rearR=R if F or H else .3525
-wheelWidths=(.305,.405) if F else ((.225,.225) if H else (.325,.325))
-axleWidths=(1.670,1.570) if F else ((1.531,1.531) if H else (1.719,1.696))
+wheelWidths=(.305,.405) if F else ((.200,.200) if H else (.325,.325))
+axleWidths=(1.670,1.570) if F else ((1.550,1.490) if H else (1.719,1.696))
 # The prototype had a 340 mm single-seater rim. Recess the column by 15 mm
 # and scale the hub, controls, glove and outside rim together. The intended
 # grip span is about 310 mm in the formula car and 320 mm in the saloons.
@@ -47,7 +47,7 @@ mat('Leather','29303d',.04,.79)
 mat('Ceramic','a5adb3',.33,.36)
 L='Lacquer';C='Carbon';B='Void';D='Tyre';Y='Flash';S='RaceSteel';P='Pin';M='Chrome'
 body=use('Frame')
-body['width']=w;body['wheelbase']=wb;body['radius']=R
+body['width']=1.988 if H else w;body['wheelbase']=wb;body['radius']=R
 body['rearRadius']=rearR;body['axleWidths']=list(axleWidths)
 body['wheelWidths']=list(wheelWidths)
 body['eye']=[eyex,eyez,-eyey];body['profile']=ID
@@ -61,7 +61,7 @@ def wing(x,y,z,span,chord,h,m,sweep=0,lift=0,tilt=0):
 def wheel(which,s):
     front=which=='front';idx=0 if front else 1
     ty=wheelWidths[idx];R=body['radius'] if front else rearR
-    t=ty/2;rim=.214 if H else .236
+    t=ty/2;rim=.216 if H else .236
     key=which+'-'+('left' if s<0 else 'right')
     joint(key+'-steering',(s*axleWidths[idx]*.5,A if front else -A,R))
     if F and front:
@@ -88,10 +88,8 @@ def wheel(which,s):
     joint(key+'-wheel',parent=key+'-steering')
     pos=(0,0,0)
     profile=[(-t*.89,rim-.025),(-t+.008,rim+.01),(-t,R-.057),(-t+.005,R-.029),(-t+.011,R-.013),(-t+.022,R-.005),(-t+.04,R-.001),(-t+.052,R)]
-    if H:
-        for a in [-.048,0,.048]:
-            profile.extend([(a-.004,R),(a-.002,R-.004),(a+.002,R-.004),(a+.004,R)])
-    else:profile+=[(0,R+.0005)]
+    # All three cars use dry slicks. Round the shoulder into the crown.
+    profile+=[(0,R+.0005)]
     profile+=[(t-.052,R),(t-.04,R-.001),(t-.022,R-.005),(t-.011,R-.013),(t-.005,R-.029),(t,R-.057),(t-.008,rim+.01),(t*.89,rim-.025)]
     lathe(pos,profile,D,80)
     lathe(pos,[(-t*.9,rim-.018),(-t*.85,rim),(t*.85,rim),(t*.92,rim-.01),(t*.92,rim-.022),(-t*.9,rim-.018)],C,64)
@@ -101,6 +99,11 @@ def wheel(which,s):
         ring((f*(t-.002),0,0),R-.055,.0025,Y if F else 'Ceramic',72,6)
         ring((f*(t-.004),0,0),R-.034,.0018,S,72,5)
     disk((0,0,0),rim*.78,.032,S,60)
+    # Brake bell and spindle bridge the recessed face of the rotor
+    # to the back of the hub, including on the wider rear slick.
+    if F or gt:
+        lathe(pos,[(s*d,r) for d,r in [(.009,.086),(.025,.081),
+              (t*.34,.059),(t*.46,.052),(t*.46,.035),(.009,.043)]],C,24)
     # Forged split spokes, center lock and ventilated rotor.
     for i in range(10):
         a=i*pi/5;ca,sa=cos(a),sin(a)
@@ -119,14 +122,34 @@ def wheel(which,s):
                                 (.001,-.51),(.001,.57),(-.003,1),(-.017,1.09),(-.039,.77)]])
                 grid(spoke,S,True,True,s<0)
                 tube([p[3] for p in spoke[2:]],.00125,'Chrome',5)
+            elif H:
+                # The Cup rim uses ten deep, flat forged spokes and five
+                # studs. A highlight bevel breaks up the dark face.
+                if n==1:continue
+                spoke=[]
+                for r,dx,b in [(.042,.082,.018),(.073,.079,.015),(.121,.081,.0115),
+                             (.168,.094,.010),(.196,.1,.011),(.21,.098,.014)]:
+                    spoke.append([(s*(dx+d),r*ca-sa*v*b,r*sa+ca*v*b) for d,v in
+                         [(-.031,-.87),(-.006,-1),(-.001,-.92),(0,.76),(-.004,1),(-.024,.87)]])
+                grid(spoke,C,True,True,s<0)
+                tube([p[2] for p in spoke[1:]],.0012,S,6)
             else:
                 tube([(s*(t*.6),.039*ca,.039*sa,.014),(s*(t*(.5 if F else .84)),.12*ca,.12*sa,.010),(s*(t-(.034 if F else .015)),(rim-.017)*cos(u),(rim-.017)*sin(u),.0075)],0,S if not H else 'Ceramic',8)
         for j in range(2):
             u=a+j*.27
             disk((s*.017,.155*cos(u),.155*sin(u)),.006,.003,B,8)
     disk((s*(t*.53),0,0),.067 if gt else .073,t*(.42 if gt else .77),S,25)
-    disk((s*(t if H else t-.034),0,0),.041,.036,'Brake',12)
-    disk((s*(t+.019 if H else t-.014),0,0),.024,.005,B)
+    if H:
+        disk((s*.094,0,0),.061,.012,C,30)
+        disk((s*.102,0,0),.026,.008,S,32)
+        disk((s*.106,0,0),.021,.003,B,30)
+        for j in range(5):
+            a=j*.4*pi
+            disk((s*.103,.049*cos(a),.049*sin(a)),.012,.01,B,14)
+            disk((s*.108,.049*cos(a),.049*sin(a)),.008,.012,'Brake',6)
+    else:
+        disk((s*(t-.034),0,0),.041,.036,'Brake',12)
+        disk((s*(t-.014),0,0),.024,.005,B)
     if gt:
         ring((s*.126,0,0),.044,.005,'Brake',32,7)
         ring((s*.148,0,0),.024,.003,S,28,6)
@@ -168,62 +191,30 @@ def wheel(which,s):
             if c==' ':continue
             u=(.201 if F else .17)*(i-(len(text)-1)/2)*s
             # Local type lies in the radial plane, tangential to the tyre.
-            r=R-.083
+            r=R-(.056 if H else .083)
             rot=Matrix.Rotation(-u+(pi if side<0 else 0),3,'X') @ Euler((pi/2,0,s*pi/2)).to_matrix()
-            label(c,(s*(t+.0016),side*r*sin(u),side*r*cos(u)),.083 if F else .063,'Ceramic',rot,1.46)
+            label(c,(s*(t+.0016),side*r*sin(u),side*r*cos(u)),.083 if F else (.041 if H else .063),'Ceramic',rot,1.46)
 for axle in ['front','rear']:
     for s in both:wheel(axle,s)
 joint('Coachwork')
+exec((ROOT/'tools'/'blender'/'controls.py').read_text())
 def steering():
     # Local wheel plane faces the driver. The whole assembly rotates about local Y.
     joint('Column',(eyex,steery,steerz),rot=(radians(-13),0,0)).scale=(rimScale,)*3
-    disk((0,.085,0),.064,.121,C,40,'y')
-    disk((0,.034,0),.048,.024,'Brake',32,'y')
-    joint('Steering',parent='Column')
-    block((0,.004,0),(.237,.04,.144),C,b=.023,k=6)
-    block((0,-.013,.012),(.195,.031,.125),'Alcantara',b=.022,k=6)
-    block((0,-.028,.012),(.147,.009,.092),B,b=.004)
-    # Live screen replaces this surface in Three.js.
-    joint('LCD',(0,-.033,.012),'Steering')
-    block((0,0,0),(.14,.001,.085),B,b=0)
-    use('Steering')
-    if H:
-        ring((0,0,0),.154,.018,'Alcantara',100,20,'y')
-        lathe((0,0,0),[(.019*sin(i*pi/7),.154+.019*cos(i*pi/7)) for i in range(15)],Y,12,'y',False,.128,-pi/2-.064)
-        for s in both:
-            block((s*.042,.002,-.097),(.027,.021,.102),C,(0,-s*.29,0))
+    if F:
+        disk((0,.085,0),.064,.121,C,40,'y')
+        disk((0,.034,0),.048,.024,'Brake',32,'y')
     else:
-        for s in both:
-            tube([(s*.079,.002,.055,.013),(s*.127,.001,.093,.017),(s*.154,.001,.067,.021),(s*.148,.001,.011,.019),(s*.149,.004,-.037,.019),(s*.128,.001,-.081,.019),(s*.076,.0,-.059,.012)],.019,'Alcantara',20,9)
-            tube([(s*.082,-.011,.06),(s*.116,-.014,.087),(s*.133,-.013,.09)],.005,Y,10,5)
-    for s in both:
-        block((s*.136,.037,.012),(.039,.006,.146),M,(0,s*.137,0),.003)
-        for k in range(3):
-            block((s*.136,.033,.051-k*.013),(.031,.003,.006),B,(0,s*.137,0),.001)
-        for i,(x,z) in enumerate([(.091,.054),(.113,.032),(.091,.015),(.109,-.009),(.092,-.038)]):
-            c=['ButtonRed','ButtonGreen','Yellow','Ice','Ceramic'][i if s==1 else 4-i]
-            disk((s*x,-.024,z),.013,.013,B,22,'y')
-            disk((s*x,-.034,z),.009,.008,c,21,'y')
-            ring((s*x,-.031,z),.0106,.00125,S,22,6,'y')
-            mark=(['N','+','P','L','-'] if s<0 else ['R','D','M','+','-'])[i]
-            label(mark,(s*x,-.03825,z),.0104,B)
-        for i in [-1,1]:
-            disk((s*.078,-.032,.008+i*.047),.004,.003,M,10,'y')
-            disk((s*.078,-.034,.008+i*.047),.002,.001,B,6,'y')
-    for j in [-1,0,1]:
-        x=j*.045;z=-.051
-        disk((x,-.027,z),.019,.009,'Void',36,'y')
-        disk((x,-.034,z),.013,.012,['Ice','Yellow','ButtonRed'][j+1],16,'y')
-        block((x,-.042,z),(.007,.008,.024),B,(0,j*.54,0))
-        block((x,-.046,z),(.002,.001,.019),P,(0,j*.54,0))
-        for i in range(13):
-            a=(i-6)*.391
-            block((x+.017*sin(a),-.033,z+.017*cos(a)),(.0014,.001,.003),P,(0,a,0),0)
-    for i in range(15):
-        disk(((i-7)*.0091,-.027,.066),.004,.005,'Void',14,'y')
-    for s in both:
-        label('PIT' if s<0 else 'RAD',(s*.089,-.033,.034),.008,P)
-        label('TC' if s<0 else 'BB',(s*.073,-.033,-.048),.008,P)
+        # A short splined release seats against the handwheel. The much
+        # narrower column drops under the bottom of the fixed display.
+        rod((0,.017,-.009),(0,.214,-.074),.016,S,24)
+        disk((0,.025,-.009),.033,.026,C,32,'y')
+        disk((0,.037,-.013),.031,.014,'Brake',28,'y')
+        rod((0,.045,-.016),(0,.069,-.026),.024,B,20)
+    joint('Steering',parent='Column')
+    if F:formula_wheel()
+    elif H:cup_wheel()
+    else:gt_wheel()
     race_gloves()
     footwell()
 exec((ROOT/'tools'/'blender'/'footwell.py').read_text())
@@ -233,8 +224,9 @@ if F:
     formula()
 else:
     exec((ROOT/'tools'/'blender'/'cabin.py').read_text())
-    exec((ROOT/'tools'/'blender'/'glazing.py').read_text())
     if H:
+        exec((ROOT/'tools'/'blender'/'glazing.py').read_text())
+        exec((ROOT/'tools'/'blender'/'cup_trim.py').read_text())
         exec((ROOT/'tools'/'blender'/'saloon.py').read_text())
         saloon()
     else:

@@ -6,7 +6,7 @@ import {vehicleProfiles} from '../src/model';
 import {loadVehicle} from '../src/three/vehicleAsset';
 
 const widths:Record<string,[number,number]>={
-  aeroFormula:[.305,.405],touringRWD:[.325,.325],momentumFWD:[.225,.225],
+  aeroFormula:[.305,.405],touringRWD:[.325,.325],momentumFWD:[.200,.200],
 };
 
 test('compressed tyre shells keep axle width, rolling radius and continuous tread UVs',async()=>{

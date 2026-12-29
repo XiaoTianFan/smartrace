@@ -10,9 +10,9 @@ def formula():
     skin([(.865,0,.405,.211,.229),(.976,0,.404,.211,.242),
           (1.166,0,.438,.176,.207),(1.435,0,.462,.151,.162),
           (1.73,0,.438,.128,.135),(2.002,0,.383,.121,.112),
-          (2.373,0,.312,.108,.095),(2.708,0,.234,.101,.076),
-          (2.881,0,.193,.093,.052),(2.932,0,.172,.068,.034),
-          (2.952,0,.156,.024,.023)],L,44,7,.655)
+          (2.373,0,.333,.108,.095),(2.708,0,.271,.101,.076),
+          (2.881,0,.218,.093,.056),(2.932,0,.195,.068,.036),
+          (2.952,0,.184,.024,.023)],L,44,7,.655)
     # Narrow footbox under the nose, with an air gap to the keel.
     skin([(.883,0,.286,.208,.178),(1.107,0,.312,.16,.142),
           (1.338,0,.355,.105,.11),(1.521,0,.411,.069,.051)],C,30,4,.67)
@@ -22,11 +22,33 @@ def formula():
           (-.788,0,.297,.272,.233),(-.177,0,.327,.29,.248),
           (-.043,0,.262,.292,.188),(.034,0,.223,.288,.14)],L,38,7,.67)
     floor()
+    # Curved keel joins the floor vane roots and tub. The full skin behind
+    # the driver's knees prevents daylight leaking through the undercut.
+    skin([(-.32,0,.161,.213,.098),(-.069,0,.162,.261,.103),
+          (.227,0,.149,.256,.099),(.552,0,.151,.234,.103),
+          (.895,0,.176,.193,.122),(1.111,0,.193,.137,.094),
+          (1.242,0,.256,.075,.059),(1.334,0,.306,.036,.027)],C,32,5,.62)
+    engine_cover()
+    # Ray the pickup points against the finished centre sections before
+    # fitting outboard parts. This also checks the rear gearbox shoulders.
+    from mathutils.bvhtree import BVHTree
+    verts,faces,_=parts['Coachwork',L]
+    hull=BVHTree.FromPolygons(verts,faces)
     for s in both:
         sidepod(s)
-        suspension(s)
+        suspension(s,hull)
         mirrors(s)
-    engine_cover()
+    # Locate the pressure probe on top of the crash structure. The
+    # shorter antenna is beside the service cover, outside the sightline.
+    for x,y,height in [(0,2.012,.099),(-.063,1.256,.099)]:
+        p=hull.ray_cast(V((x,y,.8)),V((0,0,-1)),.52)[0]
+        if p is None:raise ValueError('Missing top surface under sensor')
+        ell(p,(.013,.027,.007),C,n=14,k=7,power=.7)
+        tube([(*p,.0045),(p.x,p.y-.011,p.z+height*.85,.003),
+              (p.x,p.y-.014,p.z+height,.0018)],0,S if x==0 else B,9)
+        if x==0:
+            for z in [.069,height]:
+                rod(p+V((0,-.014,z)),p+V((0,.041,z)),.0028,S,9)
     aero()
     cockpit()
 
@@ -139,26 +161,66 @@ def sidepod(s):
           (s*.636,.749,.453,.011),(s*.748,.542,.438,.007),
           (s*.762,.321,.487,.003)],0,L,11,6,aspect=1.44)
 
-def suspension(s):
-    # A-arm roots, pivots and pull rods align with the actual hub centres.
+def suspension(s,hull):
+    # Chord runs fore/aft. A rounded leading edge and a thin trailing
+    # edge give each link one continuous carbon reflection.
+    def link(p,q,chord,thickness):
+        e=(q-p).normalized()
+        u=V((0,1,0));u=(u-e*e.dot(u)).normalized()
+        n=e.cross(u).normalized()
+        rows=[]
+        for t,k in [(0,1.01),(.11,1.),(.84,.83),(.962,.72),(1.,.60)]:
+            axis=p.lerp(q,t)
+            row=[]
+            for j in range(16):
+                a=TAU*j/16
+                v=.5*cos(a)
+                # Rounded nose at +Y, full depth forward of mid-chord.
+                h=sin(a)*(1+.71*v)
+                row.append(axis+k*(u*(chord*v)+n*(thickness*h)))
+            rows.append(row)
+        grid(rows,C,True,True)
+
+    def mount(y,z):
+        # Cast inwards from outside the central body. A miss means that
+        # a pickup has drifted beyond the nose or above the transmission.
+        p=hull.ray_cast(V((s*.32,y,z)),V((-s,0,0)),.286)[0]
+        if p is None or abs(p.x)<.052:
+            raise ValueError('No suspension hard point at '+str((s,y,z)))
+        return p
+
     for front in (True,False):
         y=A if front else -A
         tx=axleWidths[0 if front else 1]*.5
-        for sign in both:
-            for i,h in enumerate([.269,.497]):
-                inner=.091 if front else .106
-                p=(s*inner,y+sign*(.347 if front else .306),h+.035*sign)
-                q=(s*(tx-(.104 if front else .154)),y+sign*.048,h-.034)
-                rod(p,q,.018 if i==0 else .021,C,12)
-                mid=V(p).lerp(V(q),.944)
-                rod(mid,q,.023,S,12)
-                tube([p,V(p).lerp(V(q),.875)+V((0,.018,.005)),q],.011,C,8,3,aspect=1.64)
-        rod((s*.112,y-.322,.525),(s*(tx-.077),y+.064,.221),.016,C,12)
-        rod((s*.088,y+.156,.407),(s*(tx-.086),y+.111,.369),.011,S,12)
-        # Inboard carbon brake shroud and upright.
-        disk((s*(tx-(.157 if front else .206)),y,.36),.185,.027,C,32)
-        tube([(s*(tx-.183),y-.07,.225),(s*(tx-.184),y-.041,.41),
-              (s*(tx-.19),y+.114,.484)],.025,C,10,3)
+        end=tx-(.165 if front else .212)
+        # First pair is the lower wishbone, second pair the upper.
+        roots=(((1.337,.324),(2.074,.316)),((1.418,.526),(2.055,.441))) if front else (
+            ((-2.052,.214),(-1.487,.206)),((-2.009,.41),(-1.529,.513)))
+        for i,pair in enumerate(roots):
+            z=.238 if not i else .476
+            for sign,(py,pz) in zip(both,pair):
+                base=mount(py,pz)
+                foot=V((s*end,y+sign*.025,z))
+                start=base-V((s*.024,0,0))
+                link(start,foot,.071 if i else .057,.0115 if i else .010)
+                # A bevelled clevis at the skin, with a recessed pin.
+                ell(base,(.035,.048,.019),C,n=12,k=6,power=.74)
+                disk(base+V((s*.017,0,.016)),.006,.005,S,9,'z')
+                rod(start.lerp(foot,.939),foot,.013,S,10)
+        # Pushrod at front, pull rod and exposed drive shaft at rear.
+        spring=mount(1.595,.512) if front else mount(-1.613,.209)
+        link(spring-V((s*.018,0,0)),V((s*end,y,.238 if front else .476)),.038,.009)
+        tie=mount(1.955,.409) if front else mount(-1.683,.334)
+        link(tie-V((s*.018,0,0)),V((s*end,y+.096,.371)),.041,.008)
+        if not front:
+            rod((s*.1,y,.36),(s*end,y,.36),.021,C,14)
+        # A vertical carrier connects the two outboard ball joints. Its
+        # upper and lower ears seat against the brake bell inside the rim.
+        disk((s*end,y,.36),.178,.032,C,32)
+        for h in [.238,.476]:
+            tube([(s*(end-.014),y-.05,h),(s*(end-.024),y,h),(s*(end-.014),y+.05,h)],.017,C,10,3)
+        tube([(s*(end-.025),y,.237),(s*(end-.035),y-.007,.365),
+              (s*(end-.025),y,.478)],.019,C,10,3)
 
 def mirrors(s):
     # Pitch the 200 mm mirror inwards on a swept stay ahead of the
@@ -170,8 +232,9 @@ def mirrors(s):
           (.994,s*.53,.716,.104,.036),(1.015,s*.527,.716,.052,.018)],L,28,4,.6,skew)
     block((s*.531,.913,.711),(.222,.011,.078),B,(0,0,-s*.177),b=.005,k=4)
     block((s*.531,.905,.712),(.201,.006,.065),'Mirror',(0,0,-s*.177),b=.0025,k=3)
-    tube([(s*.412,.953,.713),(s*.438,.945,.758),(s*.611,.93,.769),
-          (s*.651,.911,.745),(s*.661,.873,.677)],.007,C,10,5)
+    tube([(s*.412,.953,.713,.007),(s*.438,.945,.758,.007),(s*.611,.93,.769,.007),
+          (s*.651,.911,.745,.007),(s*.656,.879,.696,.005),
+          (s*.625,.855,.668,.006)],.007,C,10,5)
     tube([(s*.452,1.011,.712),(s*.524,1.021,.711),(s*.608,.986,.709)],.005,Y,8,4)
 
 def engine_cover():
@@ -268,18 +331,18 @@ def cockpit():
         for x,y,z in rail[7:25:3]:
             disk((x,y,z+.018),.006,.003,M,10,'z')
             disk((x,y,z+.02),.002,.0012,B,7,'z')
-    left=[(-.226,-.065,.651),(-.265,-.022,.74),(-.286,.086,.874),
-          (-.299,.278,.936),(-.287,.466,.96),(-.228,.652,.963),
-          (-.117,.795,.953),(-.051,.859,.945)]
-    halo=left+[(0,.874,.943)]+[(-x,y,z) for x,y,z in left[::-1]]
+    left=[(-.242,-.065,.65),(-.272,-.013,.742),(-.286,.098,.874),
+          (-.299,.283,.933),(-.292,.458,.96),(-.228,.626,.963),
+          (-.117,.726,.955),(-.051,.751,.947)]
+    halo=left+[(0,.758,.943)]+[(-x,y,z) for x,y,z in left[::-1]]
     tube(halo,.027,C,24,8)
     tube([(x,y,z+.028) for x,y,z in halo[1:-1]],.004,L,11,8)
     for s in both:
-        tube([(s*.266,.049,.866),(s*.282,.228,.943),(s*.271,.478,.976),
-              (s*.185,.733,.971)],.0056,Y,10,8)
+        tube([(s*.273,.091,.874),(s*.281,.249,.936),(s*.277,.479,.975),
+              (s*.193,.665,.972)],.0056,Y,10,8)
     joint('HaloPost')
-    tube([(0,.866,.578,.027),(0,.855,.676,.0135),
-          (0,.866,.856,.014),(0,.873,.944,.031)],.017,C,20,7,aspect=.79)
+    tube([(0,.866,.587,.027),(0,.844,.676,.0135),
+          (0,.799,.855,.013),(0,.756,.944,.029)],.017,C,20,7,aspect=.79)
     skin([(.792,0,.609,.017,.013),(.857,0,.637,.035,.021),
           (.909,0,.632,.017,.011)],C,18,5,.64)
     for s in both:

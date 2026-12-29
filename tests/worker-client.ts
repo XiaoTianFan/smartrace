@@ -10,9 +10,11 @@ export class Thread {
   onerror?: (e:unknown)=>void;
   messages:SolveRequest[]=[];
   replies:number[]=[];
+  progress:number[]=[];
   constructor(){
     this.runner.on('message',data=>{
-      this.replies.push(data.byteLength);
+      if(typeof data?.completed==='number')this.progress.push(data.completed);
+      else this.replies.push(data.byteLength);
       this.onmessage?.({data});
     });
     this.runner.on('error',error=>{console.error(error);this.onerror?.({error,preventDefault(){}})});

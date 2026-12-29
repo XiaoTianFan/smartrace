@@ -46,6 +46,19 @@ test('all circuits have a keyed lighting study and switching layouts keeps only 
     }
   }
   assert.equal(styles.size,Object.keys(lighting).length);
+  const anchor=new T.Vector3(3.31,4,-17),forward=new T.Vector3(0,0,-1);
+  const shadow=sun.shadow;
+  const startProjection=shadow.camera.projectionMatrix.clone();
+  for(const [view,halfSpan,lead] of [['orbit',7,0],['chase',18,5],['driver',34,19]] as const){
+    rig.follow(anchor,forward,view);
+    const {camera:c,mapSize}=shadow;
+    assert.deepEqual([c.left,c.right,c.top,c.bottom],[-halfSpan,halfSpan,halfSpan,-halfSpan]);
+    assert.deepEqual(mapSize.toArray(),[1024,1024]);
+    assert.equal(c.projectionMatrix.elements[0],1/halfSpan);
+    assert.ok(sun.target.position.distanceTo(anchor.clone().addScaledVector(forward,lead))<1.42*halfSpan/1024);
+    assert.ok(Math.abs(shadow.normalBias-.016*halfSpan/34)<1e-10);
+  }
+  assert.ok(shadow.camera.projectionMatrix.equals(startProjection));
   rig.setTrack('yas-marina-gp');
   assert.notEqual(start,world.environment);
   rig.dispose();

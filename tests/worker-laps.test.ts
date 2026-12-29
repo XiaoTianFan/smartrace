@@ -63,3 +63,50 @@ test('a blocked worker preserves the original edited solution',async()=>{
     assert.deepEqual(lap,simulateLap(track,vehicle,edit));
   }finally{queue.close()}
 });
+
+test('a slow search keeps its worker only while completed stages advance',async context=>{
+  context.mock.timers.enable({apis:['setTimeout']});
+  let stopped=false;
+  const worker={
+    onmessage:null as null|((event:{data:unknown})=>void),
+    postMessage(){},
+    terminate(){stopped=true},
+  };
+  const queue=createLapQueue(()=>worker as unknown as Worker);
+  const send=(data:unknown)=>worker.onmessage?.({data});
+  const tick=(milliseconds:number)=>context.mock.timers.tick(milliseconds);
+  try{
+    const study=queue.forStudy(track,vehicle,stock);
+    const edit=structuredClone(stock.setup);
+    edit.global.lineBias=.027;
+    const solve=study.get(edit);
+    await Promise.resolve();
+    assert.ok(worker.onmessage);
+    tick(22000);send({completed:3});
+    tick(22000);send({completed:7});
+    tick(22000);send({completed:11});
+    tick(22000);
+    assert.equal(stopped,false);
+    const result={...stock,setup:edit};
+    send({lap:result});
+    assert.equal(await solve,result);
+    await queue.idle();
+    // Repeating a stage, a malformed counter, an out-of-order update or
+    // an impossible number of stages must not keep a stalled worker alive.
+    const held=structuredClone(stock.setup);
+    held.global.lineBias=-.017;
+    const pending=study.get(held);
+    await Promise.resolve();
+    tick(15000);send({completed:4});
+    tick(20000);
+    for(const completed of [4,3,Infinity,4.5,14])send({completed});
+    tick(9999);
+    assert.equal(stopped,false);
+    tick(1);
+    assert.equal(stopped,true);
+    assert.deepEqual((await pending).setup,held);
+  }finally{
+    queue.close();
+    context.mock.timers.reset();
+  }
+});

@@ -22,6 +22,10 @@ for(const pivot of root.listNodes()){
     const flip=model.determinant()<0;
     for(const prim of node.getMesh().listPrimitives()){
       if(/^(Pin|Flash|Chrome|Ceramic|Lamp|Mirror|Ruby|Window)$/.test(prim.getMaterial().getName()))continue;
+      // The single-seater's dished carbon skin covers the spokes and
+      // disc. The upright, hub, tyre and face already give its silhouette.
+      // Keep the open spoke pattern on both closed cars.
+      if(car==='aeroFormula'&&role.endsWith('-wheel')&&prim.getMaterial().getName()==='RaceSteel')continue;
       const offset=coords.length/3,attr=prim.getAttribute('POSITION').getArray();
       for(let i=0;i<attr.length;i+=3){
         v.fromArray(attr,i).applyMatrix4(model);

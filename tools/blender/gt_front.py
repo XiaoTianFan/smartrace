@@ -15,29 +15,33 @@ def gtMouth():
           (.639,.34),(.598,.394),(.543,.444),(.474,.48),
           (.404,.501),(.318,.512),(.191,.517),(0,.519)]
     for s in both:
-        b=spline(path,5)
+        # Follow the perimeter of the actual body. A coarser, unrelated
+        # curve here used to leave a thin daylight gap at the lamp corner.
+        boundary=[(gtFace(s*xmax*j/25,gtSill),5*j/25) for j in range(26)]
+        for j in range(1,gtSideSteps+1):
+            t=j/gtSideSteps
+            z=mix(gtSill,gtSection(gtNose)[3],t)
+            boundary.append((gtSide(s,gtNose,z),mix(5,12.8,t)))
+        boundary.extend((gtDeck(s*u,gtNose),mix(17,12.8,u)) for u in reversed(gtUs[:-1]))
+        curve=spline(path,12)
         rows=[]
         rim=[]
-        for j,(x,z) in enumerate(b):
+        for end,f in boundary:
+            j=min(len(curve)-2,int(12*f))
+            x,z=(mix(a,b,12*f-j) for a,b in zip(curve[j],curve[j+1]))
             # A bevel flares forwards slightly as the shell rolls into
             # the black surround. The aperture stays curved in plan.
-            if j<=25:
-                end=gtFace(s*xmax*j/25,gtSill)
-            elif j<=64:
-                end=gtFace(s*xmax,mix(gtSill,gtSection(gtNose)[3],(j-25)/39))
-            else:
-                end=gtDeck(s*remap(j,len(b)-1,64),gtNose)
             outside=gtFace(s*x,z)
             loop=[]
             for k in range(17):
                 t=k/16
                 v=outside.lerp(end,t)
                 v.y=gtSweep(v.x,gtNose,v.z)
-                loop.append(v)
+                loop.append(v if k<16 else end)
             rows.append(loop)
             rim.append([gtFace(s*x*u,.317+(z-.317)*u,d) for u,d in [
                  (1,.0),(.997,-.005),(.983,-.01),(.977,-.022),(.971,-.085)]])
-        grid(rows,L,reverse=s>0)
+        gtPanel(rows,reverse=s>0)
         grid([r[:3] for r in rim],L,reverse=s<0)
         grid([r[2:] for r in rim],B,reverse=s<0)
         # Back the opening with a charcoal core, then add radiator fins.
@@ -50,7 +54,8 @@ def gtMouth():
         for k in range(16):
             x=(k+.5)*.04
             h=.478-.166*(x/.645)**6
-            tube([gtFace(s*x,.157,-.067),gtFace(s*x,h,-.067)],.0024,C,5)
+            # Curve the vertical members to meet the horizontal fins.
+            tube([gtFace(s*x,mix(.157,h,j/12),-.072) for j in range(13)],.0024,C,5)
         # Long curved slats have a dark cast spine and narrow metal face.
         for i in range(6):
             x=.052+.099*i
@@ -87,7 +92,7 @@ def gtMouth():
         grid([[gtFace(s*x,.102+(.082+.127*t**4)*h,.005) for x,t in
                [(.705+.277*j/25,j/25) for j in range(26)]] for h in [0,.1,.3,.5,.7,.9,1]],B,reverse=s>0)
         # Removable front bumper seam and fasteners against the arch.
-        tube([gtFace(s*(.889+.09*j/18),.537+.009*j/18,.002) for j in range(19)],.0021,C,7)
+        tube([gtFace(s*(.889+.09*j/18),.537+.009*j/18,.004) for j in range(19)],.0017,C,7)
         for z in [.51,.56]:
             disk(gtFace(s*.943,z,.002),.006,.005,S,12,'y')
     # No production marque or sponsor graphics. Three tilted machined
@@ -103,7 +108,9 @@ def gtMouth():
     disk(gtFace(0,.548,.003),.021,.006,S,22,'y')
     disk(gtFace(0,.548,.007),.017,.005,B,22,'y')
     # Red tow point and a triangular locator on the shell.
-    ring(gtFace(.504,.361,-.006),.029,.006,'ButtonRed',22,7,'y')
+    hook=V(gtFace(.504,.361,-.006))
+    ring(hook,.029,.006,'ButtonRed',22,7,'y')
+    rod(hook+V((.029,0,0)),hook+V((.031,-.113,0)),.008,'ButtonRed',10)
     # Contoured splitter, rolled edge, thin blade and stiffening rods.
     sections=[]
     for i in range(-42,43):
@@ -147,15 +154,26 @@ def gtLamp(s):
     for j in range(3):
         x=.682+.058*j
         z=.536+.031*j
-        axis=V((s*(.392+j*.15),1,.072)).normalized()
+        axis=V((s*(.392+j*.15),1,.18)).normalized()
         start=cover(x,z,.008)
-        rod(start-axis*.006,start+axis*.007,.0247,S,18)
-        rod(start+axis*.006,start+axis*.012,.0195,M,18)
-        rod(start+axis*.012,start+axis*.014,.0145,'Glass',17)
-        rod(start+axis*.014,start+axis*.015,.009,'Lamp',14)
+        right=axis.cross(V((0,0,1))).normalized()
+        up=right.cross(axis).normalized()
+        def projector(h,r,a):
+            return start+axis*h+r*(cos(a)*right+sin(a)*up)
+        # Rolled metal bezels around the convex glass. Reflections move
+        # across the outer rings independently of the small emissive core.
+        def optic(profile,m):
+            grid([[projector(h,r,i*pi/14) for i in range(28)] for h,r in profile],
+                 m,True,False)
+        optic([(-.007,.025),(.004,.026),(.011,.023),(.013,.021),(.012,.018)],S)
+        optic([(.011,.022),(.014,.021),(.014,.0195),(.011,.018)],M)
+        optic([(.012,.018),(.015,.016),(.017,.012),(.018,.006),(.018,0)],'Glass')
+        rod(start+axis*.017,start+axis*.019,.007,'Lamp',18)
+        tube([projector(.016,.016,a*pi/18) for a in range(14,23)],.0013,'Ice',6)
     for j in range(6):
         x=.688+.026*j
         z=.478+.039*(j/5)**1.52
         p=cover(x,z,.014)
-        rod(p,p+V((s*.006,.008,0)),.0069,'Lamp',9)
+        rod(p,p+V((s*.006,.008,0)),.01,S,10)
+        rod(p+V((s*.006,.008,0)),p+V((s*.008,.011,0)),.006,'Lamp',10)
     tube(path([(.623,.53),(.676,.566),(.73,.598),(.771,.616)],.018),.0022,M,8)

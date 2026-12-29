@@ -9,6 +9,10 @@ import {vehicleProfiles} from '../src/model';
 import {loadVehicle} from '../src/three/vehicleAsset';
 
 const reference = {
+  momentumFWD: {
+    axle:2579, front:2119.5, tail:1930.5, width:1988, height:1400, frontTyre:610, rearTyre:610,
+    frontTrack:1550, rearTrack:1490, minBody:60,
+  },
   aeroFormula: {
     axle:3600, front:2997, tail:2565, width:2000, height:1142, frontTyre:720, rearTyre:720,
     frontTrack:1670, rearTrack:1570, minBody:18,
@@ -68,8 +72,8 @@ for(const profile of vehicleProfiles){
       const full=measure(visible);
       assert.ok(full.min.y>=-.002,'geometry below road');
       assert.ok(body.min.y>.018,'body below ride height');
-      if(!(profile.id in reference))return;
       const ref=reference[profile.id as keyof typeof reference];
+      assert.ok(ref,'missing car dimensions for '+profile.id);
       assert.ok(body.min.y*1000>=ref.minBody,'body below expected clearance');
       const [fl,fr,rl,rr]=boxes.map(b=>b.getCenter(new Vector3()));
       check((rl.z-fl.z)*1000,ref.axle,'left wheelbase');
@@ -98,11 +102,22 @@ for(const profile of vehicleProfiles){
           const hit=ray.intersectObjects(visible,false)[0];
           assert.ok(hit?.object.name.match(/-(Lacquer|Flash|Pin)$/),'bonnet pierced by '+hit?.object.name);
         }
-      }else{
+      }else if(profile.id==='aeroFormula'){
         const halo=measure(visible.filter(m=>m.name==='HaloPost-Carbon'));
-        assert.ok(halo.max.z<-.78 && halo.min.y>.54 && halo.max.y<.99);
+        check(-halo.min.z*1000,909,'front of halo mount');
+        check(-halo.max.z*1000,736,'aft edge of swept centre post');
+        assert.ok(halo.min.y>.54 && halo.max.y<.99);
         const frontWing=measure(visible.filter(m=>m.name==='Coachwork-Carbon'));
         check(frontWing.getSize(new Vector3()).x*1000,2000,'front wing span',3);
+      }else{
+        const glass=measure(visible.filter(m=>m.name==='Exterior-Window'));
+        check(glass.max.y*1000,1319,'windscreen header');
+        check(glass.min.y*1000,856,'windscreen foot');
+        const shell=measure(visible.filter(m=>m.name==='Exterior-Lacquer'));
+        check(shell.max.y*1000,1364,'roof skin');
+        check(shell.getSize(new Vector3()).x*1000,1798,'shoulder width',4);
+        const wingMirrors=measure(visible.filter(m=>m.name==='Coachwork-Mirror'));
+        check(wingMirrors.getCenter(new Vector3()).y*1000,946,'centre of mirror glass');
       }
     }finally{
       car.dispose();

@@ -12,7 +12,7 @@ export function lightFor(id:string) {
   return Object.hasOwn(lighting,venue)?lighting[venue as keyof typeof lighting]:lighting.indy;
 }
 
-const extent=34, resolution=1024, texel=extent*2/resolution;
+const extent=34, resolution=1024;
 export function daylight(scene:T.Scene,sun:T.DirectionalLight,refresh:()=>void){
   let current='',track='',sky:T.Texture|undefined,env:T.Texture|undefined;
   const direction=new T.Vector3(),u=new T.Vector3(),v=new T.Vector3();
@@ -64,10 +64,21 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,refresh:()=>void){
       if(ambient)ambient.intensity=style.fill;
       sun.color.set('#'+style.sun);sun.intensity=style.power;
     },
-    follow(position:T.Vector3,forward:T.Vector3){
+    follow(position:T.Vector3,forward:T.Vector3,view:'driver'|'chase'|'orbit'='driver'){
+      // The ground has a baked field beyond the shadow footprint. Use
+      // the same 1024px depth buffer for the close inspection camera.
+      const span=view==='orbit'?7:view==='chase'?18:extent;
+      const texel=span*2/resolution;
+      const camera=sun.shadow.camera;
+      if(camera.right!==span){
+        Object.assign(camera,{left:-span,right:span,top:span,bottom:-span});
+        camera.updateProjectionMatrix();
+        sun.shadow.normalBias=.016*(span/extent);
+        sun.shadow.bias=-.00016*(span/extent);
+      }
       // Move in shadow texels. Subpixel drift on fences and pit-building
       // silhouettes otherwise flickers even on a straight with no steering.
-      const center=sun.target.position.copy(position).addScaledVector(forward,19);
+      const center=sun.target.position.copy(position).addScaledVector(forward,view==='orbit'?0:view==='chase'?5:19);
       const x=center.dot(u),y=center.dot(v);
       center.addScaledVector(u,Math.round(x/texel)*texel-x);
       center.addScaledVector(v,Math.round(y/texel)*texel-y);

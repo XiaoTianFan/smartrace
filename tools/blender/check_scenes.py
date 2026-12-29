@@ -28,6 +28,11 @@ for name in files(root/'models','vehicleId','models'):
         assert all(math.isfinite(v) for v in scene.camera.location)
     for ob in ['Steering','Column','RimOutside','LCD','Gloves','HandL','HandR','SleeveL','SleeveR','Coachwork','Exterior','Interior']:
         assert ob in b.data.objects,ob
+    lcd=b.data.objects['LCD']
+    assert lcd.parent.name==('Steering' if name=='aeroFormula' else 'DashLeds')
+    if name!='aeroFormula':
+        assert lcd.parent.parent.name=='Interior'
+        assert all(abs(a-v*lcd.scale.x)<.00001 for a,v in zip(lcd.parent['panel'],(.070,.0425)))
     for side in ['L','R']:
         sleeve=b.data.objects['Sleeve'+side]
         assert len(sleeve['wrist'])==3 and sleeve['length']>0

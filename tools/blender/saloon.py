@@ -1,132 +1,168 @@
-"""Short-wheelbase hatchback, with separate closed-cockpit trim."""
+"""Five-door cup car. All dimensions in metres relative to axle midpoint.
+The sill, bumper ends and wheel openings share the same section functions.
+"""
+from bisect import bisect_left
+from functools import lru_cache
+
+cpFront=A+.830
+cpRear=-A-.641
+cpSill=.106
+cpRad=.342
+# Y, half beam, deck centre, shoulder height, waist crease. The C-pillar
+# lands above the rear axle and the short bonnet falls rapidly to the grille.
+cpStations=[
+    (cpRear,.846,.921,.874,.784),(-1.817,.875,.960,.942,.813),
+    (-1.613,.887,.982,.973,.857),(-1.365,.898,.989,.991,.885),
+    (-1.101,.891,.968,.967,.877),(-.87,.875,.933,.922,.831),
+    (-.517,.864,.917,.892,.781),(-.131,.861,.898,.868,.743),
+    (.202,.864,.872,.851,.719),(.522,.874,.853,.838,.707),
+    (.788,.887,.857,.827,.701),(.965,.892,.869,.817,.696),
+    (1.156,.898,.855,.805,.697),(1.363,.897,.825,.787,.691),
+    (1.587,.887,.783,.753,.671),(1.824,.877,.722,.708,.638),
+    (1.976,.868,.673,.681,.605),(2.066,.860,.639,.666,.576),
+    (cpFront,.854,.613,.646,.55)]
+cpLoft=spline(cpStations,9)
+cpLevels=[p[0] for p in cpLoft]
+@lru_cache(maxsize=3072)
+def cpSection(y):
+    j=max(1,min(len(cpLoft)-1,bisect_left(cpLevels,y)))
+    a,b=cpLoft[j-1:j+1]
+    return tuple(mix(p,q,remap(y,a[0],b[0])) for p,q in zip(a[1:],b[1:]))
+
+def cpSweep(t,y,z):
+    u=abs(t)
+    if y>1.705:
+        # The soft curvature in plan tightens just outside the lamp.
+        roll=.044*smooth(remap(z,.41,.65))+.042*smooth(remap(z,.27,.105))
+        roll+=.017*(1-smooth(remap(z,.406,.498)))
+        return y-(.134*u*u+.074*u**5+.157*u**13+roll*(1-.91*u**6))*remap(y,1.705,cpFront)
+    if y<-1.662:
+        roll=.068*smooth(remap(z,.487,.931))+.070*smooth(remap(z,.275,.101))
+        roll+=.016*(1-smooth(remap(z,.344,.412)))
+        return y+(.089*u*u+.048*u**5+.11*u**13+roll*(1-.90*u**6))*remap(y,-1.662,cpRear)
+    return y
+
+def cpDeck(u,y):
+    b,h,sh,_=cpSection(y)
+    t=abs(u)
+    z=mix(h-.027*t*t,sh+.039,smooth(remap(t,.46,.79)))
+    z-=.017*exp(-((t-.608)/.11)**2)*smooth(remap(y,.955,1.471))
+    z=mix(z,sh,1-sqrt(max(0,1-remap(t,.807,1)**2)))
+    return V((u*b,cpSweep(t,y,z),z))
+
+def cpArch(y):
+    d=abs(abs(y)-A)
+    if d<cpRad:return R+sqrt(max(0,cpRad**2-d*d))
+    return mix(R,cpSill,smooth(remap(d,cpRad,cpRad+.049)))
+
+def cpTuck(y,z):
+    # The valances roll under towards the road. Preserve tyre clearance.
+    nose=smooth(remap(y,1.668,1.984))
+    rear=smooth(remap(y,-1.693,-1.85))
+    under=1-smooth(remap(z,.055,.342))
+    return (nose+rear)*(.05*under+.012*sin(pi*remap(z,.338,.637))**2)
+
+def cpSide(s,y,z,d=0):
+    b,_,sh,crease=cpSection(y)
+    arc=exp(-((abs(y)-A)/.472)**4)
+    fold=smooth(remap(y,-1.52,-.652))*smooth(remap(y,1.226,.735))
+    a=remap(z,cpArch(y),sh)
+    # Two subtle changes of curvature catch the light along both doors.
+    r=.028*fold*exp(-((z-.35)/.126)**2)+.007*fold*exp(-((z-crease+.03)/.052)**2)
+    r+=.012*(1-arc)*exp(-((z-.165)/.064)**2)
+    b-=r*min(1,11*a)*min(1,12*(1-a))
+    b-=.018*(1-arc)*sin(pi*a*.91)**2
+    b-=.007*arc*sin(pi*a)**2
+    return V((s*(b+d-cpTuck(y,z)),cpSweep(1,y,z),z))
+
+def cpSeam(s,points,r=.0032,m=B,d=.0022):
+    tube([cpSide(s,y,z,d) for y,z in spline(points,8)],r,m,7)
+
 def saloon():
-    nose=A+(.826);tail=-A-(.692)
-    sill=.105
-    # Body stations control front taper, shoulder, belt line and surface crown.
-    stations=[(tail,.802,.797,.761),(tail+.123,.863,.846,.803),(-1.21,.886,.839,.807),(-.61,.842,.828,.804),(.28,.832,.852,.787),(.75,.856,.821,.767),(1.31,.887,.773,.706),(1.78,.859,.69,.64),(nose-.059,.793,.599,.597),(nose,.687,.541,.554)]
-    def query(y):
-        for j in range(1,len(stations)):
-            a,b=stations[j-1],stations[j]
-            if b[0]>=y:
-                t=remap(y,a[0],b[0]);aa=stations[max(0,j-2)];bb=stations[min(j+1,len(stations)-1)]
-                return tuple(a[q]+t*(b[q]-a[q])+t*(1-t)*.5*((a[q]-aa[q]-(b[q]-a[q]))*(1-t)-(bb[q]-b[q]-(b[q]-a[q]))*t) for q in [1,2,3])
-        return stations[-1][1:]
-    rr=R+.046
-    # Skins are cut around actual wheel paths. The underside follows the seal.
-    ys=sorted(set([mix(tail,nose,i/110) for i in range(111)]+[q*A+rr*sin(j*pi/60) for q in both for j in range(-30,31)]))
+    ys=sorted(set([round(mix(cpRear,cpFront,i/121),7) for i in range(1,121)]+[cpRear,cpFront,.944,1.046,-1.838]+
+               [k*A+cpRad*sin(i*pi/56) for i in range(-28,29) for k in both]+
+               [k*A+sign*(cpRad+.007*i) for i in range(1,8) for sign in both for k in both]))
+    # Left and right skins share exact row boundaries with both bumpers.
     for s in both:
-        rows=[];inner=[]
-        for y in ys:
-            w0,sh,crown=query(y);e=abs(abs(y)-A)
-            arch=R+sqrt(max(0,rr*rr-e*e)) if e<=rr else mix(R,sill,smooth(remap(e,rr,rr+.061)))
-            sh=max(sh,arch+.05)
-            arc=exp(-((e/.51)**4))
-            widths=[(.0,crown),(.24,crown-.005),(.459,crown-.018),(.598,crown+.3*(sh-crown)),(.711,sh-.023),(.825,sh+.012),(.904,sh+.006),(.961,sh-.024),(.985,sh-.041),(.996,mix(arch,sh,.741)),(1,mix(arch,sh,.64)),(.985,mix(arch,sh,.52)),(.966,mix(arch,sh,.28)),(.975,arch+.038),(.998,arch+.012),(.997,arch),(.953,arch-.002)]
-            rows.append([(s*w0*x,y,z) for x,z in widths])
-            inner.append([(s*w0*.953,y,arch-.002),(s*(w0-.305),y,arch-.033)])
-        # Keep the front clip visible from inside without a painted surface
-        # spanning the footwell and intersecting the driver's knees.
-        joint('Exterior')
-        grid(rows,L,reverse=s<0)
-        # Close the full outline at each end. The sculpted bumpers, lights
-        # and intake overlap these caps, including the raised hatch belt line.
-        for end,k in [(rows[0],-1),(rows[-1],1)]:
-            pts=[*end,(0,end[0][1],sill-.002)]
-            face=list(range(len(pts)))
-            mesh(pts,[face if k==s else face[::-1]],L,False)
-        joint('Interior')
-        grid([row for row in rows if row[0][1]>(.70)],L,reverse=s<0)
-        use('Coachwork')
-        grid(inner,B,reverse=s>0)
-        for ax in both:
-            points=[]
-            for j in range(47):
-                a=pi*j/46
-                y=ax*A+rr*cos(a)
-                points.append((s*query(y)[0],y,R+rr*sin(a)+.012))
-            tube(points,.011,C,9)
-            for a in [-1.2,-.71,-.32,0,.32,.71,1.2]:
-                y=ax*A+rr*sin(a);z=R+rr*cos(a)
-                disk((s*(query(y)[0]+.006),y,z+.018),.008,.007,S,8)
-        y1=-A+rr+.075;y2=A-rr-.075
-        block((s*(X-.08),0,.108),(.192,y2-y1+.046,.072),C,b=.024)
-        tube([(s*(X+.001),y1,.13),(s*(X+.013),0,.097),(s*(X+.004),y2,.122)],.012,Y,8,8)
-        # Recessed doors, sill inlets and rear brake intake.
-        for y in [-.812,.426]:
-            tube([(s*query(y)[0]*.963,y,.735),(s*query(y)[0]*.994,y,.581),(s*query(y-.012)[0]*.981,y-.012,.446),(s*query(y-.032)[0]*.975,y-.032,.211)],.004,B,7,4)
-        y=-.621;block((s*(query(y)[0]*.99),y,.669),(.026,.171,.033),C,b=.012)
-        # Engine lid louvers, inner flow vanes and hood latches.
-        for j in range(6):
-            y=A+.135-.047*j;z=query(y)[2]
-            block((s*(.363),y,z-.007),(.188,.031,.017),C,(.11,s*.034,0),.005)
-        tube([(s*(query(y)[0]*.586),y,query(y)[2]+.33*(query(y)[1]-query(y)[2])+.004) for y in [mix(.74,nose-.14,i/31) for i in range(32)]],.003,C,7)
-        for y in [.89,nose-.278]:
-            disk((s*.259,y,query(y)[2]+.002),.026,.007,S,16,'z')
-    block((0,0,.119),(X*1.17,wb+.874,.095),B,b=.035)
-    # Rounded front fascia with contoured headlight bezels, individual DRL projectors,
-    # deep radiator grilles and a thin splitter.
-    skin([(nose-.401,0,.326,X*.87,.209),(nose-.225,0,.316,X*.943,.228),(nose-.037,0,.314,X*.849,.196),(nose+.005,0,.303,X*.737,.173)],L,52,5,.41)
-    skin([(nose-.565,0,.091,X*.984,.039),(nose-.165,0,.081,X*1.01,.032),(nose+.052,0,.08,X*.913,.027),(nose+.143,0,.074,X*.45,.026)],C,32,4,.32)
-    ell((0,nose+.008,.302),(.492,.043,.154),B,n=36,k=16,power=.46)
-    tube([(.495*sgn(cos(a*pi/32),.49),nose+.039,.304+.156*sgn(sin(a*pi/32),.49)) for a in range(64)],.008,C,9,1,True)
-    for i in range(-10,11):
-        block((0,nose+.055,.30+i*.011),(.862,.007,.004),S,b=0)
-    for s in both:
-        ell((s*.658,nose-.031,.236),(.161,.055,.113),B,power=.54)
-        for j in range(3):block((s*.656,nose+.017,.172+.061*j),(.25,.023,.014),C,(0,s*.066,0),.003)
-        # Projector lenses sit inside a swept band that turns up over the fender.
-        points=[(.449,.034,.048,.006),(.491,.003,.069,.039),(.563,.004,.078,.056),(.661,.012,.081,.067),(.744,.065,.11,.053),(.806,.159,.14,.034),(.842,.24,.161,.007)]
         rows=[]
-        for x,d,z,h in spline(points,6):
-            rows.append([(s*x,nose+.027-d-.054*(1-cos(a*pi/15))-.048*sin(a*pi/15),.43+z+h*sin(a*pi/15)) for a in range(30)])
-        grid(rows,'Glass',True,True,s<0)
-        for j in range(3):
-            x,d,z,h=points[2+j]
-            disk((s*x,nose+.024-d,.421+z),.025,.021,S,24,'y')
-            disk((s*x,nose+.035-d,.421+z),.016,.006,'Lamp',21,'y')
-        tube([(s*x,nose+.013-d,.43+z+.47*h) for x,d,z,h in points[1:-1]],.007,'Lamp',10,6)
-        for j in range(2):
-            block((s*(X-.041),nose-.237,.206+j*.112),(.089,.333,.017),C,(-.182,0,s*.104),.003)
-    # Wide rear haunches, rear valance, floating lamps, rainlight and split exhaust.
-    skin([(tail-.018,0,.443,X*.79,.221),(tail+.071,0,.434,X*.94,.255),(tail+.21,0,.405,X*.96,.242),(tail+.42,0,.371,X*.89,.215)],L,40,6,.31)
-    block((0,tail-.005,.236),(X*1.69,.186,.231),C,b=.063)
-    block((0,tail-.088,.171),(X*1.44,.171,.146),B,b=.026)
-    block((0,tail-.17,.121),(X*1.49,.314,.022),C,(.107,0,0),.01)
-    block((0,tail-.083,.335),(1.216,.04,.025),B,b=.008)
-    for n in range(-4,5):block((n*.14,tail-.082,.155),(.016,.471,.144),C,(.14,0,0))
-    block((0,tail-.113,.317),(.119,.022,.065),'Ruby')
-    for s in both:
-        block((s*X*.623,tail-.022,.645),(.43,.085,.124),'Glass',(0,-s*.083,-s*.081),.039,5)
-        for j in range(2):
-            tube([(s*x,tail-.073+(x-.5)*.06,(.61)+.051*j+(x-.36)*.092) for x in [.395,.457,.655,.764]],.014,'Ruby',12,4)
-        lathe((s*.716,tail-.132,.253),[(-.05,.059),(-.052,.071),(.205,.071),(.205,.059)],M,36,'y')
-        disk((s*.716,tail-.14,.253),.06,.016,B,24,'y')
-    label('S M A R T P L A Y',(0,tail-.03,.565),.059,P)
-    block((0,tail-.039,.421),(.401,.012,.092),B,b=.005)
-    label('CIRCUIT   LAB',(0,tail-.047,.423),.052,'Shell')
-    for s in both:
-        rod((s*.169,tail-.142,.18),(s*.291,tail-.257,.127),.011,S,8)
-    for x in [.284,.304,.324]:
-        block((x,tail-.036,.454),(.011,.012,.084),Y,(0,.235,0),.003)
-    # Wrap-around cabin. Separate exterior glass avoids looking through a second opaque shell.
-    windshield=.921
-    roofFront=.162;roofRear=-1.421
-    rearFoot=-1.832
-    top=1.382
-    roofW=X*(.794)
-    canopy(windshield,roofFront,roofRear,rearFoot,top,roofW)
-    # Big rear aerofoil. Uprights carry straight into the deck.
-    use('Coachwork')
-    wingZ=1.314;wingY=tail-.032
-    for s in both:
-        base=(s*.514,roofRear-.031,top-.017)
-        tube([base,(s*.511,roofRear-.242,top+.03),(s*.509,wingY+.107,wingZ+.04),(s*.508,wingY,wingZ)],.035,C,10,5,aspect=.41)
-        block((s*(X-.072),wingY,wingZ-.021),(.025,.333,.222),L,(.16,0,0),.011)
-        block((s*(X-.072),wingY,wingZ+.079),(.03,.331,.027),Y,(.16,0,0))
-        tube([(s*(X*.737),.301,.81),(s*(X*.96),.238,.886),(s*(X+.027),.196,.933)],.026,C,10,5)
-        ell((s*(X+.034),.227,.949),(.137,.11,.072),L,power=.76)
-        block((s*(X+.033),.121,.945),(.229,.03,.102),C,(0,0,-s*.208),.013)
-        block((s*(X+.029),.104,.945),(.208,.009,.084),'Mirror',(0,0,-s*.208),.004)
-    wing(0,wingY,wingZ,2*X-.14,.283,.028,C,0,.013,-.029)
-    wing(0,wingY-.109,wingZ+.041,2*X-.14,.066,.012,Y)
-    closed_interior(windshield)
+        for y in ys:
+            lower=cpArch(y)
+            sh=cpSection(y)[2]
+            row=[cpDeck(s*sin(i*pi/46),y) for i in range(24)]
+            row.extend(cpSide(s,y,mix(sh,lower,j/22)) for j in range(1,23))
+            rows.append(row)
+        joint('Exterior')
+        grid([row[16:] for row in rows],L,reverse=s<0)
+        # Separate the parcel shelf, plenum and dash from the painted skin.
+        # No deck panel passes through the driver or the interior.
+        for lo,hi in [(cpRear,-1.838),(1.046,cpFront)]:
+            grid([row[:17] for y,row in zip(ys,rows) if lo<=y<=hi],L,reverse=s<0)
+        for lo,hi,crown,end in [(-1.838,-.86,-1.79,-1.556),(.721,1.046,1.046,.864)]:
+            # Return the hood and parcel shelf to the curve of the glass.
+            # Following the lower gasket removes the dark corner patches.
+            def collar(t,inner):
+                row=[]
+                for j in range(17):
+                    u=sin(j*pi/46)
+                    split=mix(crown,end,(u/.89)**2)
+                    y=mix(lo,split,t) if inner else mix(split,hi,t)
+                    row.append(cpDeck(s*u,y))
+                return row
+            grid([collar(j/11,True) for j in range(12)],B if lo>0 else L,reverse=s<0)
+            grid([collar(j/11,False) for j in range(12)],L if lo>0 else B,reverse=s<0)
+        joint('Interior')
+        grid([row for row in rows if row[0].y>=.944],L,reverse=s<0)
+        use('Coachwork')
+        # A rolled outer lip, dark inner return and contoured wheel wells.
+        for sign in both:
+            lip=[];liner=[]
+            for y in ys:
+                if abs(y-sign*A)>cpRad+.051:continue
+                z=cpArch(y)
+                h=smooth(remap(z,.104,.205))
+                p=cpSide(s,y,z+.001)
+                lip.append([cpSide(s,y,z+dz*h+.0003,b*h)
+                            for b,dz in [(-.006,.0),(.002,.002),(.004,.007),(.001,.017),(-.001,.031)]])
+                liner.append([p,p-V((s*.039,0,.001)),p-V((s*.203,0,.007)),p-V((s*.268,0,.034))])
+            grid(lip,L,reverse=s>0)
+            grid(liner,B,reverse=s<0)
+        # Lower rocker and shallow black door trim run between the arches.
+        ends=(-A+cpRad+.049,A-cpRad-.049)
+        grid([[cpSide(s,y,z,d) for z,d in [(.162,-.002),(.139,.006),(.096,.003),
+                 (.091,-.013),(.095,-.135)]] for y in [mix(*ends,i/51) for i in range(52)]],L,reverse=s<0)
+        trim=[(-.85,.252,.003),(-.723,.223,.034),(-.466,.215,.033),
+              (.225,.219,.026),(.676,.205,.015),(.888,.184,.001)]
+        band=spline(trim,8)
+        grid([[cpSide(s,y,h+v*r,.004+.003*(1-v*v)) for v in [-1,-.56,0,.76,1]]
+              for y,h,r in band],C,reverse=s>0)
+        tube([cpSide(s,y,h+r,.006) for y,h,r in band],.002,S,6)
+        # Door reveals follow the pressed shell up to the curved waistline.
+        for line in [[(.892,.149),(.899,.273),(.868,.545),(.832,.773),(.810,.82)],
+                     [(-.165,.142),(-.181,.31),(-.222,.612),(-.31,.875)],
+                     [(-.735,.148),(-.834,.248),(-1.005,.497),(-1.196,.688),(-1.235,.814),(-1.166,.958)]]:
+            cpSeam(s,line,.0025)
+        cpSeam(s,[(-.725,.152),(-.296,.146),(.28,.144),(.874,.149)],.0026)
+        cpSeam(s,[(1.717,.587),(1.772,.572),(1.845,.569)],.0025)
+        cpSeam(s,[(-1.649,.692),(-1.724,.687),(-1.873,.677)],.0025)
+        cpSeam(s,[(-1.474,.824),(-1.126,.841),(-.684,.795),(-.183,.736),(.479,.708),(.864,.682)],.0018,L,.003)
+        # Front pull handle and its inset. Rear pulls sit in the quarter glass.
+        p=cpSide(s,-.097,.706)
+        ell(p,(.007,.123,.035),C,n=28,k=9,power=.86)
+        ell(p+V((s*.012,0,.007)),(.022,.116,.021),L,n=30,k=8,power=.51)
+        disk(p+V((s*.032,-.074,.005)),.005,.005,B,12)
+        # Hood parting lines, flush bonnet catches and tiny wing repeater.
+        for t in [.66,.669]:
+            path=[cpDeck(s*mix(t+.087,t,j/44),mix(1.036,cpFront-.02,j/44)) for j in range(45)]
+            tube([p+V((0,0,.001)) for p in path],.0022,B if t==.66 else L,6)
+        p=cpDeck(s*.57,1.712)
+        disk(p,.022,.008,C,24,'z')
+        ring(p+V((0,0,.004)),.016,.0017,M,20,6,'z')
+        block(p+V((0,0,.005)),(.015,.006,.006),S,b=.001)
+        p=cpSide(s,.949,.715,.004)
+        ell(p,(.006,.061,.016),S,n=18,k=8)
+        ell(p+V((s*.005,0,.002)),(.004,.053,.007),P,n=18,k=7)
+    block((0,0,.107),(1.416,3.535,.044),B,b=.017)
+    cupEnds()
+    canopy()
+    cupMirrors()
+    closed_interior(.969)

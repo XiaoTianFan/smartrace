@@ -393,7 +393,7 @@ function fittedCurvature(points: PathPoint[], i: number): number {
   return denominator > 1e-10 ? 2 * (x[1] * y[2] - y[1] * x[2]) / denominator : 0;
 }
 
-function buildPath(geometry: OrientedTrackGeometry, vehicle: VehicleProfile, setup: LineSetup, options: SimulationOptions, shape: LineShape = DEFAULT_LINE_SHAPE): { points: PathPoint[]; clearance: number } {
+function buildPath(geometry: OrientedTrackGeometry, vehicle: VehicleProfile, setup: LineSetup, options: SimulationOptions, shape: LineShape = DEFAULT_LINE_SHAPE): { points: PathPoint[]; clearance: number; pathCurve: PeriodicPath } {
   const margin = options.marginM ?? .25;
   const legacy=options.curvatureMode==='legacy-fitted';
   const anchors = makeAnchors(geometry, setup, shape), n = geometry.samples.length, L = geometry.lengthM;
@@ -448,7 +448,7 @@ function buildPath(geometry: OrientedTrackGeometry, vehicle: VehicleProfile, set
     }
   }
   if(legacy)for(let i=0;i<n;i++)points[i].curvatureEnvelope=Math.abs(points[i].curvature)>=Math.abs(points[(i+1)%n].curvature)?points[i].curvature:points[(i+1)%n].curvature;
-  return { points, clearance };
+  return { points, clearance, pathCurve };
 }
 
 function localGeometry(p: PathPoint): SegmentGeometry {
@@ -618,7 +618,8 @@ export function retainVehicleFit(track: TrackDefinition, vehicle: VehicleProfile
  * a local edit local and makes brake/throttle comparisons retain identical geometry.
  * This is an initialization within a narrow family, not a global minimum-time solution.
  */
-function fitVehicleLine(track: TrackDefinition, vehicle: VehicleProfile, direction: TravelDirection, mu: number, options: SimulationOptions): VehicleLineFit | undefined {
+function fitVehicleLine(track: TrackDefinition, vehicle: VehicleProfile, direction: TravelDirection, mu: number, options: SimulationOptions,
+    onProgress?:(completed:number)=>void): VehicleLineFit | undefined {
   if (!track.corners.length || !hasAxleParameters(vehicle)) return undefined;
   const {cache,key}=fitCache(track,vehicle,direction,mu,options);
   const cached = cache.get(key);
@@ -635,6 +636,7 @@ function fitVehicleLine(track: TrackDefinition, vehicle: VehicleProfile, directi
       ? points.reduce((sum, p, i) => sum + 2 * p.ds / (solution.speeds[i] + solution.speeds[(i + 1) % points.length]), 0) : Infinity;
     if (index === 0) reference = time;
     if (time < best - .0001) { best = time; selected = shape; }
+    onProgress?.(index+1);
   }
   if (!Number.isFinite(best) || !Number.isFinite(reference)) return undefined;
   const result: VehicleLineFit = {method:'bounded-vehicle-time-search',...selected,candidateCount:shapes.length,searchSpacingM:4,referenceLapTimeS:reference,selectedLapTimeS:best};
@@ -669,14 +671,18 @@ export function solvedSample(p: SolvedPoint, vehicle: VehicleProfile, mu: number
 }
 
 export function simulateLap(track: TrackDefinition, vehicle: VehicleProfile, setup: LineSetup, options: SimulationOptions = {},
-    captureSegments?: (segments: readonly SegmentGeometry[]) => void): LapResult {
+    captureSegments?: (segments: readonly SegmentGeometry[]) => void,
+    onProgress?:(completed:number)=>void): LapResult {
   validateVehicle(vehicle);
   const steeringModel = resolveSteeringParameters(vehicle);
   const mu = vehicle.frictionCoefficient * clamp(setup.gripScale ?? 1, .75, 1.15);
-  const vehicleLineFit = fitVehicleLine(track, vehicle, setup.direction, mu, options);
+  const vehicleLineFit = fitVehicleLine(track, vehicle, setup.direction, mu, options, onProgress);
   const geometry = buildTrackGeometry(track, setup.direction, options);
-  const { points, clearance } = buildPath(geometry, vehicle, setup, options, vehicleLineFit);
+  onProgress?.(11);
+  const { points, clearance, pathCurve } = buildPath(geometry, vehicle, setup, options, vehicleLineFit);
+  onProgress?.(12);
   const solution = solveSpeeds(points, vehicle, mu, options), n = points.length;
+  onProgress?.(13);
   captureSegments?.(solution.geometries);
   let timeS = 0, sM = 0, maximumViolation = 0, maximumGripUsage = 0;
   const samples: LapSample[] = points.map((p, i) => {
@@ -714,6 +720,10 @@ export function simulateLap(track: TrackDefinition, vehicle: VehicleProfile, set
       ...track.modelNotes, ...vehicle.assumptions,
     ],
   };
+  // The station positions in the solved samples are identical to those
+  // used for the speed solve. Interpolate the section table and replay
+  // from that same path without fitting the three splines a second time.
+  lapCurves.set(result,pathCurve);
   result.sections = geometry.corners.map((corner, i) => {
     const start = corner.startM / track.lengthM;
     const end = geometry.corners[(i + 1) % geometry.corners.length].startM / track.lengthM;
@@ -748,6 +758,17 @@ export function compareLapResults(base: LapResult, candidate: LapResult): LapCom
 }
 
 const lapCurves = new WeakMap<LapResult, PeriodicPath>();
+/** Reuse the convergence counts from the solved path in a packed replay.
+ * The main thread can then rebuild a short window around a seek. */
+export function curvePasses(lap:LapResult):[number,number,number] {
+  const {x,y,z}=curveForLap(lap);
+  return [x.iterations,y.iterations,z.iterations];
+}
+export function prepareCurve(lap:LapResult,passes?:readonly number[]) {
+  if(!Array.isArray(passes)||passes.length!==3||
+     !passes.every(value=>Number.isInteger(value)&&value>=1&&value<=60))return;
+  lapCurves.set(lap,new PeriodicPath(lap.samples,undefined,passes));
+}
 function curveForLap(lap: LapResult): PeriodicPath {
   let curve = lapCurves.get(lap);
   if (!curve) { curve = new PeriodicPath(lap.samples); lapCurves.set(lap, curve); }

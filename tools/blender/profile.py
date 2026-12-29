@@ -1,6 +1,7 @@
-"""Matched, distortion-free side photographs of the editable studio.
+"""Matched, distortion-free views of the editable studio.
 Usage: blender -b models/aeroFormula.blend -P tools/blender/profile.py
 Set PROFILE_DIR and PROFILE_PREFIX to redirect a proof of an earlier revision.
+Set PROFILE_VIEWS=side,top,front,rear to render all elevations in one session.
 Set PROFILE_DENOISE=1 in Blender builds with OpenImageDenoise.
 Each delivered pixel measures the same number of millimetres in both axes.
 """
@@ -19,10 +20,7 @@ scene=next(s for s in bpy.data.scenes if s.name.endswith('Studio'))
 cam=bpy.data.objects['B   Side profile']
 scene.camera=cam
 cam.data.type='ORTHO'
-cam.data.ortho_scale=6.4
 cam.data.shift_x=cam.data.shift_y=0
-cam.location=(-9.,.12,.78)
-cam.rotation_euler=(pi/2,0,-pi/2)
 # Set up a matte reveal. The floor and the neutral background intersect at
 # the tyre contact line. Keep left/right axle locations independent of crop.
 world=scene.world
@@ -56,10 +54,30 @@ scene.cycles.max_bounces=4
 scene.cycles.diffuse_bounces=2
 scene.cycles.sample_clamp_indirect=3
 scene.render.resolution_percentage=100
-scene.render.resolution_x=int(os.getenv('PROFILE_WIDTH','1600'))
-scene.render.resolution_y=round(scene.render.resolution_x*5/16)
+pixels_per_m=int(os.getenv('PROFILE_WIDTH','1600'))/6.4
 scene.render.image_settings.file_format='JPEG'
 scene.render.image_settings.color_mode='RGB'
 scene.render.image_settings.quality=97
-scene.render.filepath=str(target/(prefix+name+'.jpg'))
-bpy.ops.render.render(write_still=True,scene=scene.name)
+views={
+    'side':((-9.,.12,.78),(pi/2,0,-pi/2),6.4,2.),
+    'top':((0,.12,9.),(0,0,-pi/2),6.4,2.5),
+    'front':((0,9.,.78),(pi/2,0,pi),3.2,2.),
+    'rear':((0,-9.,.78),(pi/2,0,0),3.2,2.)
+}
+for view in os.getenv('PROFILE_VIEWS','side').split(','):
+    pos,rot,width,height=views[view]
+    cam.location=pos
+    cam.rotation_euler=rot
+    cam.data.ortho_scale=width
+    if view in ['front','rear']:
+        sign=1 if view=='front' else -1
+        sweep.location=(0,-4.5*sign,2.)
+        sweep.rotation_euler=(-sign*pi/2,0,0)
+    else:
+        sweep.location=(4.5,0,2.)
+        sweep.rotation_euler=(0,-pi/2,0)
+    scene.render.resolution_x=round(width*pixels_per_m)
+    scene.render.resolution_y=round(height*pixels_per_m)
+    suffix='' if view=='side' else '-'+view
+    scene.render.filepath=str(target/(prefix+name+suffix+'.jpg'))
+    bpy.ops.render.render(write_still=True,scene=scene.name)

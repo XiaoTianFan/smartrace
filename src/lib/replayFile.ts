@@ -1,6 +1,6 @@
 import type { LapResult, LapSample, TrackDefinition, VehicleProfile } from '../model/schema';
 import type { OptimizationCatalogRecord } from '../model/optimizationCatalog';
-import { MODEL_VERSION, solvedSample } from '../model/engine';
+import { MODEL_VERSION, solvedSample, prepareCurve } from '../model/engine';
 import { vehicleForceState } from '../model/vehicleDynamics';
 import type { RacingApex } from './racingApex';
 import { rawMagic, packedMagic, restoreColumns } from './replayCodec';
@@ -21,6 +21,7 @@ export interface ReplayHeader {
   vehicleFingerprint: string;
   ids: (string | null)[];
   count: number;
+  curvePasses?: [number,number,number];
 }
 export function replayPath(record: OptimizationCatalogRecord) {
   return '/drive/laps/' + record.id.replaceAll('/', '.') + '.slp';
@@ -71,5 +72,7 @@ export function unpackReplay(buffer: ArrayBuffer, track: TrackDefinition, vehicl
     distance += p.segmentLengthM;
   }
   if (time !== lap.lapTimeS || distance !== lap.pathLengthM) throw new Error('Replay timeline mismatch');
-  return { lap: { ...lap, samples }, apexes };
+  const result={...lap,samples};
+  prepareCurve(result,header.curvePasses);
+  return { lap: result, apexes };
 }

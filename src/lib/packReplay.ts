@@ -1,4 +1,5 @@
 import type {LapResult,TrackDefinition} from '../model/schema';
+import {curvePasses} from '../model/engine';
 import type {SegmentGeometry} from '../model/vehicleDynamics';
 import {computeRacingApexes} from './racingApex';
 import {rawMagic} from './replayCodec';
@@ -13,7 +14,7 @@ export function packReplay(result:LapResult,segments:readonly SegmentGeometry[],
   const ids = [...new Set(samples.map(p => p.physicalCornerId))];
   if (ids.length>256 || !lap.diagnostics.converged || segments.length!==count) throw new Error('Invalid replay samples');
   const header: ReplayHeader = {
-    count, version: replayVersion, lap, ids, apexes: computeRacingApexes(track, result),
+    count, version: replayVersion, lap, ids, apexes: computeRacingApexes(track, result), curvePasses: curvePasses(result),
     trackFingerprint: record.trackFingerprint, vehicleFingerprint: record.vehicleFingerprint
   };
   const json = new TextEncoder().encode(JSON.stringify(header));

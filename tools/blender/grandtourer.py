@@ -10,6 +10,32 @@ gtSill=.092
 gtFront= .402
 gtRear=-1.804
 
+# Exact samples shared between the two fenders, both ends and the bonnet.
+# Reuse their boundary vertices as well as their positions, so the normals
+# run continuously across the joins even on a polished dark finish.
+gtUs=sorted([i/44 for i in range(45)]+[.867,.898,.938,.966,.986,.994,.999])
+gtSideSteps=27
+gtShared={}
+def gtPanel(rows,reverse=False):
+    verts,faces,shade=parts.setdefault(('Exterior',L),([],[],[]))
+    previous=None
+    for row in rows:
+        current=[]
+        for p in row:
+            key=tuple(round(x*1000000) for x in p)
+            if key not in gtShared:
+                gtShared[key]=len(verts)
+                verts.append(tuple(p))
+            current.append(gtShared[key])
+        if previous:
+            for i in range(len(row)-1):
+                seq=(previous[i],previous[i+1],current[i+1],current[i])
+                seq=tuple(dict.fromkeys(seq))
+                if len(seq)>=3:
+                    faces.append(seq[::-1] if reverse else seq)
+                    shade.append(True)
+        previous=current
+
 # Y, semibeam, centre crown, shoulder peak, outer shoulder, side crease.
 # Sections follow the long front fenders and the shoulder over the rear axle.
 gtLines=[
@@ -133,19 +159,17 @@ def gtPanels():
     for s in both:
         # The portion under the glass has a separate interior with a cage
         # and a seat, so the bonnet visible from the eye stops at the cowl.
-        us=[i/44 for i in range(45)]+[.867,.898,.938,.966,.986,.994,.999]
-        us.sort()
-        deck=[[gtDeck(s*u,y) for u in us] for y in ys]
+        deck=[[gtDeck(s*u,y) for u in gtUs] for y in ys]
         surface=[]
         for y in ys:
             hi=gtSection(y)[3]
             lo=gtArch(y)
-            surface.append([gtSide(s,y,mix(hi,lo,i/27)) for i in range(28)])
+            surface.append([gtSide(s,y,mix(hi,lo,i/gtSideSteps)) for i in range(gtSideSteps+1)])
             surface[-1][0]=gtDeck(s,y)
         # Keep shared vertices at the fender crown. Separate normals here
         # produced a hard horizontal fold above the wheel arches.
         joint('Exterior')
-        grid([d[:-1]+f for d,f in zip(deck,surface)],L,reverse=s<0)
+        gtPanel([d[:-1]+f for d,f in zip(deck,surface)],reverse=s<0)
         joint('Interior')
         grid([d+f[1:3] for d,f in zip(deck,surface)][-len(active):],L,reverse=s<0)
         joint('Exterior')
@@ -160,6 +184,29 @@ def gtPanels():
                    B,reverse=s>0)
             grid([[V((s*.511,y,gtArch(y)-.021)),V((s*.511,y,.064))] for y in edge],
                    B,reverse=s<0)
+            # The brake bells rotate inside the wheel. Keep the carrier and
+            # suspension links attached to the inboard tub at both axles.
+            front=axle>0
+            hub=axleWidths[0 if front else 1]/2
+            height=R if front else rearR
+            def node(dx,dy,dz):
+                return (s*(hub+dx),axle+dy,height+dz)
+            # Upright and bearing support, recessed inside the disc.
+            rod(node(-.078,0,-.117),node(-.082,0,.109),.029,S,11)
+            rod(node(-.095,0,0),node(-.009,0,0),.05,B,16)
+            for k in both:
+                collar=node(-.078,0,.102*k)
+                ell(collar,(.031,.031,.029),S,n=12,k=5)
+                for side in both:
+                    anchor=(s*.491,axle+side*(.126 if k>0 else .15),height+k*.128)
+                    rod(collar,anchor,.012 if k>0 else .015,C,10)
+            if front:
+                rod((s*.49,axle-.071,height-.039),node(-.059,-.061,-.032),.009,S,9)
+                rod(node(-.059,-.064,-.032),node(-.082,0,-.028),.012,S,9)
+            else:
+                rod((s*.484,axle,height+.018),node(-.06,0,0),.018,S,12)
+                for j in range(5):
+                    disk(node(-.102-.012*j,0,0),.039-.002*j,.013,B,14,'x')
         # Flat undertray and sill with separate upper and lower radii.
         joint('Exterior')
         rows=[]
@@ -178,6 +225,13 @@ def gtPanels():
 
 def gtDoor(s):
     joint('Exterior')
+    def wrap(rows,depth,m,flip=False):
+        # Return all four edges through the underlying skin. Use distinct
+        # normals at the crease so a close, grazing view shows a dark reveal.
+        grid(rows,m,reverse=flip)
+        delta=V((-s*depth,0,0))
+        perimeter=rows[0]+[r[-1] for r in rows[1:]]+rows[-1][-2::-1]+[r[0] for r in rows[-2:0:-1]]
+        grid([[p+delta for p in perimeter],perimeter],C,True,reverse=flip)
     # Door seam and the hidden pull handle below the rising beltline.
     seam=[(.292,.855),(.332,.823),(.355,.747),(.358,.509),(.346,.393),(.309,.373),
           (-.215,.39),(-.593,.435),(-.748,.495),(-.82,.629),(-.841,.785),(-.78,.881)]
@@ -205,7 +259,7 @@ def gtDoor(s):
         y=.778-.53*(.673-z)-.041*max(0,.523-z)
         length=.156+.124*t-.082*abs(2*t-1)**7
         rows.append([gtSide(s,y-length*k/16,z,.009) for k in range(17)])
-    grid(rows,B,reverse=s<0)
+    wrap(rows,.021,B,s>0)
     tube([r[0] for r in rows],.0075,C,9)
     for j in range(3):
         r=rows[12+6*j]
@@ -216,19 +270,26 @@ def gtDoor(s):
     for j in range(15):
         t=j/14
         rows.append([slot(.543+.078*t-k*.692/28,.142+t*.103,.008) for k in range(29)])
-    grid(rows,C,reverse=s<0)
+    wrap(rows,.021,C,s>0)
     for i in range(5):
         y=.548-.087*i
-        grid([[slot(y+.083*t-a,.14+.106*t,.015+.011*sin(pi*t)) for a in [0,.026]]
-              for t in (j/6 for j in range(7))],L,reverse=s<0)
+        gill=[]
+        for j in range(9):
+            t=j/8
+            d=.012+.013*sin(pi*t)
+            gill.append([slot(y+.083*t-a,.14+.106*t,o) for a,o in [
+                (.002,.002),(0,d-.004),(.002,d),(.006,d+.001),(.023,d-.003),(.026,.001)]])
+        grid(gill,L,True,True,s>0)
     def out(d,w,h):
         return [slot(-.205+w*cos(i*pi/20),.197+h*sin(i*pi/20),d) for i in range(40)]
-    grid([out(.009,.087,.054),out(.038,.081,.048),out(.049,.076,.043)],C,True)
-    grid([out(.051,.076,.043),out(.062,.07,.042),out(.067,.061,.037)],'Brake',True)
-    grid([out(.066,.061,.037),out(.053,.057,.031),out(.051,.0001,.0001)],B,True)
+    flange=out(.049,.076,.043)
+    lip=out(.067,.061,.037)
+    grid([out(-.014,.088,.054),out(.009,.087,.054),out(.038,.081,.048),flange],C,True)
+    grid([flange,out(.062,.07,.042),lip],'Brake',True)
+    grid([lip,out(.053,.057,.031),out(.006,.054,.029),out(.005,.0001,.0001)],B,True)
     # Rear brake scoop. A stepped throat stops short of the arch opening.
-    grid([[slot(-.804+.076*t+u*.142,.159+t*.126,.007+.012*sin(u*pi)) for u in (j/12 for j in range(13))]
-          for t in (j/8 for j in range(9))],C,reverse=s<0)
+    wrap([[slot(-.804+.076*t+u*.142,.159+t*.126,.007+.012*sin(u*pi)) for u in (j/12 for j in range(13))]
+          for t in (j/8 for j in range(9))],.025,C,s<0)
     for z in [.205,.24]:
         tube([slot(y,z,.021) for y in [-.745,-.717,-.676]],.005,B,7,4)
 
