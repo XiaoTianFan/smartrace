@@ -124,6 +124,9 @@ def closed_interior(windshield):
     if H:cup_switchgear(q,z)
     else:endurance_switchgear(q,z)
     forward_trim(ceiling,windshield,q,z)
+    door_cards()
+    if H:shift_lever(q,z)
+    else:endurance_hardware(q,z)
 
 def cup_switchgear(q,z):
     # A small switch pod stands proud of the bare central fascia. Two
@@ -150,7 +153,7 @@ def cup_switchgear(q,z):
                 disk((xx,q-.111,zz),.011,.012,'ButtonRed',16,'y')
                 ring((xx,q-.117,zz),.008,.0025,B,16,6,'y')
             else:
-                rod((xx,q-.107,zz),(xx,q-.119,zz-.005),.0024,M,8)
+                rod((xx,q-.107,zz),(xx,q-.119,zz-.005),.0024,S,8)
                 disk((xx,q-.12,zz-.005),.004,.006,B,8,'y')
     # The hatch retains road-car eyeball vents and light tubular steel.
     for xx in [-.651,.642]:
@@ -199,13 +202,6 @@ def endurance_switchgear(q,z):
     # Inclined transmission tunnel and accessible centre key pad.
     block((.066,eyey+.482,.414),(.326,1.223,.212),'Alcantara',b=.041)
     block((.066,q-.319,.511),(.286,.394,.052),C,(.17,0,0),.021)
-    for i in range(3):
-        for j in range(4):
-            x=.066+(i-1)*.077
-            y=q-.192-.069*j
-            zz=.538+(y-q+.319)*.172
-            disk((x,y,zz),.022,.014,B,16,'z')
-            disk((x,y,zz+.007),.015,.009,('Yellow','Ice','ButtonRed')[i] if j<2 else S,16,'z')
     # Fire extinguisher pull near the door and the A-pillar gusset.
     p=V((-.707,eyey+.514,z+.014))
     rod(p+V((0,.082,-.051)),V((-.856,eyey+.604,z+.053)),.028,C,14)

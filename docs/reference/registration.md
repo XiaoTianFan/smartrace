@@ -55,3 +55,37 @@ These are selected modelling checks. They helped shape the models, so they canno
 The [camera file](../../scripts/review/poses.json) stores the cropped width and height, principal point and focal length in pixels, the camera centre in metres and a row-major camera-to-world rotation. Right is positive X, up is positive Y and the car points toward negative Z. For the side views, least squares fitted camera position, orientation and focal length to the hub centres and tyre radii, with secondary constraints from the far tyres or wing and lens data when available. The near-side hub centres project within half a pixel of the selected anchors in the three side views. That small residual describes the fit to those anchors only. The front and rear views use a separate approximate fit to tyre, wing and roof landmarks.
 
 [Registration tests](../../tests/vehicle-reference.test.ts) project the GLB vertices through those fixed cameras, check the overhangs and trace the exhaust. The [review script](../../scripts/review/registration.mts) uses the same Three.js meshes with the suspension at rest, a neutral background and fixed lighting. It needs no third-party photographs. See the [render commands](../../scripts/review/README.md#photographic-viewpoints) and [full dimensions](coachwork.md).
+
+## From the car
+
+[Formula at Spa](https://smartrace.xiaotianfanx.com/?view=onboard&track=spa-francorchamps-gp&car=aeroFormula&at=819) · [GT at Spa](https://smartrace.xiaotianfanx.com/?view=onboard&track=spa-francorchamps-gp&car=touringRWD&at=819) · [Cup at Spa](https://smartrace.xiaotianfanx.com/?view=onboard&track=spa-francorchamps-gp&car=momentumFWD&at=819)
+
+The **Driver** camera sits at eye level. **Onboard** gives the raised broadcast or passenger perspective. Blender and the replay share the same optical centre and angles in the `Frame` metadata. The Formula lens is on the left of the roll-hoop camera pod. Its centre is 106 mm left of the car’s centreline, 108 mm aft of the axle midpoint and 1,123 mm above the road. It looks 18.68° down and 3.34° toward the right, with a 48.55° vertical field of view at 16∶9. These are calibrated model parameters. The original camera intrinsics are unknown.
+
+### Formula cockpit
+
+I used the 640 × 360 preview stills for the official [Bahrain FP3 lap](https://www.formula1.com/en/video/2023-bahrain-gp-fp3-onboard-for-fernando-alonsos-fastest-lap.1759444758723202054) and [FP2 lap](https://www.formula1.com/en/video/2023-bahrain-gp-fp2-onboard-for-fernando-alonsos-fastest-lap.1759366794039880983) by Fernando Alonso in 2023. These give a day and night view of a similar camera. The table compares hand-marked features in the FP3 still with the [projected web mesh](../../tests/onboard.test.ts) at rest, in pixels from the top left. The camera fit used these marks, so this is a regression check on framing. Tyre measurements exclude the separate curved deflectors. Some tyre edges are partly hidden by suspension and mirrors.
+
+| Feature | FP3 estimate | Model |
+| --- | --- | --- |
+| Left tyre, horizontal span | 89–204 | 88–200 |
+| Right tyre, horizontal span | 430–546 | 429–544 |
+| Top of left and right tyres | 136 and 133 | 133 and 129 |
+| Left mirror centre | 73, 240 | 88, 243 |
+| Right mirror centre | 586, 237 | 589, 230 |
+| Top of halo at centre post | 154 | 156 |
+| Helmet crown | 307 | 310 |
+
+The left mirror is still about 15 px farther inboard than the mark. At the default driver lens, the inner part of each mirror remains in view. Set the lens to 73° for a wider look at both. The camera above the driver shows the shoulders of the safety cell, service covers and padded opening. The mirror feet land ahead of the covers. The helmet uses original graphics and a separate pivot.
+
+[![Formula camera on the roll hoop](../screenshots/replay/austin-onboard.jpg)](https://smartrace.xiaotianfanx.com/?view=onboard&track=cota-gp&car=aeroFormula&at=680)
+
+### GT and Cup
+
+The GT uses the [Nürburgring onboard preview](https://www.dailymotion.com/video/x67rfey), [Mercedes-Fans cockpit photos](https://www.mercedes-fans.de/fotostrecke/vln-nuerburgring-nordschleife-renndebuet-des-neuen-mercedes-amg-gt3.3519.23.html) and [2020 GT3 photos](https://www.motorlegend.com/actualite-automobile/nouvelle-mercedes-amg-gt3-2020/19612.html) as visual references for driver position, the angle of the pillars, tunnel switches and mirror height. The model uses a 62° vertical lens. The [Clio Cup photographs](https://www.dubicars.com/2021-renault-clio-clio-cup-race-car-912838.html) guided the round vents, switch pod, untrimmed door panels and blue sequential lever. Its camera uses 58°. These fittings and lens positions are estimates.
+
+| GT | Cup |
+| --- | --- |
+| ![GT cabin at Eau Rouge](../screenshots/replay/spa-onboard.jpg) | ![Cup cabin at Eau Rouge](../screenshots/replay/cup-onboard.jpg) |
+
+The tests trace rays through both windscreens and across the open car’s road view. They also check the exterior number panel stays behind the door lining and the GT roof stripes stay on the roof. The moving driver is checked separately with [the interior clearance audit](../../tools/blender/clearance.ts).

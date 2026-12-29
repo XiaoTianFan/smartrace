@@ -69,7 +69,7 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,refresh:()=>void){
       if(ambient)ambient.intensity=style.fill;
       sun.color.set('#'+style.sun);sun.intensity=style.power;
     },
-    follow(position:T.Vector3,forward:T.Vector3,view:'driver'|'chase'|'orbit'='driver'){
+    follow(position:T.Vector3,forward:T.Vector3,view:'driver'|'onboard'|'chase'|'orbit'='driver'){
       // The ground has a baked field beyond the shadow footprint. In
       // driver view resolve the glove, wheel and cockpit on an 11.7 mm
       // grid without allocating a second camera or a larger map.

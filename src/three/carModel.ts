@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {onboardMount} from './onboard';
 import type { LapFrame, VehicleProfile } from '../model';
 
 /** Local forward −Z, right +X, up +Y for both the glTF and SVG renderers. */
@@ -12,9 +13,10 @@ export interface CarModel {
   /** Driver camera and look-at point in the car's local coordinates. */
   driverEye: THREE.Vector3;
   driverLook: THREE.Vector3;
+  onboard?: ReturnType<typeof import('./onboard').onboardMount>;
   /** Positive angles steer left; positive roll is forward distance / tire radius. */
-  setPose(roadWheelRad: number, steeringWheelRad: number, wheelRotationRad: number, driverView: boolean, transfer?: boolean): void;
-  updateInstruments?: (frame:LapFrame,playing?:boolean)=>void;
+  setPose(roadWheelRad: number, steeringWheelRad: number, wheelRotationRad: number, driverView: boolean, transfer?: boolean, onboard?:boolean): void;
+  updateInstruments?: (frame:LapFrame,playing?:boolean,motion?:boolean)=>void;
   setReflections?: (texture:THREE.Texture|undefined,canonicalProgress:number)=>void;
   mirrors?: import('./mirrors').Mirrors;
   setPaint?: (paint:readonly string[],pattern?:import('./livery').Pattern)=>void;
@@ -304,6 +306,7 @@ export function createCarModel(vehicle: VehicleProfile): CarModel {
   let disposed = false;
   return {
     group,
+    onboard:onboardMount(formula?[-.10,1.27,.57,53,16,3,.12]:[.205,1.131,.53,59,4.5,-5.8,.083]),
     updateInstruments(frame){
       red.emissiveIntensity=.25+frame.brakePct*.032;
     },

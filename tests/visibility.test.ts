@@ -54,7 +54,7 @@ test('only a small ghost switches to shared coarse geometry and it recovers on z
     camera.position.copy(car.group.position);
     ghost.update(lap,f,true,camera);
     const distant=count();
-    assert.ok(distant.coarse===6&&distant.windows===detailed.windows);
+    assert.ok(distant.coarse===8&&distant.windows===detailed.windows);
     assert.ok(distant.triangles<detailed.triangles/4&&distant.draws<detailed.draws/2);
     console.log(vehicle.id,'ghost detail',detailed,distant);
     const wheel=ghost.group.getObjectByName('rear-left-wheel')!;
@@ -180,7 +180,7 @@ test('only the cockpit skips rear triangles and the ghost and sun retain their o
       object.onAfterRender(...call);
       assert.equal(g.drawRange.count,Infinity);
     });
-    assert.equal(proxyCount,12);
+    assert.equal(proxyCount,16);
     assert.ok(skipped>0,vehicle.id+' must also cull individual shared-panel triangles');
     assert.ok(skipped+behindInHiddenBody>30000,vehicle.id+' must omit more than 10,000 triangles behind the eye');
     console.log(vehicle.id,'rear triangles omitted by range / panel',skipped/3,behindInHiddenBody/3);

@@ -32,6 +32,7 @@ def collection(n):
 body=collection('Bodywork')
 inside=collection('Onboard detail')
 outside=collection('Exterior detail')
+crew=collection('Driver and harness')
 stage=collection('Stage')
 def place(obj,group):
     for g in list(obj.users_collection):g.objects.unlink(obj)
@@ -39,27 +40,47 @@ def place(obj,group):
 def named(n):
     if n in ['Interior','Column','SleeveL','SleeveR']:return inside
     if n=='Exterior':return outside
+    if n in ('Helmet','Seat'):return crew
     return body
 for obj in list(scene.objects):
     ancestor=obj
     while ancestor.parent and ancestor.parent!=frame:ancestor=ancestor.parent
     place(obj,named(ancestor.name))
-# The neutral pose in Blender matches the runtime elbow constraint.
+# Rest pose of the same two-link driver rig used in the replay. Work
+# in Blender's X-right, Y-forward, Z-up frame throughout this section.
 b.context.view_layer.update()
 eye=frame['eye']
-for part,sign in [('SleeveL',-1),('SleeveR',1)]:
-    joint=b.data.objects[part]
-    x,z,rear=joint['wrist']
-    origin=b.data.objects['Steering'].matrix_world @ Vector((x,-rear,z))
-    elbow=Vector((eye[0]+sign*.236,-eye[2]-.054,eye[1]-.409))
+def dress(joint,origin,elbow,upper=False):
     aim=elbow-origin
     joint.location=origin
     joint.rotation_mode='QUATERNION'
     y=aim.normalized()
-    x=y.cross(Vector((0,0,1))).normalized()
+    if upper:
+        right=Vector((1,0,0))
+        x=(right-y*y.dot(right)).normalized()
+    else:x=y.cross(Vector((0,0,1))).normalized()
     joint.rotation_quaternion=Matrix([x,y,x.cross(y)]).transposed().to_quaternion()
     joint.scale.x=joint.scale.z=b.data.objects['Column'].scale.x
     joint.scale.y=aim.length/joint['length']
+for suffix,sign in [('L',-1),('R',1)]:
+    forearm=b.data.objects['Sleeve'+suffix]
+    x,z,rear=forearm['wrist']
+    wrist=b.data.objects['Steering'].matrix_world @ Vector((x,-rear,z))
+    s,h,back,a,d,out,flare,tilt,reserve=frame['arm']
+    shoulder=Vector((eye[0]+sign*s,-eye[2]-back,eye[1]+h))
+    axis=wrist-shoulder
+    r=axis.length
+    axis.normalize()
+    reach=r-a-d+reserve
+    shift=.5*(reach+math.hypot(reach,.018))
+    shoulder+=axis*shift
+    r-=shift
+    along=(a*a-d*d+r*r)/(2*r)
+    pole=Vector((sign*(out+flare*(.158-sign*(wrist.x-eye[0]))),-tilt,-1))
+    pole=(pole-axis*axis.dot(pole)).normalized()
+    elbow=shoulder+axis*along+pole*math.sqrt(max(0,a*a-along*along))
+    dress(forearm,wrist,elbow)
+    dress(b.data.objects['UpperArm'+suffix],elbow,shoulder,True)
 
 def add_light(key,loc,target,lumens,dimensions,tint):
     data=b.data.lights.new(key,'AREA')
@@ -126,9 +147,9 @@ def finish_stage():
     add_light('Tail / strip',(.53,-3.36,2.36),(0,-.07,.71),730,(4.4,.51),(1,.91,.74))
     add_light('Top / fill',(0,0,6.6),(0,.1,.76),360,(2.9,5.1),(1,1,1))
     center,length={
-        'aeroFormula':((0,.216,.571),5.562),
+        'aeroFormula':((0,.333,.571),5.616),
         'touringRWD':((0,-.0875,.619),4.746),
-        'momentumFWD':((0,.07,.72),4.54)
+        'momentumFWD':((0,.0945,.70),4.05)
     }[name]
     distance=length/4.8
     main=camera('A   Front 3-4',(4.64*distance,6.2*distance,2.75),center,48)
@@ -140,15 +161,29 @@ def finish_stage():
         ortho.data.type='ORTHO'
         ortho.data.ortho_scale=length*1.116
     origin=(eye[0],-eye[2],eye[1])
-    driver=camera('E   Cockpit',origin,(origin[0],origin[1]+18,origin[2]-3.36),16.75)
+    def focal(degrees):
+        return (36*.5*9/16)/math.tan(math.radians(degrees/2))
+    driver=camera('E   Cockpit',origin,(origin[0],origin[1]+18,origin[2]-3.36),focal(59))
+    x,h,aft,fov,tilt,pan,clip=frame['onboard']
+    rx,rz=map(math.radians,(tilt,pan))
+    pin=Vector((x,-aft,h))
+    forward=Vector((math.sin(rz)*math.cos(rx),math.cos(rz)*math.cos(rx),-math.sin(rx)))
+    mounted=camera('F   Onboard',pin,pin+forward,focal(fov))
+    mounted.data.clip_start=clip
     scene.camera=main
     # A linked scene has no active window in background mode. Keep a saved
     # user so it survives closing and reopening the editable model.
     lab=scene.copy()
     lab.use_fake_user=True
-    lab.name='02  |  '+name+'  /  Onboard'
+    lab.name='02  |  '+name+'  /  Driver'
     lab.camera=driver
     lab.view_layers[0].layer_collection.children[outside.name].exclude=True
+    lab.view_layers[0].layer_collection.children[crew.name].exclude=True
+    chase=scene.copy()
+    chase.name='03  |  '+name+'  /  Onboard'
+    chase.use_fake_user=True
+    chase.camera=mounted
+    chase.view_layers[0].layer_collection.children[outside.name].exclude=True
     scene.view_layers[0].layer_collection.children[inside.name].exclude=True
     for screen in b.data.screens:
         for area in screen.areas:

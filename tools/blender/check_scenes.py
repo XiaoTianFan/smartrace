@@ -21,12 +21,26 @@ sources=0
 for name in files(root/'models','vehicleId','models'):
     frame=b.data.objects['Frame']
     assert name==frame['profile']
-    assert len(b.data.scenes)==2
-    assert len(b.data.cameras)==5
+    assert len(b.data.scenes)==3
+    assert len(b.data.cameras)==6
+    assert len(frame['arm'])==9 and all(math.isfinite(t) for t in frame['arm'])
+    x,h,aft,fov,tilt,pan,clip=frame['onboard']
     for scene in b.data.scenes:
         assert scene.camera is not None
         assert len(scene.objects)>60
         assert all(math.isfinite(v) for v in scene.camera.location)
+        layers=scene.view_layers[0].layer_collection.children
+        role=scene.name.split(' / ')[-1].strip()
+        assert role in ['Studio','Driver','Onboard']
+        assert layers['Driver and harness'].exclude==(role=='Driver')
+        assert layers['Onboard detail'].exclude==(role=='Studio')
+        assert layers['Exterior detail'].exclude==(role!='Studio')
+        if role=='Onboard':
+            assert all(abs(t-p)<1e-6 for t,p in zip(scene.camera.location,(x,-aft,h)))
+            assert abs(scene.camera.data.clip_start-clip)<1e-6
+            assert abs(math.degrees(2*math.atan(36*9/32/scene.camera.data.lens))-fov)<1e-4
+    for ob in ('Seat','Helmet','UpperArmL','UpperArmR'):
+        assert ob in b.data.objects
     for ob in ['Steering','Column','RimOutside','LCD','Gloves','HandL','HandR','SleeveL','SleeveR','Coachwork','Exterior','Interior']:
         assert ob in b.data.objects,ob
     lcd=b.data.objects['LCD']
@@ -55,7 +69,7 @@ for name in files(root/'models','vehicleId','models'):
     assert any(n.type=='TEX_IMAGE' and n.image.packed_file for n in rubber.node_tree.nodes)
     assert name=='aeroFormula' or b.data.materials['Window'].users
     sources+=1
-    print('Validated',name,'two scenes, five cameras',flush=True)
+    print('Validated',name,'three scenes, six cameras',flush=True)
 
 for name in files(root/'models'/'circuits','trackId','circuits'):
     scene=b.context.scene

@@ -14,10 +14,13 @@ const shadow=doc.createScene('Shadows');
 const light=doc.createMaterial('Occluder').setDoubleSided(true);
 for(const pivot of root.listNodes()){
   const role=pivot.getName();
-  const cockpit=/^(Hand[LR]|Sleeve[LR]|Steering|Interior)$/.test(role);
+  const cockpit=/^(Hand[LR]|Sleeve[LR]|UpperArm[LR]|Steering|Interior)$/.test(role);
   const fingers=role==='HandL'||role==='HandR';
-  if(!cockpit&&!/^(Coachwork|Exterior|(front|rear)-(left|right)-wheel)$/.test(role))continue;
-  const tolerance=fingers?.002:cockpit?.003:.007;
+  if(!cockpit&&!/^(Coachwork|Exterior|Helmet|Seat|(front|rear)-(left|right)-wheel)$/.test(role))continue;
+  // 12 m / 1024 pixels at the closest shadow setting. Permit under
+  // 0.29 of a texel on the fixed tub. Keep the stricter limits on the
+  // moving wheel, arms and fingers.
+  const tolerance=fingers?.002:role==='Interior'?.00333:cockpit?.003:.007;
   const coords=[],indices=[],deltas=[],v=new Vector3();
   for(const node of pivot.listChildren()){
     if(!node.getMesh())continue;
@@ -25,6 +28,9 @@ for(const pivot of root.listNodes()){
     const flip=model.determinant()<0;
     for(const prim of node.getMesh().listPrimitives()){
       if(/^(Pin|Flash|Chrome|Ceramic|Sidewall|RimLip|RimMotion|Lamp|Mirror|Ruby|Window)$/.test(prim.getMaterial().getName()))continue;
+      // On the fixed cabin trim this is paint on labels, dial ticks and
+      // stitching. The parts that carry it already cast the shadow.
+      if(role==='Interior'&&prim.getMaterial().getName()==='Shell')continue;
       // The single-seater's dished carbon skin covers the spokes and
       // disc. The upright, hub, tyre and face already give its silhouette.
       // Keep the open spoke pattern on both closed cars.
@@ -51,7 +57,8 @@ for(const pivot of root.listNodes()){
   if(!indices.length)throw new Error('Missing shadow geometry for '+role);
   const pos=new Float32Array(coords);
   const welded=meshopt.generatePositionRemap(pos,3);
-  const [index,err]=meshopt.simplify(Uint32Array.from(indices,i=>welded[i]),pos,3,0,tolerance,
+  const weldedIndices=Uint32Array.from(indices,i=>welded[i]);
+  const [index,err]=meshopt.simplify(weldedIndices,pos,3,0,tolerance,
     ['ErrorAbsolute','Prune','Permissive']);
   const [remap,n]=meshopt.compactMesh(index);
   const verts=new Float32Array(n*3);

@@ -9,7 +9,7 @@ def decals():
         ff=ff+[tuple(len(vv)+idx for idx in face) for face in faces]
         vv=vv+more
     tree=BVHTree.FromPolygons(vv,ff)
-    def paint(m,side,draw,extra=.002):
+    def paint(m,side,draw,extra=.002,min_height=0):
         v,f,sh=parts.setdefault(('Coachwork',m),([],[],[]));a=len(v);b=len(f)
         draw()
         # Refine only new triangles before draping the flat stencil.
@@ -34,7 +34,7 @@ def decals():
                     origin=V((p.x,p.y,1.8)) if not side else V((side*1.5,p.x*side,p.y))
                     direct=V((0,0,-1)) if not side else V((-side,0,0))
                     hit=tree.ray_cast(origin,direct)[0]
-                    if hit is None or (side and hit.x*side<(.064 if F else .16)):indices[key]=None
+                    if hit is None or hit.z<min_height or (side and hit.x*side<(.064 if F else .16)):indices[key]=None
                     else:
                         indices[key]=len(pos);pos.append(hit-direct*extra)
                 face.append(indices[key])
@@ -111,8 +111,10 @@ def decals():
                       (.474,1.139,.142),(.525,.729,.082),(.605,.494,.012)]
                 paint(m,0,stripe(m,[(s*(x-w*.79*j),y,w*(.184 if j else 1)) for x,y,w in path]),.004)
             paint(P,0,letters(P,s*.481,1.287,.092,'A R C',pi/2*s,1.01),.008)
-            paint(Y,0,stripe(Y,[(s*.546,-.341,.011),(s*.524,-.52,.052),
-                  (s*.438,-.819,.094),(s*.387,-.936,.021)]),.005)
+            # A roof stencil that misses the transparent windscreen must
+            # not project through it onto the underlying cockpit surfaces.
+            paint(Y,0,stripe(Y,[(s*.546,-.386,.011),(s*.524,-.52,.052),
+                  (s*.438,-.819,.094),(s*.387,-.936,.021)]),.005,min_height=1.11)
         else:
             paint(Y,s,stripe(Y,[(-1.06,.72,.024),(-.815,.568,.166),(-.617,.329,.146),(-.287,.235,.087),(.352,.234,.04),(.796,.3,.01)],s))
             paint(P,s,stripe(P,[(-.94,.747,.014),(-.67,.531,.042),(-.545,.369,.023),(-.223,.278,.017),(.459,.272,.004)],s))

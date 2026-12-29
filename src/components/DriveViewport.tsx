@@ -144,16 +144,17 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       current.previousProgress = input.frame.progress;
       current.previousPlaying = input.playing;
       const wheelDistance = input.frame.sM + current.completedLaps * input.lap.pathLengthM;
-      const isDriver = input.cameraMode === 'driver';
+      const onboard=input.cameraMode==='onboard';
+      const isDriver = input.cameraMode === 'driver'||onboard;
       car.setPose(input.frame.roadWheelDeg * degreesToRadians, input.frame.steeringWheelDeg * degreesToRadians,
-        wheelDistance / car.wheelRadiusM, isDriver, isDriver && regripFor(input.lap,input.frame));
+        wheelDistance / car.wheelRadiusM, isDriver, isDriver && regripFor(input.lap,input.frame),onboard);
       if (renderer.kind === 'svg' && car.group.userData.softwareDriverView !== isDriver) prepareSoftwareCar(car.group, isDriver);
       const motion=input.settings.motion&&!reduced.matches;
       current.road.expose?.(pose,input.frame,input.playing&&motion);
       if(current.surface&&current.vehicle)car.suspension?.update(pose,input.lap,input.frame,current.surface,current.vehicle,motion);
-      car.updateInstruments?.(input.frame,input.playing && motion);
+      car.updateInstruments?.(input.frame,input.playing && motion,motion);
       updateCamera(pose, car, input.frame, isDriver, input.settings.fov, input.settings.motion && !reduced.matches,
-        renderer.kind === 'svg', input.cameraMode==='orbit'?orbit.current:undefined,input.lap);
+        renderer.kind === 'svg', input.cameraMode==='orbit'?orbit.current:undefined,input.lap,onboard);
       current.ghost?.update(input.baseline,input.baselineFrame,input.showBaseline,camera,current.surface,current.vehicle,motion);
       if (renderer.kind === 'svg') updateSoftwareBoardOrder(current.road.group, camera);
       const renderStarted = performance.now();
@@ -286,7 +287,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
   const wheel = frame.steeringWheelDeg;
   const steeringDirection = Math.abs(wheel) < .5 ? '·' : t(wheel > 0 ? 'L' : 'R');
   return <div className="drive-viewport" data-camera={cameraMode} data-render-status={status} data-instruments={settings.instruments} data-renderer={rendererKind ?? 'initializing'} data-progress={frame.progress.toFixed(6)}
-    aria-label={t(cameraMode === 'orbit'?'Orbit camera':cameraMode === 'driver' ? driverViewName : chaseViewName)}>
+    aria-label={t(cameraMode==='onboard'?'Onboard perspective':cameraMode === 'orbit'?'Orbit camera':cameraMode === 'driver' ? driverViewName : chaseViewName)}>
     <div className="drive-canvas-host" ref={canvasHost} tabIndex={0} aria-keyshortcuts="F Space"
       aria-label={cameraMode==='orbit'?t("Drag or use the arrow keys to rotate the camera"):undefined}/>
     {status==='ready'&&cameraMode==='orbit'&&<div className="orbit-lens">
@@ -307,7 +308,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       </button>
       <button type="button" aria-label={t("Zoom in")} onClick={()=>inspect(1.15)}>+</button>
     </div>}
-    {rendererKind==='webgl'&&status==='ready'&&<DriveOptions settings={settings} model={vehicle.id} change={changeSettings} driver={cameraMode==='driver'}/>}
+    {rendererKind==='webgl'&&status==='ready'&&<DriveOptions settings={settings} model={vehicle.id} change={changeSettings} driver={cameraMode==='driver'} onboard={cameraMode==='onboard'}/>}
     {status === 'ready' && settings.instruments && <DriveMinimap track={track} lap={lap} frame={frame} />}
     {status !== 'ready' && <div className="drive-status" role="status">
       <span>{t(status === 'loading' ? 'Building 3D view' : '3D rendering is unavailable in this browser.')}</span>

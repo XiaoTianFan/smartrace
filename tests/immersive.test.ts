@@ -43,9 +43,9 @@ test('detailed cars retain driver visibility, steering motion and batched geomet
       car.group.traverseVisible(o=>{
         if(o instanceof Mesh)(o.layers.test(camera.layers)?visible:depth).push(o);
       });
-      const cabin=depth.filter(o=>/^(Interior|Steering|HandL|HandR|SleeveL|SleeveR)$/.test(o.parent!.name));
-      assert.equal(cabin.length,6);
-      assert.equal(depth.length,11);
+      const cabin=depth.filter(o=>/^(Interior|Steering|Hand[LR]|Sleeve[LR]|UpperArm[LR])$/.test(o.parent!.name));
+      assert.equal(cabin.length,8);
+      assert.equal(depth.length,13);
       assert.ok(depth.every(m=>m.layers.mask===2&&m.castShadow&&m.name.startsWith('Shadow-')));
       const triangles=(parts:Mesh[])=>parts.reduce((n,o)=>n+o.geometry.index!.count/3,0);
       assert.ok(triangles(depth)-triangles(cabin)<12000);

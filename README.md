@@ -2,6 +2,8 @@
 
 [Open the track map](https://smartrace.xiaotianfanx.com/?view=map) · [Ride through Austin](https://smartrace.xiaotianfanx.com/?view=driver&track=cota-gp&car=aeroFormula&at=680) · [Inspect the GT](https://smartrace.xiaotianfanx.com/?view=orbit&track=yas-marina-gp&car=touringRWD&at=4180)
 
+[Try the Formula onboard camera](https://smartrace.xiaotianfanx.com/?view=onboard&track=spa-francorchamps-gp&car=aeroFormula&at=819) or [look past the GT driver](https://smartrace.xiaotianfanx.com/?view=onboard&track=spa-francorchamps-gp&car=touringRWD&at=819). Both cameras share the lap clock and work in fullscreen.
+
 [Browse the 17 layouts by cockpit view](docs/circuit-index.md) and open each corner in either direction. The index includes chase and orbit views of other parts of each circuit.
 
 [Compare the old and rebuilt cars in Vehicle studio](https://smartrace.xiaotianfanx.com/studio/). The divider compares pairs of Blender renders at the same scale. Choose any car and direction, then open its matching on-track angle. See the [measurements and design references](docs/reference/coachwork.md).

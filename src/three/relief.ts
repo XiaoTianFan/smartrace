@@ -9,7 +9,12 @@ const depth=`
 `;
 
 export function landscapeFog(mat:MeshStandardMaterial){
-  mat.onBeforeCompile=shader=>{
+  // Landscape meshes have no UV stream. Preserve the planar projection
+  // and physical shutter installed by the venue before changing the haze.
+  const prior=mat.onBeforeCompile.bind(mat),key=mat.customProgramCacheKey();
+  mat.customProgramCacheKey=()=>key+'-landscape-haze';
+  mat.onBeforeCompile=(shader,renderer)=>{
+    prior(shader,renderer);
     shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',
       '#ifdef FOG_EXP2\n'+depth+'\n#endif');
   };

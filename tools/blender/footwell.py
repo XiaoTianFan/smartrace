@@ -8,11 +8,11 @@ def footwell():
     if F:
         # Composite liner and raised bulkhead follow the nose taper.
         for s in both:
-            edge=[(.169,.139),(.206,.182),(.224,.253),(.231,.423),(.243,.543)]
-            grid([[(s*(x+.012*cos(4*y)),y,h) for x,h in edge]
-                  for y in [-.073,.154,.42,.67,.865,.954]],C,reverse=s<0)
-            tube([(s*.209,-.044,.367,.052),(s*.224,.242,.386,.047),
-                  (s*.213,.56,.351,.056),(s*.192,.893,.358,.035)],0,'Alcantara',16,4)
+            edge=[(.169,.139),(.201,.188),(.247,.273),(.252,.418),(.254,.543)]
+            grid([[(s*(x*(1-.21*smooth(remap(y,.547,.956)))),y,h) for x,h in edge]
+                  for y in [-.073,.154,.42,.57,.71,.865,.954]],C,reverse=s<0)
+            tube([(s*.25,-.044,.319,.024),(s*.258,.242,.304,.016),
+                  (s*.254,.56,.304,.016),(s*.208,.893,.318,.016)],0,'Alcantara',16,4)
         block((0,.994,.376),(.448,.099,.392),C,b=.022,k=4)
         for s in both:
             tube([(s*.047,.941,.292),(s*.047,.936,.405),(s*.067,.936,.477)],.007,B,9,3)
@@ -54,7 +54,7 @@ def footwell():
     use('Interior')
 
 def race_leg(s):
-    cap=steerz-(.2 if F else .222)
+    cap=.266 if F else steerz-.222
     knee=.545 if F else (.455 if H else .464)
     # station / half spacing / height below kneecap / half width / half depth.
     # The thigh sweeps briefly outwards, then narrows into a bent knee.
@@ -99,7 +99,7 @@ def race_leg(s):
 
 def harness():
     # Flat lap belts with double edge stitching converge on the central latch.
-    z=steerz-(.276 if F else .307)
+    z=.19 if F else steerz-.307
     x,y=eyex,eyey+.178
     for s in both:
         knots=[(.003,.0,.0),(.053,-.004,.019),(.109,-.009,.033),

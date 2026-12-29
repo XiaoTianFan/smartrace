@@ -2,15 +2,30 @@ import { useI18n } from '../i18n';
 import { Component, type ReactNode } from 'react';
 
 export type MainView='map'|'drive';
-export type DrivingCamera='driver'|'chase'|'orbit';
+export type DrivingCamera='driver'|'onboard'|'chase'|'orbit';
+
+function isCamera(value:unknown):value is DrivingCamera {
+  return value==='driver'||value==='onboard'||value==='chase'||value==='orbit';
+}
+
+const glyphs={
+  driver:<><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.25"/><path d="m4 9 6 2m4 0 6-2m-8 5v7"/></>,
+  onboard:<><rect x="2.5" y="6" width="13.5" height="12" rx="2"/><path d="m16 10 5.5-3v10L16 14"/><circle cx="6.5" cy="10" r=".75"/></>,
+  chase:<><path d="M3 18v-5l2-2 2-5h10l2 5 2 2v5zM5 11h14M6 14h2m8 0h2M5 18v2m14-2v2"/></>,
+  orbit:<><circle cx="12" cy="12" r="3.25"/><ellipse cx="12" cy="12" rx="11" ry="6.2" transform="rotate(-35 12 12)"/><path d="m14 3 3 .1-1.2 3"/></>
+};
+
+function CameraLabel({mode,label}:{mode:DrivingCamera;label:string}){
+  return <><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{glyphs[mode]}</svg><span>{label}</span></>;
+}
 
 export function readViewPreference():{view:MainView;camera:DrivingCamera} {
   try {
     const requested=typeof window!=='undefined' ? new URLSearchParams(window.location?.search).get('view'):null;
-    if(requested==='driver'||requested==='chase'||requested==='orbit')return {view:'drive',camera:requested};
+    if(isCamera(requested))return {view:'drive',camera:requested};
     if(requested==='map')return {view:'map',camera:'driver'};
     const saved=JSON.parse(localStorage.getItem('smartplay.view.v1')||'null');
-    return {view:saved?.view==='drive'?'drive':'map',camera:saved?.camera==='orbit'?'orbit':saved?.camera==='chase'?'chase':'driver'};
+    return {view:saved?.view==='drive'?'drive':'map',camera:isCamera(saved?.camera)?saved.camera:'driver'};
   } catch {return {view:'map',camera:'driver'};}
 }
 
@@ -22,9 +37,10 @@ export function ViewModeControls({view,camera,onView,onCamera}:{view:MainView;ca
       <button type="button" aria-label={t("3D driving view")} aria-pressed={view==='drive'} onClick={()=>onView('drive')}>3D</button>
     </div>
     {view==='drive'&&<div className="scene-mode-switch camera-mode-switch" role="group" aria-label={t("Driving camera")}>
-      <button type="button" aria-label={t("Driver camera, first person")} aria-pressed={camera==='driver'} title={t("First-person driver camera")} onClick={()=>onCamera('driver')}>{t("Driver")}</button>
-      <button type="button" aria-label={t("Chase camera, third person")} aria-pressed={camera==='chase'} title={t("Third-person chase camera")} onClick={()=>onCamera('chase')}>{t("Chase")}</button>
-      <button type="button" aria-label={t("Orbit camera")} aria-pressed={camera==='orbit'} title={t("Inspect the car from any angle")} onClick={()=>onCamera('orbit')}>{t("Orbit")}</button>
+      <button type="button" aria-label={t("Driver camera, first person")} aria-pressed={camera==='driver'} title={t("First-person driver camera")} onClick={()=>onCamera('driver')}><CameraLabel mode="driver" label={t("Driver")}/></button>
+      <button type="button" aria-label={t("Onboard camera")} aria-pressed={camera==='onboard'} title={t("Fixed camera behind the driver")} onClick={()=>onCamera('onboard')}><CameraLabel mode="onboard" label={t("Onboard")}/></button>
+      <button type="button" aria-label={t("Chase camera, third person")} aria-pressed={camera==='chase'} title={t("Third-person chase camera")} onClick={()=>onCamera('chase')}><CameraLabel mode="chase" label={t("Chase")}/></button>
+      <button type="button" aria-label={t("Orbit camera")} aria-pressed={camera==='orbit'} title={t("Inspect the car from any angle")} onClick={()=>onCamera('orbit')}><CameraLabel mode="orbit" label={t("Orbit")}/></button>
     </div>}
   </nav>;
 }

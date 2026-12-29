@@ -14,7 +14,7 @@ import {getStockLap} from '../../src/lib/replayLaps.ts';
 test('mounted WebGL view loads, seeks, changes camera, repaints and replaces the car and circuit',async()=>{
   let component:ReactTestRenderer|undefined;
   const view=()=>component!.root.findByProps({className:'drive-viewport'});
-  async function draw(id:string,car:string,station:number,cameraMode:'driver'|'chase'|'orbit',playing=false){
+  async function draw(id:string,car:string,station:number,cameraMode:'driver'|'onboard'|'chase'|'orbit',playing=false){
     const track=tracks.find(t=>t.id===id)!,vehicle=vehicleProfiles.find(v=>v.id===car)!;
     const record=optimizationRecordFor(track,vehicle,'forward')!;
     if(!laps.has(record))laps.set(record,await getStockLap(track,vehicle,record));
@@ -43,9 +43,10 @@ test('mounted WebGL view loads, seeks, changes camera, repaints and replaces the
   try{
     const a=await draw('cota-gp','aeroFormula',680,'driver');
     const b=await draw('cota-gp','aeroFormula',817,'driver',true);
+    const onboard=await draw('cota-gp','aeroFormula',817,'onboard',true);
     const c=await draw('cota-gp','aeroFormula',817,'chase');
     const d=await draw('cota-gp','aeroFormula',817,'orbit');
-    assert.equal(new Set([a,b,c,d]).size,4);
+    assert.equal(new Set([a,b,c,d,onboard]).size,5);
     await act(async()=>{host.dispatchEvent(Object.assign(new Event('keydown'),{key:'ArrowLeft'}))});
     await flush();assert.notEqual(signature(),d);
     const button=async(label:string)=>act(async()=>{component!.root.findByProps({'aria-label':label}).props.onClick()});
@@ -66,10 +67,12 @@ test('mounted WebGL view loads, seeks, changes camera, repaints and replaces the
     await flush();assert.notEqual(signature(),d);
     assert.equal(reads.filter(path=>path.endsWith('.glb')).length,2);
     await draw('cota-gp','touringRWD',681,'driver');
+    await draw('cota-gp','touringRWD',681,'onboard');
     assert.equal(reads.filter(path=>path.endsWith('.glb')).length,3);
     await draw('yas-marina-gp','touringRWD',4415,'driver');
     assert.equal(reads.filter(path=>path.endsWith('.glb')).length,4);
     await draw('yas-marina-gp','momentumFWD',4415,'orbit');
+    await draw('yas-marina-gp','momentumFWD',4415,'onboard');
     assert.equal(reads.filter(path=>path.endsWith('.glb')).length,5);
   }finally{
     if(component)await act(async()=>component!.unmount());

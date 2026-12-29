@@ -202,6 +202,7 @@ def link_pairs(profile):
         if reflect:ob.scale.x=-1
     for ob in nodes['HandL'].children:reuse(ob,'HandR',True)
     for ob in nodes['SleeveL'].children:reuse(ob,'SleeveR',False)
+    for ob in nodes['UpperArmL'].children:reuse(ob,'UpperArmR',False)
     # The single seater uses wider rear tyres. Sidewall type needs separate
     # left and right glyphs. The other wheel finishes can be mirrored.
     for axle in ('front','rear'):

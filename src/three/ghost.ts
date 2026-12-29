@@ -5,6 +5,7 @@ import {suspension} from './suspension';
 import type {RoadHeight} from './roadHeight';
 import type {CarModel} from './carModel';
 import {poseAtFrame} from './driveMath';
+import {lookIntoTurn} from './onboard';
 
 // Geometry belongs to the candidate. Clone only transforms so the comparison
 // car can roll and steer independently without a second upload.
@@ -15,7 +16,7 @@ export function createGhost(car:CarModel){
   for(const name of ['Interior','Column','SleeveL','SleeveR','contact']){
     group.getObjectByName(name)?.removeFromParent();
   }
-  for(const name of ['Exterior','HaloPost']){
+  for(const name of ['Exterior','HaloPost','Seat','Helmet']){
     const node=group.getObjectByName(name);if(node)node.visible=true;
   }
   group.name='baseline-ghost';
@@ -63,6 +64,8 @@ export function createGhost(car:CarModel){
     }
   });
   const ride=suspension(group);
+  const helmet=group.getObjectByName('Helmet');
+  const outsideRim=group.getObjectByName('RimOutside');
   group.visible=false;
   return {group,
     update(lap:LapResult,f:LapFrame,enabled:boolean,camera?:T.PerspectiveCamera,
@@ -73,12 +76,14 @@ export function createGhost(car:CarModel){
       if(!group.visible)return;
       const pose=poseAtFrame(lap,f);
       group.quaternion.copy(pose.quaternion);
+      if(helmet)lookIntoTurn(helmet,f,motion);
+      if(outsideRim)outsideRim.rotation.z=T.MathUtils.degToRad(f.steeringWheelDeg);
       if(surface&&vehicle)ride?.update(pose,lap,f,surface,vehicle,motion);
       // 7 mm / (2 * 22 m) is about 0.17 pixels at 1080p when on-axis.
       // The moving limit accounts for both the chase offset and lens zoom.
       // A small overlap keeps the detail level stable around the cut.
       const limit=camera?(distant?20:22)*camera.projectionMatrix.elements[5]:Infinity;
-      const farEnough=!!camera&&far.length===6&&camera.position.distanceToSquared(group.position)>limit*limit;
+      const farEnough=!!camera&&far.length===8&&camera.position.distanceToSquared(group.position)>limit*limit;
       if(distant!==farEnough){
         distant=farEnough;
         for(const m of near)m.visible=!distant;

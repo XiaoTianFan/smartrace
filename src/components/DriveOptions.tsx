@@ -31,13 +31,13 @@ export function loadViewSettings():ViewSettings{
   return settings;
 }
 
-type Props={model:string;settings:ViewSettings;change:(s:ViewSettings)=>void;driver:boolean};
+type Props={model:string;settings:ViewSettings;change:(s:ViewSettings)=>void;driver:boolean;onboard?:boolean};
 const choices:Paint[]=[
   ['#072b48','#fa5342','#e2f0ec'],['#006352','#e1fa24','#cdfcf0'],
   ['#c1c7ca','#00c8b3','#212936'],['#871d32','#ffd065','#fff4dc'],
   ['#272331','#aa95fd','#e7fdff']
 ];
-export const DriveOptions=memo(function DriveOptions({model,settings,change,driver}:Props){
+export const DriveOptions=memo(function DriveOptions({model,settings,change,driver,onboard=false}:Props){
   const {t}=useI18n();
   const [open,setOpen]=useState(false);
   const ref=useRef<HTMLDivElement>(null);
@@ -85,7 +85,7 @@ export const DriveOptions=memo(function DriveOptions({model,settings,change,driv
         <button type="button" onClick={()=>set({...defaults,paint:settings.paint,patterns:settings.patterns})}>{t('Reset camera')}</button>
       </header>
       {driver&&<label className="lens-range">{t('Lens')}<input type="range" min="51" max="73" step="1" value={settings.fov} onChange={e=>set({fov:+e.target.value})}/><output>{settings.fov}°</output></label>}
-      {([['guides','Line and apexes',true],['instruments','Telemetry overlay',true],['motion','Camera motion',driver],['pillar','Halo post and pitot',driver&&model==='aeroFormula']] as const)
+      {([['guides','Line and apexes',true],['instruments','Telemetry overlay',true],['motion','Camera motion',driver||onboard],['pillar','Halo post and pitot',(driver||onboard)&&model==='aeroFormula']] as const)
         .map(([k,label,visible])=>visible&&<label className="view-check" key={k}>{t(label)}
           <input type="checkbox" checked={settings[k]} onChange={e=>set({[k]:e.target.checked})}/></label>)}
     </section>}

@@ -93,6 +93,18 @@ test('the Spa replay plants each individual fir on its circuit terrain',async()=
   try{
     const terrain=circuit.getObjectByName('Ground');
     assert.ok(terrain instanceof T.Mesh);
+    // The ground has no source UVs. Replacing a previous onBeforeCompile
+    // hook used to drop the projected map as soon as elevation fog was on.
+    const mat=terrain.material as T.MeshStandardMaterial;
+    const program={
+      uniforms:{},vertexShader:'#include <uv_vertex>\n#include <begin_vertex>',
+      fragmentShader:'#include <map_fragment>\n#include <lights_fragment_begin>\n#include <fog_fragment>',
+    };
+    mat.onBeforeCompile(program as Parameters<typeof mat.onBeforeCompile>[0],{} as T.WebGLRenderer);
+    assert.match(program.vertexShader,/vec2 projectedUV/);
+    assert.match(program.vertexShader,/fieldUV =/);
+    assert.match(program.fragmentShader,/texture2D\(groundLight,fieldUV\)/);
+    assert.match(program.fragmentShader,/fogFactor = 1\. - exp\(-min/);
     const level=plantingSurface(terrain)!;
     const meta=circuit.getObjectByName('Circuit')!.userData;
     assert.equal(meta.tree,'fir_tree_01');

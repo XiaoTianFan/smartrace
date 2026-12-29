@@ -63,19 +63,19 @@ for(const spec of specs){
  const [m,mode]=spec.split('_');
  const time=sampleLapAtProgress(lap,Number(m)/track.lengthM).timeS;
  const f=sampleLapAtTime(lap,time),pose=poseAtFrame(lap,f);
- const isDriver=(!mode||mode==='pov');
+ const onboard=mode==='onboard',isDriver=(!mode||mode==='pov'||onboard);
  car.group.position.copy(pose.position);car.group.quaternion.copy(pose.quaternion);
  car.setPose(f.roadWheelDeg*Math.PI/180,f.steeringWheelDeg*Math.PI/180,f.sM/car.wheelRadiusM,isDriver,
-   isDriver&&regripFor(lap,f));
+   isDriver&&regripFor(lap,f),onboard);
  if(surface&&!process.env.NO_RIDE)car.suspension?.update(pose,lap,f,surface,vehicle,!process.env.STILL);
  const moving=(spec.endsWith('_move')||!!process.env.PLAYING)&&!process.env.STILL;
  environment.expose?.(pose,f,moving);
- car.updateInstruments?.(f,moving);
+ car.updateInstruments?.(f,moving,!process.env.STILL);
  car.setReflections?.(process.env.NO_BAND?undefined:sky.band,f.canonicalSM/track.lengthM);
  sky.follow(pose.position,pose.forward,isDriver?'driver':mode==='chase'?'chase':'orbit');
  if(mode && !isDriver && mode!=='chase' && !Object.hasOwn(lenses,mode))throw new Error('Unknown camera '+mode);
  const orbit = mode in lenses?{...inspectionView(),...lenses[mode]}:undefined;
- adjust(pose,car,f,isDriver,+(process.env.FOV||59),!process.env.STILL,false,orbit,lap);
+ adjust(pose,car,f,isDriver,+(process.env.FOV||59),!process.env.STILL,false,orbit,lap,onboard);
  if(ghost){
    const fraction=(Number(m)+Number(process.env.GHOST_M))/track.lengthM;
    const lead=sampleLapAtProgress(lap,fraction-Math.floor(fraction));

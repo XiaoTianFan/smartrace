@@ -69,15 +69,21 @@ test('only the cockpit consumes a live mirror feed and the Formula driver sees b
       if(profile.id!=='aeroFormula')continue;
       const p=new Vector3(),vertices=pane.geometry.attributes.position;
       const x=new Vector3(1,0,0),z=new Vector3(0,-3.36,-18).normalize();
-      const horizontal=Math.tan(59*Math.PI/360)*16/9;
-      let left=0,right=0;
-      for(let i=0;i<vertices.count;i++){
-        p.fromBufferAttribute(vertices,i).applyMatrix4(pane.matrixWorld).sub(car.driverEye);
-        const u=p.dot(x)/(p.dot(z)*horizontal);
-        if(u>-.99&&u<-.5)left++;
-        if(u<.99&&u>.5)right++;
+      // The mirrors sit at the edges of the normal view. Counting mesh
+      // vertices overweights the many bevel vertices on the four corners.
+      // Check actual glass coverage in the default and wide driver lenses.
+      for(const fov of [59,73])for(const side of [-1,1]){
+        const horizontal=Math.tan(fov*Math.PI/360)*16/9;
+        let lo=Infinity,hi=-Infinity;
+        for(let i=0;i<vertices.count;i++){
+          p.fromBufferAttribute(vertices,i).applyMatrix4(pane.matrixWorld).sub(car.driverEye);
+          const u=side*p.dot(x)/(p.dot(z)*horizontal);
+          if(u>0){lo=Math.min(lo,u);hi=Math.max(hi,u)}
+        }
+        const seen=Math.min(1,hi)-lo;
+        assert.ok(lo>.5&&seen/2>=(fov===59?.07:.165),'insufficient mirror width at '+fov);
+        if(fov===73)assert.ok(seen/(hi-lo)>.85,'wide lens should show the mirror face');
       }
-      assert.ok(Math.min(left,right)>vertices.count*.33,'mirrors outside the horizontal field of view');
     }finally{car.dispose()}
   }
 });
@@ -100,7 +106,7 @@ test('the fitted suit clears the wheel, gloves and sleeves through a full steeri
       });
       assert.ok(Number.isFinite(top));
       car.group.traverse(mesh=>{
-        if(mesh instanceof Mesh&&/^(Sleeve|Hand|Steering|Column)/.test(mesh.parent?.name??''))upper.push(mesh);
+        if(mesh instanceof Mesh&&/^(Sleeve|UpperArm|Hand|Steering|Column)/.test(mesh.parent?.name??''))upper.push(mesh);
       });
       assert.ok(upper.length);
       let bottom=Infinity;

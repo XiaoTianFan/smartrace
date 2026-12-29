@@ -1,4 +1,6 @@
 import {cockpitBounds,driverRange} from './cockpitCull';
+import {lookIntoTurn,onboardMount} from './onboard';
+import {fitArm} from './driverArms';
 import {livery,paintCoordinates} from './livery';
 import {reflectedTrack} from './reflections';
 import {suspension} from './suspension';
@@ -80,6 +82,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     const driverLook=new T.Vector3(driverEye.x,driverEye.y,driverEye.z-18);
     const column=node('Column'),wheel=node('Steering'),exterior=node('Exterior'),interior=node('Interior');
     const outsideRim=group.getObjectByName('RimOutside');
+    const seat=node('Seat'),helmet=node('Helmet');
     const halo=group.getObjectByName('HaloPost');
     const pivots=[node('front-left-steering'),node('front-right-steering')];
     const tires=['front-left','front-right','rear-left','rear-right'].map(key=>node(key+'-wheel'));
@@ -94,10 +97,8 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
       });
       return keys;
     });
-    const elbows=arms.map((_,i)=>new T.Vector3(baseEye.x+(i?1:-1)*.236,baseEye.y-.409,baseEye.z+.054));
+    const poseArms=arms.map((arm,i)=>fitArm(baseEye,data.arm,i?1:-1,arm,node(i?'UpperArmR':'UpperArmL'),column.scale.x));
     const wrists=arms.map(a=>new T.Vector3().fromArray(a.userData.wrist));
-    const direction=new T.Vector3(),axis=new T.Vector3(0,0,1),up=new T.Vector3(0,1,0);
-    const right=new T.Vector3(),vertical=new T.Vector3(),basis=new T.Matrix4(),twist=new T.Quaternion();
     const finishes=new Map<string,T.MeshStandardMaterial>();
     const carbon=weave(),leather=weave(true),cloth=knit();
     if(data.fabricRepeat>0){
@@ -126,7 +127,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
       if(expandAmbient(o.geometry))m.vertexColors=true;
       if(o.parent?.name==='Interior'||o.parent?.name==='LapSuit')cockpitBounds(o);
       if(!linked.has(o.geometry)&&(o.parent?.name==='Coachwork'||o.parent?.name==='Interior'))
-        driverRange(o,driverEye,()=>column.visible);
+        driverRange(o,driverEye,()=>column.visible&&!helmet.visible);
       const finish=m.name;
       if(finish==='Tyre'){
         tread??=rubber(m,refresh,vehicle.id);
@@ -142,11 +143,11 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
         if(finish==='Carbon'){
           m.color.set(0x303640);m.map=carbon;m.roughnessMap=carbon;m.roughness=.50;
         }else if(finish==='Leather'||finish==='Alcantara'){
-          m.color.multiplyScalar(1.88);m.map=leather;m.roughnessMap=leather;
-          m.roughness=1;
+          m.color.multiplyScalar(finish==='Alcantara'?3.65:2.28);m.map=leather;m.roughnessMap=leather;
+          m.roughness=finish==='Alcantara'?.88:1;
         }else if(['Cuff','Knit','Piping','Suede'].includes(finish)){
           m.map=cloth;m.roughnessMap=cloth;m.roughness=1;m.metalness=0;
-          if(finish==='Knit')m.color.multiplyScalar(1.6);
+          if(finish==='Knit')m.color.multiplyScalar(2.2);
         }else if(finish==='Window'){
           // Render each side in turn, with extra reflection at grazing incidence.
           // The driver view uses its own open sight line inside the roll cage.
@@ -197,7 +198,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     let showHalo=true;
     const car:CarModel={
       group,bounds,mirrors,driverEye,driverLook,wheelRadiusM:data.radius,rearRadiusM:rearRadius,setReflections,
-      suspension:mount,
+      suspension:mount,onboard:onboardMount(data.onboard),
       setPaint(paint,pattern){
         colors.forEach((m,i)=>m!.color.set(paint[i]));
         finishes.get('Cuff')!.color.set(paint[1]);
@@ -205,7 +206,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
         layout(paint,pattern);
       },
       setHalo(visible){showHalo=visible;if(halo)halo.visible=visible||exterior.visible},
-      setPose(road,steer,roll,driver,transfer=true){
+      setPose(road,steer,roll,driver,transfer=true,onboard=false){
         mirrors.setDriver(driver);
         for(const pivot of pivots)pivot.rotation.y=road;
         tires[0].rotation.x=tires[1].rotation.x=-roll;
@@ -217,6 +218,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
           showPrint(driver);
         }
         column.visible=interior.visible=driver;
+        helmet.visible=seat.visible=!driver||onboard;
         if(halo)halo.visible=showHalo||!driver;
         wheel.rotation.z=steer;
         if(outsideRim)outsideRim.rotation.z=steer;
@@ -224,22 +226,15 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
         for(let i=0;i<2;i++){
           const arm=arms[i];arm.visible=driver;
           if(!driver)continue;
-          // Project an orthogonal frame about the cuff axis. A direct shortest
-          // rotation from -Z can spin at opposite vectors as the hand crosses.
           const hand=hands[i];
           const reach=positionHand(hand,i?1:-1,steer,transfer);
           for(const key of fingers[i])key.influence[key.index]=reach;
           arm.position.copy(wrists[i]).applyMatrix4(hand.matrix).applyMatrix4(wheel.matrix).applyMatrix4(column.matrix);
-          direction.subVectors(arm.position,elbows[i]);
-          arm.scale.set(column.scale.x,column.scale.x,direction.length()/arm.userData.length);
-          direction.normalize();
-          right.crossVectors(up,direction).normalize();
-          vertical.crossVectors(direction,right);
-          arm.quaternion.setFromRotationMatrix(basis.makeBasis(right,vertical,direction));
-          arm.quaternion.multiply(twist.setFromAxisAngle(axis,(steer+hand.rotation.z)*.56));
+          poseArms[i](steer+hand.rotation.z);
         }
       },
-      updateInstruments(f,playing=false){
+      updateInstruments(f,playing=false,motion=true){
+        if(helmet.visible)lookIntoTurn(helmet,f,motion);
         const distance=playing?f.speedMps*exposureSeconds:0;
         rims?.(column.visible,distance);
         const integrate=!!tread?.update(distance);

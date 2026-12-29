@@ -27,6 +27,8 @@ The [interaction tests](../../tests/studio.test.ts) check all 24 image sizes, th
 
 ## On-track checks
 
+* [The camera comparison](registration.md#from-the-car) documents how the elevated Formula lens was adjusted to the Bahrain preview. The [onboard tests](../../tests/onboard.test.ts) project the actual compressed mesh, check sight lines, switch views and verify the lens follows the chassis. [Interior clearance](interior.json) records the steering sweep for each vehicle.
+
 * [On-track images](../screenshots/replay) use the actual Three.js shaders, deployed GLBs, environments, instruments and vehicle rig through native ANGLE WebGL2. The high-resolution documentation images use extra sampling for stills.
 * [Mounted view tests](../../scripts/review/viewport.mts) exercise landscape and portrait views, camera and model changes, playback and the fullscreen event flow. [The mounted study](../../scripts/review/app.mts) also runs the bundled worker and covers a deep link, transport, seek, edit and baseline comparison. The test host simulates the browser fullscreen API.
 * [Contact checks](contact.json) sample all four tyre centres at every stored station, both directions, for each car and track. [Visibility checks](visibility.json) compare the uncut and indexed scene as RGBA pixels. [Clearance checks](clearance.json) compare the surface to the reference road. These measure consistency within the reconstruction. The road data, visual suspension rates and simulated inputs have different uncertainties from surveyed and recorded telemetry.

@@ -38,6 +38,22 @@ def race_gloves():
         sleeve['wrist']=[side*.178,-.021,.084]
         sleeve['length']=.39
         gauntlet(side)
+        upper=joint('UpperArmL' if side<0 else 'UpperArmR',parent='Interior')
+        upper['length']=.30
+        upper_arm()
+
+def upper_arm():
+    # Local +Y runs from elbow to shoulder. Extend the cap into the
+    # forearm and the shoulder pad so the cloth stays closed in flexion.
+    profile=[(-.052,.008),(-.038,.043),(-.019,.057),(.003,.064),
+             (.042,.067),(.059,.064),(.074,.066),(.097,.063),(.127,.067),
+             (.158,.068),(.183,.071),(.203,.067),(.219,.071),(.246,.073),
+             (.282,.072),(.301,.063),(.323,.049),(.338,.027),(.342,.008)]
+    def fold(y,r,a):
+        ripple=.0022*sin(62*y+a*2.0)+.0015*cos(145*y+3*a)+.0011*cos(78*y-7*a)
+        return ((r+ripple)*cos(a),y+.0024*cos(3*a+y*83),-(r+ripple)*sin(a))
+    grid([[fold(y,r,TAU*i/20) for i in range(20)] for y,r in spline(profile,3)],
+          'Knit',True,True)
 
 def hand(s):
     Y='Cuff';P='Piping'

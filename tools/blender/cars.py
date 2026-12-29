@@ -5,7 +5,7 @@ sys.path.insert(0,str(Path(__file__).parent))
 from chassis import *
 ID=sys.argv[-1]; F=ID=='aeroFormula'; H=ID=='momentumFWD'
 w,wb,R,eyex,eyey,eyez,steery,steerz,number={
- 'aeroFormula':(2.000,3.600,.360,0,.225,.776,.727,.487,'27'),
+ 'aeroFormula':(2.000,3.600,.360,0,.187,.776,.743,.481,'27'),
  'touringRWD':(2.049,2.630,.340,-.342,-.516,1.042,.012,.741,'64'),
  'momentumFWD':(1.798,2.579,.305,-.311,-.197,1.134,.334,.838,'19')
 }[ID]
@@ -56,6 +56,18 @@ body['width']=1.988 if H else w;body['wheelbase']=wb;body['radius']=R
 body['rearRadius']=rearR;body['axleWidths']=list(axleWidths)
 body['wheelWidths']=list(wheelWidths)
 body['eye']=[eyex,eyez,-eyey];body['profile']=ID
+# Shoulder offset from the eye, upper-arm and forearm lengths, elbow pole
+# parameters and reach reserve. Offsets are right, up, aft in web space.
+body['arm']=[.164,-.175,.043,.301,.293,.132,3.55,.042,.040] if F else [
+    .164,-.165,.049,.295,.292,.139,3.55,.039,.042]
+# Lens optical centre in web coordinates (right, height, aft), vertical
+# angle of view, depression, pan to the right and near plane, in m and deg.
+# Both Blender's linked camera scene and the replay use this single record.
+body['onboard']={
+ 'aeroFormula':[-.106,1.123,.108,48.55,18.68,3.34,.163],
+ 'touringRWD':[.296,.959,.862,62.,5.1,-8.15,.042],
+ 'momentumFWD':[.251,1.077,.499,58.,6.3,-8.1,.042],
+}[ID]
 def joint(k,p=(0,0,0),parent='Frame',rot=(0,0,0)):return use(k,p,parent,rot)
 def wing(x,y,z,span,chord,h,m,sweep=0,lift=0,tilt=0):
     rows=[]
@@ -274,6 +286,7 @@ if F:
     exec((ROOT/'tools'/'blender'/'formula.py').read_text())
     formula()
 else:
+    exec((ROOT/'tools'/'blender'/'competition_trim.py').read_text())
     exec((ROOT/'tools'/'blender'/'cabin.py').read_text())
     if H:
         exec((ROOT/'tools'/'blender'/'glazing.py').read_text())

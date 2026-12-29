@@ -136,6 +136,17 @@ for(const profile of vehicleProfiles){
         check(glass.max.y*1000,1213,'top of glass',3);
         const roof=measure(visible.filter(m=>m.name==='Exterior-Lacquer'));
         check(roof.max.y*1000,1238,'roof skin');
+        // At the two front corners a top-down decal ray can miss the
+        // curved roof and hit the cabin floor through the clear glazing.
+        const stripe=visible.find(m=>m.name==='Coachwork-Flash')!;
+        const at=new Vector3(),sides=new Set<number>();
+        for(let i=0;i<stripe.geometry.attributes.position.count;i++){
+          stripe.getVertexPosition(i,at).applyMatrix4(stripe.matrixWorld);
+          if(Math.abs(at.x)>.58||Math.abs(at.x)<.34||at.z<.31||at.z>.94)continue;
+          assert.ok(at.y>1.11,'roof marking projected through the windscreen');
+          sides.add(Math.sign(at.x));
+        }
+        assert.equal(sides.size,2);
         // Sample above the inboard edges of both wheel wells, where a
         // hidden liner previously broke through the curved bonnet surface.
         for(const side of [-1,1])for(const x of [.522,.556,.603,.64]){
@@ -144,6 +155,11 @@ for(const profile of vehicleProfiles){
           assert.ok(hit?.object.name.match(/-(Lacquer|Flash|Pin)$/),'bonnet pierced by '+hit?.object.name);
         }
       }else if(profile.id==='aeroFormula'){
+        const glass=projection(visible,'formula-front','Coachwork-Mirror',p=>p.x<0);
+        marker((glass.max.x+glass.min.x)/2,440,5,'Formula mirror centre, front');
+        marker((glass.max.y+glass.min.y)/2,89,4,'Formula mirror height');
+        const housing=projection(visible,'formula-side','Coachwork-Mirror',p=>p.x<0);
+        marker((housing.max.x+housing.min.x)/2,616,12,'Formula mirror in profile');
         const wing=projection(visible,'formula-side','Coachwork-Carbon',p=>p.z< -2.78);
         marker(wing.min.x,146,8,'Inboard leading edge');
         const tail=projection(visible,'formula-side','Coachwork-Ruby',p=>p.x<-.4&&p.z>2.25);

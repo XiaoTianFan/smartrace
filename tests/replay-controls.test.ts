@@ -100,6 +100,11 @@ test('camera preference links and paint changes are retained independently per c
   assert.deepEqual(readViewPreference(),{view:'drive',camera:'orbit'});
   window.location.search='?view=chase';
   assert.equal(readViewPreference().camera,'chase');
+  window.location.search='?view=onboard';
+  assert.deepEqual(readViewPreference(),{view:'drive',camera:'onboard'});
+  window.location.search='';
+  localStorage.setItem('smartplay.view.v1','{"view":"drive","camera":"onboard"}');
+  assert.deepEqual(readViewPreference(),{view:'drive',camera:'onboard'});
   localStorage.setItem('smartplay.cockpit.v2','{"paint":{"aeroFormula":["stray","#101010","#fff"]},"fov":250}');
   assert.deepEqual(loadViewSettings().paint,{});
   assert.equal(loadViewSettings().fov,59);

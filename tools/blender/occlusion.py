@@ -54,7 +54,7 @@ def bake_vehicle():
         if obj.active_material.name=='RimMotion':continue
         part=obj.parent.name
         if part.startswith(('front-','rear-')):group=part.rsplit('-',1)[0]
-        elif part.startswith('Sleeve'):group=part
+        elif part.startswith(('Sleeve','UpperArm')):group=part
         elif part in ('Gloves','HandL','HandR','Column','Steering','LCD'):group='controls'
         elif part in ('Interior','LapSuit'):group='cabin'
         else:group='body'
@@ -66,7 +66,7 @@ def bake_vehicle():
         if group=='cabin':
             blockers.update(o for o in groups['body'] if o.parent.name=='Coachwork')
         blockers={o for o in blockers if o.active_material.name not in {'Lamp','Pin','Flash','Mirror','Ruby','Window'}}
-        small=group.startswith('Sleeve') or group=='controls'
+        small=group.startswith(('Sleeve','UpperArm')) or group=='controls'
         for ob,vis in occlusion(objects,blockers,56,.00065 if small else .0021,.085 if small else .32):
             shade=.27+.73*vis**1.5
             if ob.active_material.name in ['Lamp','Ruby','Mirror']:shade[:]=1.

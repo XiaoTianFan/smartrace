@@ -27,6 +27,8 @@ test('hands regrip the wheel continuously while the driver sees the complete ste
     const wheel=child('Steering'),frame=child('Frame');
     const hands=[child('HandL'),child('HandR')];
     const sleeves=[child('SleeveL'),child('SleeveR')];
+    const upper=[child('UpperArmL'),child('UpperArmR')];
+    const lastElbow=[new T.Vector3(),new T.Vector3()];
     const last=[new T.Vector3(),new T.Vector3()];
     const previous=[new T.Quaternion(),new T.Quaternion()];
     const left=child('HandL-Knit') as T.Mesh;
@@ -44,6 +46,8 @@ test('hands regrip the wheel continuously while the driver sees the complete ste
       assert.equal(panel.material.metalness,0);
     }
     const eye=frame.userData.eye;
+    const [width,drop,back,upperLength,foreLength]=frame.userData.arm;
+    assert.ok(upperLength>=.29&&upperLength<.34&&foreLength>=.27&&foreLength<.31);
     const first=-450,lastAngle=450;
     // This range covers both locks of every stock configuration and spans
     // five changes of grip. No integration between frames is necessary.
@@ -62,16 +66,26 @@ test('hands regrip the wheel continuously while the driver sees the complete ste
         assert.ok(wrist.distanceTo(arm.position)<1e-7);
         const elbow=new T.Vector3(0,0,-arm.userData.length*arm.scale.z)
           .applyQuaternion(arm.quaternion).add(arm.position);
-        const expected=new T.Vector3(eye[0]+(i?1:-1)*.236,eye[1]-.409,eye[2]+.054);
-        assert.ok(elbow.distanceTo(expected)<1e-6);
+        const proximal=upper[i];
+        assert.ok(elbow.distanceTo(proximal.position)<1e-6,'the sleeve seam stays closed');
+        const shoulder=new T.Vector3(0,0,-proximal.userData.length*proximal.scale.z)
+          .applyQuaternion(proximal.quaternion).add(elbow);
+        const rest=new T.Vector3(eye[0]+(i?1:-1)*width,eye[1]+drop,eye[2]+back);
+        assert.ok(shoulder.distanceTo(rest)<.080,'shoulder inside harness');
+        assert.ok(Math.abs(elbow.distanceTo(wrist)-foreLength)<1e-6);
+        assert.ok(Math.abs(elbow.distanceTo(shoulder)-upperLength)<1e-6);
+        assert.ok((elbow.x-eye[0])*(i?1:-1)>.058,'elbows stay on their own side');
         if(degree>first){
+          assert.ok(elbow.distanceTo(lastElbow[i])<.024,'elbow continuity at '+degree);
           assert.ok(wrist.distanceTo(last[i])<.023,'continuous glove motion for '+vehicle.id+' at '+degree);
           assert.ok(arm.quaternion.angleTo(previous[i])<.13,'continuous sleeve twist at '+degree);
         }
         last[i].copy(wrist);
+        lastElbow[i].copy(elbow);
         previous[i].copy(arm.quaternion);
       }
       assert.ok(last[0].distanceTo(last[1])>.084,'separated cuffs at '+degree);
+      assert.ok(lastElbow[0].distanceTo(lastElbow[1])>.144,'elbows stay separate at '+degree);
     }
     car.setPose(.18,Math.PI/2,0,true,false);
     assert.ok(hands.every(hand=>hand.rotation.z===0&&hand.position.length()===0));
@@ -81,7 +95,7 @@ test('hands regrip the wheel continuously while the driver sees the complete ste
     // The car-fixed camera looks down at the track. Keep that line of
     // sight clear while the upper hand moves across, even at a full lock.
     const ray=new T.Raycaster(car.driverEye,new T.Vector3(0,-3.36,-18).normalize());
-    const visible=[...hands,...sleeves];
+    const visible=[...hands,...sleeves,...upper];
     for(const transfer of [true,false]){
       for(let deg=-178;deg<=178;deg+=4){
         if(!transfer&&Math.abs(deg)>=144)continue;

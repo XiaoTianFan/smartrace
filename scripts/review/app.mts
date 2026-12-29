@@ -43,6 +43,16 @@ test('study link, seek, transport, edit, baseline comparison and camera survive 
     assert.equal(reads.filter(url=>url.endsWith('.slp')).length,1);
     console.log('Study entry',entry);
     await press('Fullscreen');assert.equal(doc.fullscreenElement,scene);
+    const at=viewport().props['data-progress'];
+    await press('Onboard camera');await flush();
+    assert.equal(viewport().props['data-camera'],'onboard');
+    assert.equal(doc.fullscreenElement,scene);
+    assert.equal(at,viewport().props['data-progress']);
+    assert.notEqual(signature(),entry);
+    await press('Driver camera, first person');await flush();
+    assert.equal(viewport().props['data-camera'],'driver');
+    assert.equal(at,viewport().props['data-progress']);
+    assert.equal(reads.filter(url=>url.endsWith('.glb')).length,2);
     const dock=()=>component!.root.findByType(TelemetryDock).props.frame;
     const inspector=()=>component!.root.findByType(TurnInspector).props.frame;
     const hidden=dock();
