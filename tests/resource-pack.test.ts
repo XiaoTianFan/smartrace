@@ -1,0 +1,27 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync} from 'node:fs';
+import {checkDriveHeader,requireDriveAssets} from '../scripts/drive-assets';
+
+test('the deploy gate catches missing materials, incomplete GLBs and stray pointer files',()=>{
+  const files:Record<string,string>={};
+  const catalog=JSON.parse(readFileSync('src/data/optimized-setups.json','utf8'));
+  for(const f of readdirSync('public/drive',{recursive:true,withFileTypes:true})){
+    if(!f.isFile())continue;
+    const path=f.parentPath.replaceAll('\\','/')+'/'+f.name;
+    checkDriveHeader(path,readFileSync(path));
+    files[path.slice('public'.length)]=path;
+  }
+  requireDriveAssets(files,catalog.records);
+  for(const suffix of ['.webp','.png','.glb','.slp','.hdr']){
+    const id=Object.keys(files).find(path=>path.endsWith(suffix))!;
+    const path=files[id];
+    assert.throws(()=>requireDriveAssets({...files,[id]:''},catalog.records),e=>String(e).includes(id));
+    const pointer=Buffer.from('version https://git-lfs.github.com/spec/v1\n');
+    assert.throws(()=>checkDriveHeader(path,pointer),/Invalid production replay resource/);
+    if(['.glb','.webp','.png'].includes(suffix)){
+      const bytes=readFileSync(path);
+      assert.throws(()=>checkDriveHeader(path,bytes.subarray(0,-8)),/Invalid production replay resource/);
+    }
+  }
+});

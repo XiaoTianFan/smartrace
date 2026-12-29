@@ -21,6 +21,7 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,refresh:()=>void){
   const ambient=scene.children.find((light):light is T.HemisphereLight=>light instanceof T.HemisphereLight);
   scene.add(sun.target);
   sun.castShadow=true;
+  sun.shadow.camera.layers.enable(1);
   sun.shadow.mapSize.set(resolution,resolution);
   Object.assign(sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent,near:1,far:205});
   sun.shadow.camera.updateProjectionMatrix();

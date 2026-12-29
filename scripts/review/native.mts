@@ -1,4 +1,5 @@
 import {inspectionView} from '../../src/three/inspection.ts';
+import {visibilityComparison} from './visibility.mts';
 import {regripFor} from '../../src/three/driverHands';
 import { circuitVisibility } from '../../src/three/visibility';
 import { driveCamera } from '../../src/three/camera';
@@ -32,7 +33,8 @@ const {lap}=unpackReplay(Uint8Array.from(stock).buffer,track,vehicle,record);
 const scene=new T.Scene();
 const environment=createTrackScene(track,lap,road);
 environment.setGuides(!!process.env.GUIDES);
-if(!process.env.DISABLE_TILES)scene.onBeforeRender=circuitVisibility(environment.group);
+if(!process.env.DISABLE_TILES)circuitVisibility(environment.group);
+const compare=process.env.CHECK_VISIBILITY?visibilityComparison(environment.group,car.group):null;
 const camera=new T.PerspectiveCamera(59,width/height,.075,1200);
 const sun=new T.DirectionalLight('#fff0d7',2.65);
 scene.add(sun,new T.HemisphereLight('#d6e8ff','#b8aba3',1.5),car.group,environment.group);
@@ -59,11 +61,32 @@ for(const spec of specs){
  if(mode && !isDriver && mode!=='chase' && !Object.hasOwn(lenses,mode))throw new Error('Unknown camera '+mode);
  const orbit = mode in lenses?{...inspectionView(),...lenses[mode]}:undefined;
  adjust(pose,car,f,isDriver,+(process.env.FOV||59),!process.env.STILL,false,orbit,lap);
+ function capture(){
+   if(isDriver)car.mirrors?.render(renderer,scene,false);
+   const rear=isDriver?renderer.info.render.triangles:0;
+   renderer.render(scene,camera);
+   const data=new Uint8Array(width*height*4);
+   gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,data);
+   return {data,rear,main:renderer.info.render.triangles};
+ }
+ if(compare){
+   compare(false);
+   renderer.render(scene,camera);
+ }
+ const reference=compare?capture():undefined;
+ compare?.(true);
  const start=performance.now();
- if(isDriver)car.mirrors?.render(renderer,scene,false);
- renderer.render(scene,camera);
- const data=new Uint8Array(width*height*4);
- gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,data);
+ const {data,rear,main}=capture();
+ if(reference){
+   let different=0,worst=0;
+   for(let i=0;i<data.length;i++){
+     const d=Math.abs(data[i]-reference.data[i]);
+     if(d>0){different++;worst=Math.max(d,worst)}
+   }
+   console.log('Visibility',JSON.stringify({track:track.id,car:vehicle.id,spec,different,worst,
+     before:[reference.main,reference.rear],after:[main,rear]}));
+   if(different)process.exitCode=1;
+ }
  const buffer=createCanvas(width,height),ctx=buffer.getContext('2d'),out=ctx.createImageData(width,height);
  for(let y=0;y<height;y++)out.data.set(data.subarray((height-y-1)*width*4,(height-y)*width*4),y*width*4);
  ctx.putImageData(out,0,0);

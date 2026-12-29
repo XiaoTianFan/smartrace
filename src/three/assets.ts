@@ -28,7 +28,18 @@ function bytes(url:string){
 
 export async function loadModel(url:string|ArrayBuffer):Promise<Group>{
   const data=typeof url==='string'?await bytes(driveUrl(url)):url;
-  return (await loader.parseAsync(data,'')).scene;
+  const {scene,scenes}=await loader.parseAsync(data,'');
+  // Secondary glTF scene for the sunlight pass only. Each hull uses the
+  // existing suspension/steering pivot, including the rolling wheel angle.
+  const light=scenes.find(s=>s.name==='Shadows');
+  if(light)for(const caster of [...light.children]){
+    const pivot=scene.getObjectByName(caster.userData.pivot);
+    if(!pivot||!(caster instanceof Mesh))throw new Error('Missing caster attachment '+caster.name);
+    caster.layers.set(1);
+    caster.castShadow=true;
+    pivot.add(caster);
+  }
+  return scene;
 }
 
 export function disposeGroup(group:Group){

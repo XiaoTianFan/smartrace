@@ -16,6 +16,9 @@ export function createGhost(car:CarModel){
   for(const name of ['Exterior','HaloPost']){
     const node=group.getObjectByName(name);if(node)node.visible=true;
   }
+  const shadows:T.Object3D[]=[];
+  group.traverse(o=>{if(o.layers.isEnabled(1))shadows.push(o)});
+  shadows.forEach(o=>o.removeFromParent());
   group.name='baseline-ghost';
   const material=new T.MeshStandardMaterial({color:0x82cfff,emissive:0x174b70,metalness:.28,roughness:.48,transparent:true,opacity:.45});
   const pivots:T.Object3D[]=[],wheels:T.Object3D[]=[];

@@ -10,6 +10,8 @@ The car files open on the front three-quarter studio camera. Each also has a sid
 
 The [glove model](blender/gloves.py) has a **Release** shape key for the moving fingers. Adjust its value between 0 and 1 in Blender to inspect the grip. The two hands share mesh data, with separate shape influences in the web player. The sleeve pivots store the wrist anchor and neutral length. [The player](../src/three/vehicleAsset.ts) aligns each sleeve to the moving wrist as the [driver changes grip](../src/three/driverHands.ts). Wheel pairs also use linked mesh data where their dimensions and finishes match. Keep each steering and rolling pivot separate.
 
+[depth.mjs](blender/depth.mjs) creates a second glTF scene named **Shadows**. It welds the bodywork, external trim and four wheel assemblies independently, then simplifies each to a 7 mm meshoptimizer error target. Only the shadow camera sees these six shapes. They share the animation pivots of the visible car. The main glTF scene and Blender source retain the original surfaces.
+
 Each layout opens looking down the start straight. Look in **05 Cameras** for an orthographic layout camera and one approach to each mapped turn. The cameras follow the physical forward direction. Their `station_m` property records the approximate station. Select a camera and use Ctrl + Numpad 0 to set it active. Use Rendered view to see the PBR maps. The Cycles camera and the real-time WebGL renderer share geometry and lighting assets, with different shading and sampling.
 
 ## Reproduce the editable geometry

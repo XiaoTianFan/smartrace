@@ -1,3 +1,4 @@
+import {driverRange} from './cockpitCull';
 import {livery,paintCoordinates} from './livery';
 import * as T from 'three';
 import type {VehicleProfile} from '../model';
@@ -77,9 +78,20 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     let setShutter:ReturnType<typeof rubber>|undefined;
     group.updateMatrixWorld(true);
     const inverse=new T.Matrix4().copy(frame.matrixWorld).invert();
+    const proxies=new Set<T.Object3D>();
+    const bound=new Set<T.BufferGeometry>(),linked=new Set<T.BufferGeometry>();
     group.traverse(o=>{
-      if(!(o instanceof T.Mesh))return;
+      if(o.layers.isEnabled(1)&&o.parent)proxies.add(o.parent);
+      if(o instanceof T.Mesh){
+        if(bound.has(o.geometry))linked.add(o.geometry);
+        bound.add(o.geometry);
+      }
+    });
+    group.traverse(o=>{
+      if(!(o instanceof T.Mesh)||o.layers.isEnabled(1))return;
       const m:T.MeshStandardMaterial=o.material;
+      if(!linked.has(o.geometry)&&(o.parent?.name==='Coachwork'||o.parent?.name==='Interior'))
+        driverRange(o,driverEye,()=>column.visible);
       const finish=m.name;
       if(finish==='Lacquer')paintCoordinates(o,inverse);
       if(!finishes.has(finish)){
@@ -111,7 +123,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
           m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-1;
         }
       }
-      o.castShadow=/^(Coachwork|Exterior|front-|rear-|HaloPost)/.test(o.parent?.name??'') &&
+      o.castShadow=!!o.parent&&!proxies.has(o.parent)&&/^(Coachwork|Exterior|front-|rear-|HaloPost)/.test(o.parent?.name??'') &&
         !['Pin','Flash','Chrome','Ceramic','Lamp','Mirror','Ruby','Window'].includes(finish);
       o.receiveShadow=finish!=='Mirror'&&finish!=='Lamp';
     });

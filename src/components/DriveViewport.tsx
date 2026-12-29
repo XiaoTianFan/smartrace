@@ -224,7 +224,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       if(!gpu){prepareSoftwareTrack(road.group);prepareSoftwareCar(car.group)}
       if(current.road!==road){
         current.road?.group.removeFromParent();current.road?.dispose();
-        if(gpu)current.scene.onBeforeRender=circuitVisibility(road.group);
+        if(gpu)circuitVisibility(road.group);
       }
       if(current.car!==car){
         current.ghost?.dispose();current.car?.group.removeFromParent();current.car?.dispose();

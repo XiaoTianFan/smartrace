@@ -39,7 +39,13 @@ test('detailed cars retain driver visibility, steering motion and batched geomet
       const ray=new Raycaster();
       ray.setFromCamera(new Vector2(0,0),camera);
       const visible:Mesh[]=[];
-      car.group.traverseVisible(o=>{if(o instanceof Mesh)visible.push(o)});
+      const depth:Mesh[]=[];
+      car.group.traverseVisible(o=>{
+        if(o instanceof Mesh)(o.layers.test(camera.layers)?visible:depth).push(o);
+      });
+      assert.equal(depth.length,5);
+      assert.ok(depth.every(m=>m.layers.mask===2&&m.castShadow&&m.name.startsWith('Shadow-')));
+      assert.ok(depth.reduce((n,o)=>n+o.geometry.index!.count/3,0)<12000);
       assert.equal(ray.intersectObjects(visible,false).length,0,vehicle.id+' blocks center');
       assert.ok(visible.length<96);
       assert.equal(car.group.getObjectByName('Exterior')!.visible,false);
