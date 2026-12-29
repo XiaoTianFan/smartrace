@@ -1,10 +1,13 @@
 import * as T from 'three';
+import type {SkyFrame} from './horizon';
 
 /** One lap atlas per active circuit. Each tile is a 64 × 18 horizon band
  * with edge padding, baked in Blender world coordinates every ~8 m.
  * Only the two neighbouring tile origins and their blend change in motion.
  */
 export function reflectedTrack(coats: (T.MeshStandardMaterial|undefined)[]) {
+  const sky={value:null as T.Texture|null};
+  const dome={value:new T.Vector4()},sun={value:new T.Vector3()};
   const sampler={value:null as T.Texture|null};
   const origin={value:new T.Vector4()};
   const state={value:new T.Vector3()};
@@ -12,15 +15,20 @@ export function reflectedTrack(coats: (T.MeshStandardMaterial|undefined)[]) {
     if(!material)continue;
     const key=material.customProgramCacheKey();
     const before=material.onBeforeCompile.bind(material);
-    material.customProgramCacheKey=()=>key+'-local-specular-v1';
+    material.customProgramCacheKey=()=>key+'-local-specular-v2';
     material.onBeforeCompile=(program,renderer)=>{
       before(program,renderer);
-      Object.assign(program.uniforms,{trackBand:sampler,trackOrigins:origin,trackState:state});
+      Object.assign(program.uniforms,{trackSky:sky,trackDome:dome,skySun:sun,trackBand:sampler,trackOrigins:origin,trackState:state});
       program.fragmentShader=declarations+program.fragmentShader.replace(
         '#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n'+lighting);
     };
   }
-  return (texture:T.Texture|undefined,progress:number)=>{
+  return (texture:T.Texture|undefined,progress:number,world?:SkyFrame)=>{
+    if(world?.sky?.image){
+      sky.value=world.sky;dome.value.copy(world.frame);sun.value.copy(world.sun);
+    }else{
+      sky.value=null;dome.value.z=0;
+    }
     const image=texture?.image as {width?:number;height?:number}|undefined;
     const h=image?.height;
     // The regular HDR probe also serves while the optional band streams
@@ -38,15 +46,39 @@ export function reflectedTrack(coats: (T.MeshStandardMaterial|undefined)[]) {
 }
 
 const declarations=`
-  uniform sampler2D trackBand;
+  uniform sampler2D trackBand,trackSky;
+  uniform vec4 trackDome;
+  uniform vec3 skySun;
   uniform vec4 trackOrigins;
   uniform vec3 trackState;
 `;
 
 const lighting=`
 #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
+  vec3 ray = inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix);
+  if(trackDome.z>0. && ray.y>0.){
+    // Reuse the same panorama and angular registration as the sky dome.
+    // The small PMREM still supplies the broad lobe and the lower hemisphere.
+    // Explicit mip levels prevent aliasing when a curved panel crosses the seam.
+    float dusk=1.-step(0.,trackDome.w),haze=max(trackDome.w,0.);
+    vec2 coord=equirectUv(ray)+trackDome.xy*vec2(1.,mix(smoothstep(0.,.49,ray.y),1.,dusk));
+    float gloss=material.roughness;
+    #ifdef USE_CLEARCOAT
+      gloss=material.clearcoatRoughness;
+    #endif
+    vec3 clouds=textureLod(trackSky,coord,clamp(1.+9.*gloss,1.3,6.)).rgb*trackDome.z;
+    clouds=mix(clouds,vec3(.84,.92,1.)*(.38+.62*clouds.g),haze);
+    vec3 solar=mix(vec3(1.,.958,.878),vec3(1.,.59,.24),dusk);
+    float mu=max(dot(ray,skySun),0.);
+    clouds+=solar*(.21*pow(mu,28.)+1.1*pow(mu,750.))*(1.-haze);
+    float altitude=smoothstep(0.,.19,ray.y);
+    // The direct GGX sun lobe is already present. Add only sky radiance.
+    radiance=mix(radiance,clouds,.45*altitude*(1.-smoothstep(.2,.48,material.roughness)));
+    #ifdef USE_CLEARCOAT
+      clearcoatRadiance=mix(clearcoatRadiance,clouds,.77*altitude*(1.-smoothstep(.18,.49,gloss)));
+    #endif
+  }
   if(trackState.z>0.){
-    vec3 ray = inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix);
     float weight=1.-smoothstep(.39,.56,abs(ray.y));
     if(weight>0.){
       // In the authoring frame, world +Y is camera-world -Z. Longitude
@@ -60,9 +92,9 @@ const lighting=`
       // Local colour is stored at half linear intensity and premultiplied.
       // Misses preserve the sky, including its full dynamic range.
       vec3 sceneLight=2.*localLight.rgb;
-      radiance += .71*weight*(sceneLight-radiance*localLight.a);
+      radiance += .76*weight*(1.-smoothstep(.22,.54,material.roughness))*(sceneLight-radiance*localLight.a);
       #ifdef USE_CLEARCOAT
-        clearcoatRadiance += .91*weight*(sceneLight-clearcoatRadiance*localLight.a);
+        clearcoatRadiance += .95*weight*(1.-smoothstep(.15,.51,material.clearcoatRoughness))*(sceneLight-clearcoatRadiance*localLight.a);
       #endif
     }
   }

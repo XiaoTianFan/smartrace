@@ -1,6 +1,7 @@
 import {cockpitBounds,driverRange} from './cockpitCull';
 import {lookIntoTurn,onboardMount} from './onboard';
 import {fitArm} from './driverArms';
+import {surfaceFinish} from './surfaceFinish';
 import {livery,paintCoordinates} from './livery';
 import {reflectedTrack} from './reflections';
 import {suspension} from './suspension';
@@ -8,6 +9,7 @@ import * as T from 'three';
 import type {VehicleProfile} from '../model';
 import type {CarModel} from './carModel';
 import {disposeGroup,loadModel} from './assets';
+import {imageMap} from './venues';
 import {knit,rubber,weave} from './detail';
 import {exposureSeconds} from './roadExposure';
 import {mountRimExposure} from './rimExposure';
@@ -22,25 +24,6 @@ export const stockPaint:Record<string,Paint>={
   touringRWD:['#183bb2','#ff5137','#faf6eb'],
   momentumFWD:['#f34521','#b8ff42','#faf6eb'],
 };
-
-/** Subtle contact shading also grounds the chassis in the shade and on low-end
- * hardware without a full shadow pass. It is local, so it follows the banking. */
-function contact(width:number,base:number){
-  const s=64,rgba=new Uint8Array(s*s*4);
-  for(let j=0;j<s;j++)for(let i=0;i<s;i++){
-    const x=(i+.5)/32-1,z=(j+.5)/32-1;
-    const a=Math.exp(-4*(x**4+z**6));
-    const tire=Math.exp(-(((Math.abs(x)-.54)/.16)**2+((Math.abs(z)-.53)/.098)**2));
-    rgba[4*(j*s+i)+3]=Math.min(192,118*a+tire*118);
-  }
-  const map=new T.DataTexture(rgba,s,s);
-  map.minFilter=map.magFilter=T.LinearFilter;map.needsUpdate=true;
-  const shadow=new T.Mesh(new T.PlaneGeometry(width*1.58,base*1.9).rotateX(-Math.PI/2),
-    new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));
-  shadow.position.y=.016;
-  shadow.name='contact';
-  return shadow;
-}
 
 /** The vehicle baker only stores a single scalar for achromatic visibility.
  * Restore the standard RGB attribute once per shared mesh. This keeps paint,
@@ -134,7 +117,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
         tread.bind(o,o.parent?.name.startsWith('rear-')?rearRadius:data.radius);
       }
       if(finish==='Sidewall')letters.push(o);
-      if(finish==='Lacquer')paintCoordinates(o,inverse);
+      if(finish==='Lacquer'||finish==='Window'||finish==='Flash'||finish==='Pin')paintCoordinates(o,inverse);
       if(!finishes.has(finish)){
         // The Blender stencils and the overprinted digits are separated
         // in metres. A slope-based depth offset can pull the entire
@@ -152,7 +135,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
           // Render each side in turn, with extra reflection at grazing incidence.
           // The driver view uses its own open sight line inside the roll cage.
           m.transparent=true;m.depthWrite=false;m.side=T.DoubleSide;
-          m.opacity=.36;m.metalness=.095;m.roughness=.078;
+          m.opacity=.445;m.metalness=.07;m.roughness=.066;m.color.set(0x304252);
           if(m instanceof T.MeshPhysicalMaterial){
             m.clearcoat=1;
             m.clearcoatRoughness=.058;
@@ -160,8 +143,8 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
           m.onBeforeCompile=shader=>{
             shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
               float grazing = 1.0 - abs(dot(normalize(vViewPosition),normal));
-              diffuseColor.a = min(.975,diffuseColor.a + .635 * grazing*grazing);
-              outgoingLight += reflectedLight.indirectSpecular * (1.19 + .78 * grazing);
+              diffuseColor.a = min(.975,diffuseColor.a + .68 * grazing*grazing);
+              outgoingLight += reflectedLight.indirectSpecular * (1.24 + 1.26 * grazing);
               #include <opaque_fragment>`);
           };
         }else if(finish==='Ceramic'){
@@ -188,10 +171,15 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     const colors=['Lacquer','Flash','Pin'].map(k=>finishes.get(k));
     if(colors.some(m=>!m))throw new Error('Missing livery channel');
     const layout=livery(colors[0]!,vehicle.id==='aeroFormula');
-    const setReflections=reflectedTrack([...colors,finishes.get('Window')]);
+    const coats=[...colors,finishes.get('Window')].filter((m):m is T.MeshStandardMaterial=>!!m);
+    const mask=imageMap('finish',refresh,true);
+    const changeFinish=surfaceFinish(coats,mask);
+    const setReflections=reflectedTrack(coats);
     const bounds=new T.Box3().setFromObject(group,true);
-    const ghostShadow=contact(data.width,data.wheelbase);
-    frame.add(ghostShadow);
+    const field=imageMap('contact/'+vehicle.id,refresh,true);
+    field.flipY=false;
+    field.generateMipmaps=false;
+    field.minFilter=T.LinearFilter;
     const mount=suspension(group);
     const mirrors=mountMirrors(group,mount?.body);
     column.updateMatrix();
@@ -199,11 +187,12 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     const car:CarModel={
       group,bounds,mirrors,driverEye,driverLook,wheelRadiusM:data.radius,rearRadiusM:rearRadius,setReflections,
       suspension:mount,onboard:onboardMount(data.onboard),
-      setPaint(paint,pattern){
+      underside:{field,halfTrack:data.axleWidths[0]*.5,halfBase:data.wheelbase*.5},
+      setPaint(paint,pattern,finish){
         colors.forEach((m,i)=>m!.color.set(paint[i]));
         finishes.get('Cuff')!.color.set(paint[1]);
         finishes.get('Piping')!.color.set(paint[2]);
-        layout(paint,pattern);
+        layout(paint,pattern);changeFinish(finish);
       },
       setHalo(visible){showHalo=visible;if(halo)halo.visible=visible||exterior.visible},
       setPose(road,steer,roll,driver,transfer=true,onboard=false){
@@ -242,7 +231,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
         if(column.visible)lcd(f);
         if(light)light.emissiveIntensity=.4+.033*f.brakePct;
       },
-      dispose(){mirrors.dispose();disposeGroup(group)}
+      dispose(){mask.dispose();field.dispose();mirrors.dispose();disposeGroup(group)}
     };
     car.setPose(0,0,0,true);
     return car;

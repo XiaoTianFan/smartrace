@@ -1,0 +1,11 @@
+import sharp from 'sharp';
+import {readFile,mkdir} from 'node:fs/promises';
+const model=process.argv[2];
+if(!['aeroFormula','touringRWD','momentumFWD'].includes(model))throw new Error('Unknown car');
+const input=await readFile('qa/'+model+'-contact.rgb');
+if(input.length!==256*512*3)throw new Error('Invalid road contact atlas');
+await mkdir('public/drive/contact',{recursive:true});
+const file='public/drive/contact/'+model+'.webp';
+const packed=await sharp(input,{raw:{width:256,height:512,channels:3}}).webp({lossless:true,effort:6}).toFile(file);
+if(!(await sharp(file).raw().toBuffer()).equals(input))throw new Error('Occlusion changed during packing');
+console.log(file,packed.size);

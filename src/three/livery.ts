@@ -1,4 +1,4 @@
-import { BufferAttribute, Color, Matrix4, Vector3, MeshPhysicalMaterial, type Mesh, type MeshStandardMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Matrix4, Vector3, MeshPhysicalMaterial, type Mesh, type MeshStandardMaterial } from 'three';
 
 export const patterns = ['Sweep', 'Twin stripes', 'Two-tone'] as const;
 export type Pattern = (typeof patterns)[number];
@@ -7,6 +7,19 @@ export type Pattern = (typeof patterns)[number];
  * Reconstruct a common paint coordinate once when the model loads. This keeps
  * the bands continuous across seams and locked to the car under all motion. */
 export function paintCoordinates(mesh: Mesh, inverse: Matrix4) {
+  // A linked trim ring may be used at all four hubs. Keep the shared
+  // index and vertex buffers, giving each placement its own paint space.
+  const source:BufferGeometry=mesh.geometry;
+  if(source.hasAttribute('paintPosition')){
+    const copy=new BufferGeometry();
+    copy.setIndex(source.index);
+    for(const [key,attribute] of Object.entries(source.attributes)){
+      if(key!=='paintPosition')copy.setAttribute(key,attribute);
+    }
+    copy.boundingBox=source.boundingBox?.clone()??null;
+    copy.boundingSphere=source.boundingSphere?.clone()??null;
+    mesh.geometry=copy;
+  }
   const matrix = new Matrix4().multiplyMatrices(inverse,mesh.matrixWorld);
   const attr = mesh.geometry.getAttribute('position');
   const packed = new Int16Array(attr.count*3), point = new Vector3();
@@ -59,13 +72,13 @@ export function livery(material: MeshStandardMaterial, formula: boolean) {
       .replace('#include <lights_fragment_maps>',`
         #include <lights_fragment_maps>
         #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
-          radiance *= 1.16;
+          radiance *= 1.10;
           #ifdef USE_CLEARCOAT
-            clearcoatRadiance *= 1.88;
+            clearcoatRadiance *= 1.35;
           #endif
         #endif`);
   };
-  material.customProgramCacheKey=()=>formula?'formula-livery-v2':'closed-livery-v2';
+  material.customProgramCacheKey=()=>formula?'formula-livery-v3':'closed-livery-v3';
   return (paint:readonly string[], pattern: Pattern='Sweep') => {
     layout.value = Math.max(0,patterns.indexOf(pattern));
     stripe.value.set(paint[1]);pin.value.set(paint[2]);

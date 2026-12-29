@@ -29,11 +29,10 @@ export function suspension(group:Object3D){
   const base=axles.map(o=>new Vector3().fromArray(o.userData.rest??=o.position.toArray()));
   const halfFront=base[1].x,halfRear=base[3].x;
   const wheelbase=base[2].z-base[0].z;
-  const shadow=frame.getObjectByName('contact');
   const body=frame.getObjectByName('Sprung-mass')??new Group();
   if(!body.parent){
     body.name='Sprung-mass';
-    const moving=frame.children.filter(o=>o!==shadow&&!axles.includes(o));
+    const moving=frame.children.filter(o=>!axles.includes(o));
     frame.add(body);
     for(const item of moving)body.add(item);
   }
@@ -59,10 +58,6 @@ export function suspension(group:Object3D){
       // Fit the road plane through the axle centres and the two crossfalls.
       const front=(heights[0]+heights[1])*.5,rear=(heights[2]+heights[3])*.5;
       const roadRoll=(heights[1]-heights[0])/(4*halfFront)+(heights[3]-heights[2])/(4*halfRear);
-      if(shadow){
-        shadow.position.y=.016+(front+rear)*.5;
-        shadow.rotation.set((front-rear)/wheelbase,0,roadRoll);
-      }
       let frontTravel=0,rearTravel=0,roll=0;
       if(motion){
         // Short, causal response to weight transfer. Sample in lap space so

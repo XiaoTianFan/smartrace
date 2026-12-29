@@ -1,6 +1,7 @@
 import {addTreeLines} from './canopy';
 import {groundLight} from './groundLight';
 import {attachExposure} from './roadExposure';
+import {attachContact} from './roadContact';
 import {landscapeFog,ridgeMaterial} from './relief';
 import {driveUrl} from '../lib/driveUrl';
 import * as T from 'three';
@@ -187,6 +188,7 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
     // buildings. Only project a baked field onto its authored surface.
     const sun=correct?undefined:groundLight(track.id,texture);
     const expose=attachExposure(scene);
+    const contact=attachContact(scene);
     const replaced=new Set<T.Material>();
     scene.traverse(o=>{
       if(!(o instanceof T.Mesh))return;
@@ -209,7 +211,10 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
           if(mat.map)expose(mat);
         }
         if(key==='Ground'&&meta.reliefStepM&&mat instanceof T.MeshStandardMaterial)landscapeFog(mat);
-        if(mat instanceof T.MeshStandardMaterial&&['Drive','Ground','Pasture','Stones','Runoff','Paint'].includes(key))sun?.(mat);
+        if(mat instanceof T.MeshStandardMaterial&&['Drive','Ground','Pasture','Stones','Runoff','Paint'].includes(key)){
+          sun?.(mat);
+          contact(mat);
+        }
         materials.set(key,mat);
       }
       if(key==='Paint'&&o.geometry.getAttribute('uv1')){

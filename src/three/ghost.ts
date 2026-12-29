@@ -13,7 +13,7 @@ export function createGhost(car:CarModel){
   const group=car.group.clone();
   // glTF empties are Object3D, not necessarily Groups. Remove the entire cockpit
   // (including its instanced LED strip) before applying the translucent finish.
-  for(const name of ['Interior','Column','SleeveL','SleeveR','contact']){
+  for(const name of ['Interior','Column','SleeveL','SleeveR']){
     group.getObjectByName(name)?.removeFromParent();
   }
   for(const name of ['Exterior','HaloPost','Seat','Helmet']){

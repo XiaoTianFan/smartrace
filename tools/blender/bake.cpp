@@ -36,9 +36,9 @@ float visibility(RTCScene scene, V p,V n,float bias,float limit, const std::vect
     return 1.f-shadow/pattern.size();
 }
 }
-extern "C" int bake(const V* points, int count, const int* faces, int triangles,
+static int sampleHemisphere(const V* points, int count, const int* faces, int triangles,
                     const V* samples, const V* normals, int n, float* result,
-                    int rays, float bias, float radius) {
+                    int rays, float bias, float radius, bool twoSided) {
     RTCDevice device=rtcNewDevice("threads=2");
     if(!device)return 1;
     RTCScene scene=rtcNewScene(device);
@@ -54,14 +54,26 @@ extern "C" int bake(const V* points, int count, const int* faces, int triangles,
     }
     #pragma omp parallel for schedule(dynamic,128) num_threads(3)
     for(int i=0;i<n;i++){
-        const auto normal=normals[i].unit();
+        const auto normal=normals?normals[i].unit():V{0,0,1};
         float a=visibility(scene,samples[i],normal,bias,radius,pattern);
         // Open ribbons and reverse-wound lathed surfaces are two-sided.
         // Select the exposed side instead of darkening a whole tyre or wall.
-        if(a<.94f)a=std::max(a,visibility(scene,samples[i],normal*(-1),bias,radius,pattern));
+        if(twoSided&&a<.94f)a=std::max(a,visibility(scene,samples[i],normal*(-1),bias,radius,pattern));
         result[i]=a;
     }
     int err=rtcGetDeviceError(device);
     rtcReleaseScene(scene);rtcReleaseDevice(device);
     return err;
+}
+
+extern "C" int bake(const V* points, int count, const int* faces, int triangles,
+                    const V* samples, const V* normals, int n, float* result,
+                    int rays, float bias, float radius) {
+    return sampleHemisphere(points,count,faces,triangles,samples,normals,n,result,rays,bias,radius,true);
+}
+
+extern "C" int roadContact(const V* points, int count, const int* faces, int triangles,
+                          const V* samples, int n, float* result, int rays, float radius) {
+    // Only the upper hemisphere contributes to the road illumination.
+    return sampleHemisphere(points,count,faces,triangles,samples,nullptr,n,result,rays,.001f,radius,false);
 }

@@ -1,4 +1,5 @@
 import {inspectionView} from '../../src/three/inspection.ts';
+import {finishes} from '../../src/three/surfaceFinish';
 import {createGhost} from '../../src/three/ghost';
 import {visibilityComparison} from './visibility.mts';
 import {regripFor} from '../../src/three/driverHands';
@@ -28,7 +29,7 @@ const track=tracks.find(t=>t.id===process.argv[2])!;
 const vehicle=vehicleProfiles.find(v=>v.id===process.argv[3])!;
 const vehicleFolder=process.env.MODEL_FOLDER||'public/drive/models';
 const [road,car]=await Promise.all([loadCircuit(track,()=>{},fs.readFileSync('public/drive/circuits/'+track.id+'.glb').buffer),loadVehicle(vehicle,fs.readFileSync(vehicleFolder+'/'+vehicle.id+'.glb').buffer)]);
-car.setPaint?.(process.env.PAINT?.split(',') || stockPaint[vehicle.id],process.env.PATTERN || 'Sweep');
+car.setPaint?.(process.env.PAINT?.split(',') || stockPaint[vehicle.id],process.env.PATTERN || 'Sweep',process.env.FINISH || 'Gloss');
 if(process.env.HALO==='0')car.setHalo?.(false);
 const record=optimizationRecordFor(track,vehicle,process.env.REVERSE?'reverse':'forward')!;
 const stock=gunzipSync(fs.readFileSync('public'+replayPath(record)));
@@ -70,8 +71,9 @@ for(const spec of specs){
  if(surface&&!process.env.NO_RIDE)car.suspension?.update(pose,lap,f,surface,vehicle,!process.env.STILL);
  const moving=(spec.endsWith('_move')||!!process.env.PLAYING)&&!process.env.STILL;
  environment.expose?.(pose,f,moving);
+ environment.ground?.(pose,isDriver||process.env.NO_CONTACT?undefined:car.underside,f.roadWheelDeg*Math.PI/180);
  car.updateInstruments?.(f,moving,!process.env.STILL);
- car.setReflections?.(process.env.NO_BAND?undefined:sky.band,f.canonicalSM/track.lengthM);
+ car.setReflections?.(process.env.NO_BAND?undefined:sky.band,f.canonicalSM/track.lengthM,process.env.NO_SKY_COAT?undefined:sky.reflection);
  sky.follow(pose.position,pose.forward,isDriver?'driver':mode==='chase'?'chase':'orbit');
  if(mode && !isDriver && mode!=='chase' && !Object.hasOwn(lenses,mode))throw new Error('Unknown camera '+mode);
  const orbit = mode in lenses?{...inspectionView(),...lenses[mode]}:undefined;
@@ -102,10 +104,54 @@ for(const spec of specs){
    compare(false);
    renderer.render(scene,camera);
  }
+ // The first environment lookup generates the PMREM through nested render
+ // calls. This resets renderer.info halfway through the first frame.
+ if((process.env.CHECK_CONTACT||process.env.CHECK_FINISH) && spec===specs[0]&&!compare){
+   const warmup=capture();
+   const frame=capture();
+   if(!warmup.data.every((byte,k)=>byte===frame.data[k]))throw new Error('First frame changed during PMREM warmup');
+   console.log('Warmup',warmup.main,frame.main);
+ }
  const reference=compare?capture():undefined;
  compare?.(true);
  const start=performance.now();
  const {data,rear,main}=capture();
+ if(process.env.CHECK_FINISH&&!isDriver){
+   const programs=renderer.info.programs?.length,draws=renderer.info.render.calls;
+   const paint=process.env.PAINT?.split(',') || stockPaint[vehicle.id];
+   const pattern=process.env.PATTERN || 'Sweep',first=process.env.FINISH || 'Gloss';
+   for(const finish of [...finishes.filter(name=>name!==first),first]){
+     car.setPaint!(paint,pattern,finish);
+     const after=capture();
+     let pixels=0;
+     for(let j=0;j<data.length;j+=4){
+       if(data[j]!==after.data[j]||data[j+1]!==after.data[j+1]||data[j+2]!==after.data[j+2])pixels++;
+     }
+     if((finish===first)!==(pixels===0)||programs!==renderer.info.programs?.length||draws!==renderer.info.render.calls||main!==after.main)
+       throw new Error('Check material reuse or lost colour settings');
+     console.log('Finish',JSON.stringify({spec,finish,pixels,programs,draws,triangles:main}));
+     if(finish!==first)save(after.data,'-'+finish);
+   }
+ }
+ if(process.env.CHECK_CONTACT&&!isDriver){
+   // Compare only the projected occlusion. Sun shadows, mirrors, colour
+   // management, suspension and the submitted meshes must stay identical.
+   const calls=renderer.info.render.calls;
+   environment.ground?.(pose,undefined,0);
+   const open=capture();
+   environment.ground?.(pose,car.underside,f.roadWheelDeg*Math.PI/180);
+   let changed=0,brightened=0,peak=0,sum=0;
+   for(let j=0;j<data.length;j+=4){
+     const d=[0,1,2].map(k=>open.data[j+k]-data[j+k]);
+     if(Math.min(...d)<-1)brightened++;
+     const dark=Math.max(...d);
+     if(dark>0){changed++;peak=Math.max(peak,dark);sum+=dark}
+   }
+   const triangles=main-open.main,extraDraws=calls-renderer.info.render.calls;
+   console.log('Contact',JSON.stringify({track:track.id,car:vehicle.id,spec,changed,brightened,
+     peak,mean:changed?+(sum/changed).toFixed(2):0,triangles,extraDraws}));
+   if(!changed||brightened||!peak||triangles||extraDraws)throw new Error('Inspect tyre/underbody contact');
+ }
  if(process.env.CHECK_GLASS&&isDriver){
    const screen=car.group.getObjectByName('Windscreen');
    if(!screen)throw new Error('The active car has no windscreen');
@@ -130,18 +176,22 @@ for(const spec of specs){
      before:[reference.main,reference.rear],after:[main,rear]}));
    if(different)process.exitCode=1;
  }
- const buffer=createCanvas(width,height),ctx=buffer.getContext('2d'),out=ctx.createImageData(width,height);
- for(let y=0;y<height;y++)out.data.set(data.subarray((height-y-1)*width*4,(height-y)*width*4),y*width*4);
- ctx.putImageData(out,0,0);
- const target='qa/'+(process.env.STAMP||'shot')+'-'+track.id+'-'+vehicle.id+'-'+spec+'.jpg';
- const scale=Number(process.env.SSAA || 1);
- const result=scale>1?createCanvas(Math.round(width/scale),Math.round(height/scale)):buffer;
- if(result!==buffer){
-   const outCtx=result.getContext('2d');
-   outCtx.imageSmoothingQuality='high';
-   outCtx.drawImage(buffer,0,0,result.width,result.height);
+ function save(data:Uint8Array,suffix:string){
+   const buffer=createCanvas(width,height),ctx=buffer.getContext('2d'),out=ctx.createImageData(width,height);
+   for(let y=0;y<height;y++)out.data.set(data.subarray((height-y-1)*width*4,(height-y)*width*4),y*width*4);
+   ctx.putImageData(out,0,0);
+   const target='qa/'+(process.env.STAMP||'shot')+'-'+track.id+'-'+vehicle.id+'-'+spec+suffix+'.jpg';
+   const scale=Number(process.env.SSAA || 1);
+   const result=scale>1?createCanvas(Math.round(width/scale),Math.round(height/scale)):buffer;
+   if(result!==buffer){
+     const outCtx=result.getContext('2d');
+     outCtx.imageSmoothingQuality='high';
+     outCtx.drawImage(buffer,0,0,result.width,result.height);
+   }
+   fs.writeFileSync(target,result.toBuffer('image/jpeg',95));
+   return target;
  }
- fs.writeFileSync(target,result.toBuffer('image/jpeg',95));
+ const target=save(data,'');
  const err=gl.getError();
  console.log(target,Math.round(performance.now()-start),err,renderer.info.render.calls,renderer.info.render.triangles);
  if (err || renderer.info.programs?.some(p=>p.diagnostics?.runnable===false)) throw new Error('GLES draw failed');

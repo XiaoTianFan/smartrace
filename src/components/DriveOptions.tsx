@@ -1,3 +1,4 @@
+import {finishes,type Finish} from '../three/surfaceFinish';
 import {patterns,type Pattern} from '../three/livery';
 import {memo,useEffect,useRef,useState} from 'react';
 import {useI18n} from '../i18n';
@@ -6,16 +7,17 @@ import {type Paint,stockPaint} from '../three/vehicleAsset';
 export interface ViewSettings {
   paint:Record<string,Paint>;
   patterns:Record<string,Pattern>;
+  finishes:Record<string,Finish>;
   guides:boolean;
   instruments:boolean;
   pillar:boolean;
   motion:boolean;
   fov:number;
 }
-const defaults:ViewSettings={paint:{},patterns:{},guides:true,instruments:true,pillar:true,motion:true,fov:59};
+const defaults:ViewSettings={paint:{},patterns:{},finishes:{},guides:true,instruments:true,pillar:true,motion:true,fov:59};
 const key='smartplay.cockpit.v2';
 export function loadViewSettings():ViewSettings{
-  const settings:ViewSettings={...defaults,paint:{},patterns:{}};
+  const settings:ViewSettings={...defaults,paint:{},patterns:{},finishes:{}};
   try{
     const saved=JSON.parse(localStorage.getItem(key)||'null');
     for(const x of ['guides','instruments','pillar','motion'] as const)
@@ -24,6 +26,8 @@ export function loadViewSettings():ViewSettings{
     for(const id of Object.keys(stockPaint)){
       const layout=saved?.patterns?.[id];
       if(patterns.includes(layout))settings.patterns[id]=layout;
+      const finish=saved?.finishes?.[id];
+      if(finishes.includes(finish))settings.finishes[id]=finish;
       const p=saved?.paint?.[id];
       if(Array.isArray(p)&&p.length===3&&p.every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)))settings.paint[id]=p as Paint;
     }
@@ -65,13 +69,17 @@ export const DriveOptions=memo(function DriveOptions({model,settings,change,driv
       </svg>
     </button>
     {open&&<section className="options-sheet" aria-label={t('View and livery')}>
-      <header><strong>{t('Livery')}</strong><button type="button" onClick={()=>set({paint:{...settings.paint,[model]:stockPaint[model]},patterns:{...settings.patterns,[model]:patterns[0]}})}>{t('Factory colors')}</button></header>
+      <header><strong>{t('Livery')}</strong><button type="button" onClick={()=>set({paint:{...settings.paint,[model]:stockPaint[model]},patterns:{...settings.patterns,[model]:patterns[0]},finishes:{...settings.finishes,[model]:finishes[0]}})}>{t('Factory colors')}</button></header>
       <div className="paint-palette">{[stockPaint[model],...choices].map((p,i)=>
         <button type="button" key={i} aria-label={t('Palette {number}',{number:i+1})} onClick={()=>apply(p)} aria-pressed={value.every((c,j)=>c===p[j])}
           style={{background:'linear-gradient(115deg,'+p[0]+' 50%,'+p[1]+' 50% 82%,'+p[2]+' 82%)'}}/>)}</div>
       <div className="paint-patterns" role="group" aria-label={t("Paint pattern")}>
         {patterns.map(layout=><button key={layout} type="button" aria-pressed={(settings.patterns[model]??patterns[0])===layout}
           onClick={()=>set({patterns:{...settings.patterns,[model]:layout}})}>{t(layout)}</button>)}
+      </div>
+      <div className="paint-patterns" role="group" aria-label={t("Paint finish")}>
+        {finishes.map(coat=><button key={coat} type="button" aria-pressed={(settings.finishes[model]??finishes[0])===coat}
+          onClick={()=>set({finishes:{...settings.finishes,[model]:coat}})}>{t(coat)}</button>)}
       </div>
       <div className="paint-channels">
         {['Body','Stripe','Trim'].map((label,i)=><label key={label}>
@@ -82,7 +90,7 @@ export const DriveOptions=memo(function DriveOptions({model,settings,change,driv
         {t('Compare body dimensions')} <span aria-hidden="true">↗</span>
       </a>
       <header><strong>{t('Camera')}</strong>
-        <button type="button" onClick={()=>set({...defaults,paint:settings.paint,patterns:settings.patterns})}>{t('Reset camera')}</button>
+        <button type="button" onClick={()=>set({...defaults,paint:settings.paint,patterns:settings.patterns,finishes:settings.finishes})}>{t('Reset camera')}</button>
       </header>
       {driver&&<label className="lens-range">{t('Lens')}<input type="range" min="51" max="73" step="1" value={settings.fov} onChange={e=>set({fov:+e.target.value})}/><output>{settings.fov}°</output></label>}
       {([['guides','Line and apexes',true],['instruments','Telemetry overlay',true],['motion','Camera motion',driver||onboard],['pillar','Halo post and pitot',(driver||onboard)&&model==='aeroFormula']] as const)

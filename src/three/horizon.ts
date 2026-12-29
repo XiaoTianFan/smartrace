@@ -1,5 +1,11 @@
 import * as T from 'three';
 
+export interface SkyFrame {
+  sky:T.Texture|null;
+  readonly frame:T.Vector4;
+  readonly sun:T.Vector3;
+}
+
 /** Project the local panorama directly. Blend its horizon into the same haze
  * colour as distant geometry, including in the linear rear-camera pass. */
 export function horizon(scene:T.Scene) {
@@ -8,6 +14,7 @@ export function horizon(scene:T.Scene) {
     gain: {value: 1}, sunAxis: {value: new T.Vector3()}, twilight: {value: 0},
     skyOffset: {value:new T.Vector2()}, cloudCover: {value:0},
   };
+  const reflection:SkyFrame={sky:null,frame:new T.Vector4(),sun:uniforms.sunAxis.value};
   const material = new T.ShaderMaterial({
     name: 'panorama', uniforms, side:T.BackSide, depthWrite:false,
     vertexShader: `
@@ -55,6 +62,7 @@ export function horizon(scene:T.Scene) {
   obj.renderOrder = 6; obj.frustumCulled = false;
   scene.add(obj);
   return {
+    reflection,
     set(sky:T.Texture, fog:T.Color, sunlight:T.Vector3, evening:boolean,
         style:{sky:number;clouds:number;azimuth:number;elevation:number}) {
       sky.wrapS = T.RepeatWrapping;
@@ -65,7 +73,9 @@ export function horizon(scene:T.Scene) {
       uniforms.skyOffset.value.set((34-style.azimuth)/360,((evening?2:44)-style.elevation)/180);
       uniforms.cloudCover.value = style.clouds;
       uniforms.twilight.value = Number(evening);
+      reflection.sky=sky;
+      reflection.frame.set(uniforms.skyOffset.value.x,uniforms.skyOffset.value.y,style.sky,evening?-1:style.clouds);
     },
-    dispose() {obj.removeFromParent();obj.geometry.dispose();material.dispose()},
+    dispose() {reflection.sky=null;obj.removeFromParent();obj.geometry.dispose();material.dispose()},
   };
 }

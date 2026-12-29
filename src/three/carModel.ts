@@ -5,6 +5,7 @@ import type { LapFrame, VehicleProfile } from '../model';
 /** Local forward −Z, right +X, up +Y for both the glTF and SVG renderers. */
 export interface CarModel {
   group: THREE.Group;
+  underside?:import('./roadContact').Underbody;
   suspension?:import('./suspension').Mount;
   /** Local hull extent in metres. Excludes the contact shadow. */
   bounds?: THREE.Box3;
@@ -17,9 +18,9 @@ export interface CarModel {
   /** Positive angles steer left; positive roll is forward distance / tire radius. */
   setPose(roadWheelRad: number, steeringWheelRad: number, wheelRotationRad: number, driverView: boolean, transfer?: boolean, onboard?:boolean): void;
   updateInstruments?: (frame:LapFrame,playing?:boolean,motion?:boolean)=>void;
-  setReflections?: (texture:THREE.Texture|undefined,canonicalProgress:number)=>void;
+  setReflections?: (texture:THREE.Texture|undefined,canonicalProgress:number,dome?:import('./horizon').SkyFrame)=>void;
   mirrors?: import('./mirrors').Mirrors;
-  setPaint?: (paint:readonly string[],pattern?:import('./livery').Pattern)=>void;
+  setPaint?: (paint:readonly string[],pattern?:import('./livery').Pattern,finish?:import('./surfaceFinish').Finish)=>void;
   setHalo?: (visible:boolean)=>void;
   dispose(): void;
 }

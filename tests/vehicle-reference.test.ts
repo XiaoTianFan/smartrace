@@ -84,7 +84,7 @@ for(const profile of vehicleProfiles){
       assert.ok(restored>0);
       const visible:Mesh[]=[];
       car.group.traverseVisible(o=>{
-        if(o instanceof Mesh && o.layers.isEnabled(0) && o.name!=='contact')visible.push(o);
+        if(o instanceof Mesh && o.layers.isEnabled(0))visible.push(o);
       });
       const boxes=['front-left','front-right','rear-left','rear-right'].map(wheel=>{
         const tyre=visible.filter(m=>m.name===wheel+'-wheel-Tyre');

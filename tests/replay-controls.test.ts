@@ -120,6 +120,12 @@ test('camera preference links and paint changes are retained independently per c
     app.root.findByProps({'aria-label':'Paint pattern'}).findByProps({children:label}).props.onClick();
   });
   await pattern('Twin stripes');
+  const finish=async(label:string)=>act(async()=>{
+    app.root.findByProps({'aria-label':'Paint finish'}).findByProps({children:label}).props.onClick();
+  });
+  await finish('Satin');
+  await act(async()=>{app.root.findByProps({children:'Reset camera'}).props.onClick()});
+  assert.equal(loadViewSettings().finishes.aeroFormula,'Satin');
   assert.equal(loadViewSettings().patterns.aeroFormula,'Twin stripes');
   assert.equal(loadViewSettings().paint.aeroFormula[0],'#c1c7ca');
   await act(async()=>{app.root.findAllByProps({type:'color'})[1].props.onChange({target:{value:'#f9714d'}})});
@@ -134,8 +140,12 @@ test('camera preference links and paint changes are retained independently per c
   assert.equal(app.root.findAllByProps({type:'color'})[0].props.value,stockPaint.touringRWD[0]);
   await click('Palette 3');
   await pattern('Two-tone');
+  await finish('Race-worn');
+  assert.equal(loadViewSettings().finishes.touringRWD,'Race-worn');
   assert.equal(loadViewSettings().patterns.touringRWD,'Two-tone');
   await act(async()=>{app.root.findByProps({children:'Factory colors'}).props.onClick()});
+  assert.equal(loadViewSettings().finishes.touringRWD,'Gloss');
+  assert.equal(loadViewSettings().finishes.aeroFormula,'Satin');
   assert.equal(loadViewSettings().patterns.touringRWD,'Sweep');
   assert.deepEqual(loadViewSettings().paint.touringRWD,stockPaint.touringRWD);
   assert.equal(loadViewSettings().patterns.aeroFormula,'Twin stripes');

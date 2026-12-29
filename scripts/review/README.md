@@ -29,6 +29,17 @@ For `native.mts`, the last arguments are stations in metres in the selected dire
 
 Set `GUIDES=1` for racing lines, `HALO=0` to remove the middle post, `STILL=1` to disable camera motion or `FOV=63` for a different driver lens. Override colors with `PAINT='#152b48,#ef3820,#f7fcfa'`. `SSAA=2` outputs half-size renders after supersampling. For culling comparisons, repeat a run with `DISABLE_TILES=1` and a second `STAMP`. The compared files should have the same pixels.
 
+## Material checks
+
+`CHECK_CONTACT=1` renders each exterior view twice and reports how the [road projection](../../src/three/roadContact.ts) changed the image. It fails if the projection adds draws, increases triangle count, brightens any channel by more than one code value or has no effect. At the first position it also compares the first image with a repeat after the environment map has been filtered. This avoids comparing counters that Three.js resets inside its initial reflection pass.
+
+`CHECK_FINISH=1` cycles the three finishes at fixed camera and paint settings. It requires each finish to change pixels and an exact match on returning to the initial setting. Shader count, draw calls and triangle count must remain unchanged. Use `FINISH=Gloss`, `FINISH=Satin` or `FINISH=Race-worn` for an individual run.
+
+```sh
+W=1024 H=576 CHECK_CONTACT=1 node --import tsx scripts/review/native.mts red-bull-ring-gp touringRWD 1268_orbit 1268_low 1268_side 1268_back 1268_over 1268_front
+W=1920 H=1080 SSAA=2 CHECK_FINISH=1 node --import tsx scripts/review/native.mts cota-gp touringRWD 680_orbit 680_zoom
+```
+
 ## Photographic viewpoints
 
 The [six fixed views](../../docs/reference/registration.md) render the web models in the same camera coordinates as the measured features. From the root with the native dependencies above, run

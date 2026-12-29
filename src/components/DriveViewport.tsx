@@ -115,7 +115,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       waiting:true,
       applySettings(){
         const opts=latest.current.settings;
-        if(this.vehicle)this.car?.setPaint?.(opts.paint[this.vehicle.id]??stockPaint[this.vehicle.id],opts.patterns[this.vehicle.id]);
+        if(this.vehicle)this.car?.setPaint?.(opts.paint[this.vehicle.id]??stockPaint[this.vehicle.id],opts.patterns[this.vehicle.id],opts.finishes[this.vehicle.id]);
         this.car?.setHalo?.(opts.pillar);
         this.road?.setGuides(opts.guides);
       },
@@ -127,7 +127,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       const pose = poseAtFrame(input.lap, input.frame);
       const car = current.car;
       current.lighting?.follow(pose.position,pose.forward,input.cameraMode);
-      car.setReflections?.(current.lighting?.band,input.frame.canonicalSM/input.trackLengthM);
+      car.setReflections?.(current.lighting?.band,input.frame.canonicalSM/input.trackLengthM,current.lighting?.reflection);
       car.group.position.copy(pose.position);
       car.group.quaternion.copy(pose.quaternion);
       // Keep tire phase continuous over a playing lap seam. Explicit seeks use
@@ -151,6 +151,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       if (renderer.kind === 'svg' && car.group.userData.softwareDriverView !== isDriver) prepareSoftwareCar(car.group, isDriver);
       const motion=input.settings.motion&&!reduced.matches;
       current.road.expose?.(pose,input.frame,input.playing&&motion);
+      current.road.ground?.(pose,isDriver?undefined:car.underside,input.frame.roadWheelDeg*degreesToRadians);
       if(current.surface&&current.vehicle)car.suspension?.update(pose,input.lap,input.frame,current.surface,current.vehicle,motion);
       car.updateInstruments?.(input.frame,input.playing && motion,motion);
       updateCamera(pose, car, input.frame, isDriver, input.settings.fov, input.settings.motion && !reduced.matches,

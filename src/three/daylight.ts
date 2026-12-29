@@ -47,6 +47,7 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,refresh:()=>void){
   }
   return {
     get band(){return band},
+    reflection:dome.reflection,
     setTrack(id:string){
       if(track===id)return;
       track=id;

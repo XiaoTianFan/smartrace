@@ -13,6 +13,10 @@ test('the deploy gate catches missing materials, incomplete GLBs and stray point
     files[path.slice('public'.length)]=path;
   }
   requireDriveAssets(files,catalog.records);
+  assert.equal(Object.keys(files).filter(x=>x.startsWith('/drive/contact/')).length,3);
+  for(const path of ['/drive/finish.webp','/drive/contact/aeroFormula.webp']){
+    assert.throws(()=>requireDriveAssets({...files,[path]:''},catalog.records),new RegExp(path));
+  }
   assert.equal(Object.keys(files).filter(x=>x.startsWith('/drive/terrain/')).length,11);
   assert.equal(Object.keys(files).filter(x=>x.startsWith('/drive/canopy/')).length,4);
   assert.throws(()=>requireDriveAssets({...files,'/drive/canopy/fir_tree_01.webp':''},catalog.records),/canopy\/fir_tree_01/);

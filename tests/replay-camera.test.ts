@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {PerspectiveCamera, Mesh, Vector3, Color} from 'three';
+import {PerspectiveCamera, Mesh, Vector3, Color, Matrix4} from 'three';
 import {tracks} from '../src/data';
 import {sampleLapAtProgress, sampleLapAtTime, vehicleProfiles} from '../src/model';
 import {readReplayLink} from '../src/lib/replayLink';
@@ -124,6 +124,17 @@ test('orbit preserves the full vehicle at default zoom and paint positions span 
     const pose=poseAtFrame(lap,f);
     const bytes=readFileSync('public/drive/models/'+vehicle.id+'.glb');
     const car=await loadVehicle(vehicle,Uint8Array.from(bytes).buffer);
+    // Body stripes, wheel fairings and the coloured steering rim all carry
+    // the same paint-space attribute. The last two turn about different
+    // axes and origins. Keep each full bind transform for comparison.
+    car.setPose(0,0,0,false);
+    car.group.updateMatrixWorld(true);
+    const inv=car.group.getObjectByName('Frame')!.matrixWorld.clone().invert();
+    const bind=new Map<Mesh, Matrix4>();
+    car.group.traverse(o=>{
+      if(o instanceof Mesh&&o.geometry.hasAttribute('paintPosition'))
+        bind.set(o,inv.clone().multiply(o.matrixWorld));
+    });
     car.setPose(.12,-.47,10,false);
     car.group.position.copy(pose.position);
     car.group.quaternion.copy(pose.quaternion);
@@ -132,22 +143,17 @@ test('orbit preserves the full vehicle at default zoom and paint positions span 
     assert.equal(car.group.getObjectByName('RimOutside')?.rotation.z,-.47);
     const world: Vector3[]=[];
     car.group.traverseVisible(o=>{
-      if(!(o instanceof Mesh)||o.name==='contact')return;
+      if(!(o instanceof Mesh))return;
       const pos=o.geometry.getAttribute('position');
       const paint=o.geometry.getAttribute('paintPosition');
-      if(o.material.name==='Lacquer')assert.equal(paint.count,pos.count);
+      if(['Lacquer','Flash','Pin','Window'].includes(o.material.name))assert.equal(paint.count,pos.count);
+      const toWorld=paint&&o.matrixWorld.clone().multiply(bind.get(o)!.clone().invert());
       for(let i=0;i<pos.count;i+=53) {
         const point=new Vector3().fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld);
         if(paint){
-          const local=car.group.getObjectByName('Frame')!.worldToLocal(point.clone());
           const m=new Vector3().fromBufferAttribute(paint,i).multiplyScalar(3.2767);m.z*=-1;
-          // Paint coordinates are fixed at rest. The blade above a Formula
-          // tyre is on its upright, moving with steering but never wheel spin.
-          const pivot=o.parent;
-          if(pivot?.name.endsWith('-steering')) {
-            m.sub(pivot.position).applyQuaternion(pivot.quaternion).add(pivot.position);
-          }
-          assert.ok(local.distanceTo(m)<.000096,o.name+' '+pivot?.name+' '+local.distanceTo(m));
+          const error=point.distanceTo(m.applyMatrix4(toWorld));
+          assert.ok(error<.000096,o.name+' '+o.parent?.name+' '+error);
         }
         world.push(point);
       }

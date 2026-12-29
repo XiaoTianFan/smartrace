@@ -165,6 +165,7 @@ export const viewZh:Record<string,string>={
   'Chase camera, third person':'跟车摄像机，第三人称',
   'Third-person chase camera':'第三人称跟车视角',
   'Chase':'跟车',
+  'Paint finish':'漆面质感','Gloss':'亮光','Satin':'缎面','Race-worn':'赛后磨损',
   'Paint pattern':'涂装样式','Sweep':'流线','Twin stripes':'双条纹','Two-tone':'双色',
   'Orbit':'环视','Orbit camera':'环视镜头','Inspect the car from any angle':'从不同角度查看赛车',
   'Drag or use the arrow keys to rotate the camera':'拖动或使用方向键旋转镜头',

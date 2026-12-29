@@ -74,6 +74,28 @@ The visual model uses three cross sections. The [FIA circuit drawing requirement
 
 [road.py](circuits/road.py) tapers the relief as the kerb narrows and clips each section against the available verge. The inner rail meets the original road vertices. A fan of triangles connects each ridge to its rails without moving the driving surface. The ridges are part of the editable mesh. The shader adds wear and filters the seams as the car moves away. The [exporter](circuits/pack.mjs) verifies the planar texture mapping before removing derived UVs, then packs the panel coordinates at 16 bits per component. Blender keeps both UV layers.
 
+## Paint and tyre shadows
+
+The production vehicle build runs [contact.py](blender/contact.py) in Blender and [contact.mjs](blender/contact.mjs) in Node. The Embree sampler uses 192 cosine-weighted directions per point. A four by eight metre field stores the body and rear tyres in red and the steered pair in green. Each texel covers 15.625 mm in both axes. The origin is at road height midway between the axles. Check the two masks again after moving a hub or changing the floor. To rebuild one field from a saved vehicle, run the following commands at the repository root.
+
+```sh
+tools/blender/bake.sh
+blender -t 3 -b models/aeroFormula.blend --python-exit-code 2 -P tools/blender/contact.py
+node tools/blender/contact.mjs aeroFormula
+```
+
+The finish texture is a local conversion of four [ambientCG CC0 materials](https://docs.ambientcg.com/license/). To regenerate the shared mask, download the 1K JPG archives and extract the colour images. [finish.mjs](blender/finish.mjs) verifies the four SHA-256 digests. The three output channels represent wipe marks, fine scratches and rubber flecks, and dust. [surfaceFinish.ts](../src/three/surfaceFinish.ts) samples them in vehicle space. The selected paint supplies the actual colour.
+
+```sh
+mkdir -p qa/finish
+for asset in Scratches005 SurfaceImperfections003 SurfaceImperfections015 SurfaceImperfections017
+do
+    curl --fail --location "https://ambientcg.com/get?file=${asset}_1K-JPG.zip" -o "qa/finish/${asset}.zip"
+    unzip -jo "qa/finish/${asset}.zip" '*_Color.jpg' -d qa/finish
+done
+node tools/blender/finish.mjs qa/finish
+```
+
 ## Lighting and telemetry
 
 [safety.py](blender/safety.py) produces [Safety.blend](../models/scenery/Safety.blend) with three orthographic cameras. Its 4.08 m modules tile along the length of the barriers. [paddock.py](circuits/paddock.py) defines the pit terraces, projecting balconies, gallery roofs and other site-specific details. See [reference photographs](../docs/reference/paddocks.md).

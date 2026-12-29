@@ -65,6 +65,15 @@ test('mounted WebGL view loads, seeks, changes camera, repaints and replaces the
     await button('View and livery');await button('Palette 4');
     await act(async()=>{component!.root.findByProps({children:'Twin stripes'}).props.onClick()});
     await flush();assert.notEqual(signature(),d);
+    const glossy=signature();
+    const surface=async(label:string)=>{
+      await act(async()=>component!.root.findByProps({children:label}).props.onClick());
+      await flush();
+      return signature();
+    };
+    const satin=await surface('Satin'),used=await surface('Race-worn');
+    assert.equal(new Set([glossy,satin,used]).size,3);
+    assert.equal(await surface('Gloss'),glossy);
     assert.equal(reads.filter(path=>path.endsWith('.glb')).length,2);
     await draw('cota-gp','touringRWD',681,'driver');
     await draw('cota-gp','touringRWD',681,'onboard');

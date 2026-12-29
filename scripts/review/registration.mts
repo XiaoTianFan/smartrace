@@ -37,7 +37,6 @@ const car=await loadVehicle(vehicle,bytes.buffer,()=>{});
 try{
   car.setPaint?.(stockPaint[vehicle.id],'Sweep');
   car.setPose(0,0,0,false);
-  car.group.getObjectByName('contact')!.visible=false;
   scene.add(car.group);
   sky.follow(new T.Vector3(),new T.Vector3(0,0,-1),'orbit');
   await Promise.all(pending);
