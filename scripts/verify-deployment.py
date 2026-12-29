@@ -36,7 +36,10 @@ if missing:
     raise SystemExit('Missing or stale assets in production entry:\n'+'\n'.join(sorted(missing)))
 chunk=re.search(r'DriveViewport-[\w-]+\.js',code)[0]
 assert len(fetch('/assets/'+chunk))>100000
-print('Entry and WebGL chunk:',entry,chunk,len(urls),'drive resources',flush=True)
+worker = re.search(r'solve\.worker-[\w-]+\.js',code)[0]
+worker_body = fetch('/assets/'+worker)
+assert len(worker_body)>10000 and b'onmessage' in worker_body and b'postMessage' in worker_body
+print('Entry, WebGL and worker chunks:',entry,chunk,worker,len(urls),'drive resources',flush=True)
 def verify(path):
     f,digest=required[path]
     body=fetch(path,raw=f.suffix=='.slp')

@@ -1,6 +1,7 @@
 import { preloadDrive } from './lib/drivePreload';
 import { readReplayLink } from './lib/replayLink';
-import { stockLap, replayLaps } from './lib/replayLaps';
+import { stockLap } from './lib/replayLaps';
+import { usePreparedLaps } from './lib/usePreparedLaps';
 import { memo, lazy, Suspense, use, startTransition, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { tracks, TURN_GUIDES } from './data';
 import { compareLapResults, defaultLineSetup, sampleLapAtProgress, sampleLapAtTime, vehicleProfiles, DEFAULT_VEHICLE_ID, validateElevationProfile, applyVehicleConfiguration, validateVehicleConfiguration, type CircuitStudySession, type LineSetup, type TravelDirection, type VehicleConfiguration } from './model';
@@ -85,13 +86,11 @@ export default function App() {
   const optimization=useMemo(()=>optimizationRecordFor(track,vehicle,session.activeDirection),[track,vehicle,session.activeDirection]);
   const active=session.setupsByDirection[session.activeDirection];
   const deferredSession=useDeferredValue(session);
-  const candidateSetup=deferredSession.trackId===session.trackId&&deferredSession.vehicleId===session.vehicleId&&deferredSession.activeDirection===session.activeDirection?deferredSession.setupsByDirection[session.activeDirection].candidate:active.candidate;
+  const candidateSetup=deferredSession.trackId===session.trackId&&deferredSession.vehicleId===session.vehicleId&&deferredSession.vehicleConfiguration===session.vehicleConfiguration&&deferredSession.activeDirection===session.activeDirection?deferredSession.setupsByDirection[session.activeDirection].candidate:active.candidate;
   useMemo(()=>preloadDrive(mainView,track.id,vehicle.id),[mainView,track.id,vehicle.id]);
   const baked=optimization && typeof window!=='undefined' && typeof window.fetch==='function'
     ? use(stockLap(track,vehicle,optimization)) : undefined;
-  const solve=useMemo(()=>replayLaps(track,vehicle,baked),[track,vehicle,baked]);
-  const baseLap=useMemo(()=>solve(active.base),[solve,active.base]);
-  const candidateLap=useMemo(()=>solve(candidateSetup),[solve,candidateSetup]);
+  const {baseLap,candidateLap,pending,failed}=usePreparedLaps(track,vehicle,active.base,candidateSetup,baked);
   const candidateApexes=useMemo(()=>computeRacingApexes(track,candidateLap),[track,candidateLap]);
   const comparison=useMemo(()=>compareLapResults(baseLap,candidateLap),[baseLap,candidateLap]);
   const [initialTime]=useState(()=>link?.progress?sampleLapAtProgress(candidateLap,link.progress).timeS:0);
@@ -120,7 +119,7 @@ export default function App() {
   function reset(scope:ParameterScope){setPlaying(false);updateCandidate(setup=>scope==='global'?optimizedSetupFor(track,vehicle,setup.direction):resetOptimizedCorner(setup,selected,track,vehicle));setNotice(scope==='global'?(optimization?'OPTIMIZED DIRECTION RESTORED':'DIRECTION SETUP RESET'):(optimization?'OPTIMIZED SECTION RESTORED':'SECTION RESET'));}
   function applyOptimized(){setPlaying(false);updateCandidate(setup=>optimizedSetupFor(track,vehicle,setup.direction));restartPlayback();setNotice('OPTIMIZED SETUP APPLIED');}
   function applyReference(){setPlaying(false);updateCandidate(setup=>defaultLineSetup(setup.direction));restartPlayback();setNotice('ORIGINAL PARAMETERS APPLIED');}
-  function pinBaseline(){setSession(current=>{const direction=current.activeDirection,pair=current.setupsByDirection[direction];return{...current,setupsByDirection:{...current.setupsByDirection,[direction]:{...pair,base:structuredClone(pair.candidate)}}};});setNotice('CANDIDATE PINNED AS BASELINE');}
+  function pinBaseline(){startTransition(()=>setSession(current=>{const direction=current.activeDirection,pair=current.setupsByDirection[direction];return{...current,setupsByDirection:{...current.setupsByDirection,[direction]:{...pair,base:structuredClone(pair.candidate)}}};}));setNotice('CANDIDATE PINNED AS BASELINE');}
   function resetBaseline(){setSession(current=>resetStudyBaseline(current,track,baseVehicle));setNotice(optimization?'OPTIMIZED BASELINE RESTORED':'REFERENCE BASELINE RESTORED');}
   const seek=useCallback((progress:number)=>{setPlaying(false);setPlaybackEpoch(value=>value+1);setElapsed(sampleLapAtProgress(comparison.candidate,Math.min(.999999,progress)).timeS);},[comparison.candidate]);
   const selectSection=useCallback((id:string)=>{const apex=candidateApexes.find(item=>item.cornerId===id);if(apex)seek(apex.progress);},[candidateApexes,seek]);
@@ -141,13 +140,13 @@ export default function App() {
     const profile=validateElevationProfile(input,original);
     const next={...elevationProfiles,[track.id]:profile};
     const saved=saveElevationProfiles(next);
-    setElevationProfiles(next);restartPlayback();
+    startTransition(()=>setElevationProfiles(next));restartPlayback();
     setNotice(saved?'ELEVATION APPLIED':'ELEVATION APPLIED · LOCAL SAVE UNAVAILABLE');
     return saved?'PROFILE APPLIED AND SAVED':'PROFILE APPLIED FOR THIS VISIT; LOCAL SAVE UNAVAILABLE';
   }
   function resetElevation(){
     const next={...elevationProfiles};delete next[track.id];
-    const saved=saveElevationProfiles(next);setElevationProfiles(next);restartPlayback();
+    const saved=saveElevationProfiles(next);startTransition(()=>setElevationProfiles(next));restartPlayback();
     setNotice(saved?'REFERENCE ELEVATION RESTORED':'RESTORED FOR THIS VISIT · LOCAL SAVE UNAVAILABLE');
   }
   const guide=TURN_GUIDES[track.id]?.[session.activeDirection]?.[selected];
@@ -156,7 +155,8 @@ export default function App() {
     {header}
     <main className="workspace">
       <SectionRail comparison={comparison} selectedId={selected} onSelect={selectSection}/>
-      <section className="scene-viewport" aria-label={t('Circuit viewing area')} data-view={mainView}>
+      <section className="scene-viewport" aria-label={t('Circuit viewing area')} data-view={mainView} aria-busy={pending}>
+        {(pending||failed)&&<output className="study-pending" role="status">{t(failed?'Unable to solve this edit. Showing the previous lap.':'Updating lap…')}</output>}
         <ViewModeControls view={mainView} camera={drivingCamera} onView={setMainView} onCamera={setDrivingCamera}/>
         <div className={`view-surface map-surface ${mainView==='map'?'is-active':''}`} aria-hidden={mainView!=='map'} inert={mainView!=='map'}>
           {(mainView==='map'||mapVisited)&&<RetainedMap hidden={mainView==='drive'} track={track} candidate={comparison.candidate} baseline={comparison.base} candidateFrame={candidateFrame} baselineFrame={baselineFrame} selectedId={selected} showBaseline={showBaseline} playing={playing&&mainView==='map'} onLensChange={updateLens} onBaselineVisibility={()=>setShowBaseline(value=>!value)} onSelect={selectSection} onSeek={seek}/>}

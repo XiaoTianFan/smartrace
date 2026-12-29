@@ -1,10 +1,8 @@
 // Exercise the mounted view, real Three.js asset loader and WebGL shaders with a
 // native drawing surface. Deliberately supply only the host interfaces in use.
-import {gl,surface,width,height,pending,createCanvas} from './context.mts';
+import {gl,host,reads,signature,flush} from './host.mts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
-import fs from 'node:fs';
 import {act,createElement} from 'react';
 import {create,type ReactTestRenderer} from 'react-test-renderer';
 import {DriveViewport} from '../../src/components/DriveViewport.tsx';
@@ -12,53 +10,6 @@ import {tracks} from '../../src/data/index.ts';
 import {vehicleProfiles,sampleLapAtProgress} from '../../src/model/index.ts';
 import {optimizationRecordFor} from '../../src/lib/optimizedDefaults.ts';
 import {getStockLap} from '../../src/lib/replayLaps.ts';
-
-const host=Object.assign(new EventTarget(),{
-  appendChild(view:unknown){assert.equal(view,surface)},
-  getBoundingClientRect:()=>({width,height}),focus(){},contains(){return false},
-  setPointerCapture(){}
-});
-const queue=new Map<number,FrameRequestCallback>();
-let serial=0,canvasCreated=false;
-const storage=new Map();
-const reads:string[]=[];
-const doc=Object.assign(new EventTarget(),{
-  createElement(k:string){
-    if(k==='canvas'&&!canvasCreated){canvasCreated=true;return surface}
-    return createCanvas(1,1)
-  },
-  createElementNS(){return surface}
-});
-Object.assign(globalThis,{
-  IS_REACT_ACT_ENVIRONMENT:true,document:doc,window:{devicePixelRatio:1,matchMedia:()=>({matches:false})},
-  ResizeObserver:class{observe(){}disconnect(){}},
-  requestAnimationFrame(fn:FrameRequestCallback){queue.set(++serial,fn);return serial},
-  cancelAnimationFrame(i:number){queue.delete(i)},
-  fetch:async (url:string)=>{
-    reads.push(url);
-    assert.ok(/^\/drive\/[a-zA-Z0-9._\/-]+$/.test(url)&&!url.includes('..'));
-    return new Response(fs.readFileSync('public'+url))
-  }
-});
-globalThis.self=globalThis as any;
-Object.defineProperty(globalThis,'localStorage',{value:{
-  getItem:(k:string)=>storage.get(k)??null,setItem:(k:string,val:string)=>storage.set(k,val)
-},configurable:true});
-
-function signature() {
-  const pixels=new Uint8Array(width*height*4);
-  gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
-  assert.equal(gl.getError(),0);
-  assert.ok(new Set(pixels.subarray(0,Math.min(50000,pixels.length))).size>32);
-  return createHash('sha256').update(pixels).digest('hex').slice(0,16);
-}
-async function flush(){
-  await act(async()=>{
-    await Promise.all(pending);
-    const list=[...queue.values()];queue.clear();
-    for(const draw of list)draw(performance.now()+100);
-  });
-}
 
 test('mounted WebGL view loads, seeks, changes camera, repaints and replaces the car and circuit',async()=>{
   let component:ReactTestRenderer|undefined;

@@ -1,5 +1,7 @@
 /** Chinese UI copy for the shared map, driving, telemetry and turn surfaces. */
 export const viewZh:Record<string,string>={
+  'Unable to solve this edit. Showing the previous lap.':'当前参数无法生成有效圈速，仍显示上一次结果。',
+  'Updating lap…':'正在更新圈速…',
   'View and livery':'视角与涂装','Livery':'车身涂装','Factory colors':'恢复原色','Body':'车身','Stripe':'条纹','Trim':'饰边',
   'Palette {number}':'配色方案 {number}','Camera':'相机','Lens':'视角','Reset camera':'重置视角','Line and apexes':'走线和弯心',
   'Telemetry overlay':'遥测信息','Center halo post':'Halo 中柱','Camera motion':'动态镜头','Retry 3D view':'重新加载三维视图',

@@ -1,3 +1,4 @@
+import {telemetryTrace, type MetricKey} from '../lib/telemetryTrace';
 import { useI18n } from '../i18n';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { sampleLapAtProgress, type LapFrame, type LapResult, type LapSample } from '../model';
@@ -14,7 +15,6 @@ interface Props {
   rate: number; showBaseline: boolean; selectedId: string; trackLength: number; lens?: TrackLens; mode?: 'map' | 'drive';
   onPlay: () => void; onRestart: () => void; onRate: (rate: number) => void; onSeek: (progress: number) => void;
 }
-type MetricKey = 'speedKph' | 'throttlePct' | 'brakePct' | 'steeringWheelDeg';
 type WindowPoint = { progress: number; sample: LapSample };
 const wrap = (progress: number) => ((progress % 1) + 1) % 1;
 
@@ -103,7 +103,10 @@ export function TelemetryDock(props: Props) {
   const xAt = (progress: number) => left + (progress - start) / span * chartWidth;
   const maxSpeed = Math.max(40, Math.ceil(Math.max(props.candidate.maxSpeedKph, props.baseline.maxSpeedKph) / 40) * 40);
   const maxSteering = useMemo(() => {
-    const extent = Math.max(...props.candidate.samples.map(sample => Math.abs(sample.steeringWheelDeg)), ...props.baseline.samples.map(sample => Math.abs(sample.steeringWheelDeg)));
+    let extent=0;
+    for(const lap of props.candidate===props.baseline?[props.candidate]:[props.candidate,props.baseline]){
+      for(const sample of lap.samples)extent=Math.max(extent,Math.abs(sample.steeringWheelDeg));
+    }
     return Math.max(30, Math.ceil(extent / 30) * 30);
   }, [props.candidate, props.baseline]);
   const rows: { key: MetricKey; label: string; unit: string; min: number; max: number; color: string }[] = [
@@ -117,22 +120,14 @@ export function TelemetryDock(props: Props) {
   const paths = useMemo(() => rows.map((row, index) => {
     const y0 = top + index * rowHeight + 5, y1 = top + (index + 1) * rowHeight - 6;
     const yAt = (value: number) => y1 - (Math.max(row.min, Math.min(row.max, value)) - row.min) / (row.max - row.min) * (y1 - y0);
-    const line = (lap: LapResult) => {
-      const pedal = row.key === 'throttlePct' || row.key === 'brakePct';
-      const path = lap.samples.map((sample, i) => {
-        const x = sample.progress.toFixed(7), y = yAt(sample[row.key]).toFixed(2);
-        return !i ? `M${x},${y}` : pedal ? `H${x} V${y}` : `L${x},${y}`;
-      }).join(' ');
-      const seamY = yAt(lap.samples[0][row.key]).toFixed(2);
-      // Pedals are segment forces in the solver; keep their held value until the
-      // next station, including the closing segment, so the playback dot agrees.
-      return path + (pedal ? ` H1 V${seamY}` : ` L1,${seamY}`);
-    };
-    return { candidate: line(props.candidate), baseline: line(props.baseline), y0, y1, yAt };
+    const line=(lap:LapResult)=>telemetryTrace(lap,row.key,row.min,row.max,y0,y1);
+    const candidate=line(props.candidate);
+    const baseline=props.candidate===props.baseline?null:line(props.baseline);
+    return {candidate,baseline,y0,y1,yAt};
   }), [props.candidate, props.baseline, maxSpeed, maxSteering]);
   const traceCycles = Array.from({ length: Math.floor(end - 1e-9) - Math.floor(start) + 1 }, (_, index) => Math.floor(start) + index);
 
-  const baselineAtCursor = sampleLapAtProgress(props.baseline, props.frame.progress);
+  const baselineAtCursor = props.candidate===props.baseline ? props.frame : sampleLapAtProgress(props.baseline, props.frame.progress);
   const cursorProgress = empty ? null : progressInWindow(props.frame.progress, start, end);
   const cursorX = cursorProgress === null ? null : xAt(cursorProgress);
   const currentSection = props.candidate.sections.find(section => section.endProgress >= section.startProgress
@@ -292,7 +287,7 @@ export function TelemetryDock(props: Props) {
             <text className="trace-value" x={6} y={y + 31}>{empty ? '—' : steering ? `${Math.abs(value).toFixed(0)}°${Math.abs(value) < .5 ? '' : value > 0 ? ` ${t('L')}` : ` ${t('R')}`}` : value.toFixed(0)} {!steering && <tspan>{row.unit}</tspan>}</text>
             <g clipPath={`url(#${clipId})`}>
               {!empty && traceCycles.map(cycle => <g key={cycle} transform={`matrix(${chartWidth / span} 0 0 1 ${left + (cycle - start) / span * chartWidth} 0)`}>
-                {props.showBaseline && <path d={paths[index].baseline} className="trace-baseline" vectorEffect="non-scaling-stroke" />}
+                {props.showBaseline && paths[index].baseline && <path d={paths[index].baseline!} className="trace-baseline" vectorEffect="non-scaling-stroke" />}
                 <path d={paths[index].candidate} className="trace-candidate" fill="none" stroke={row.color} strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
               </g>)}
               {cursorX !== null && <circle cx={cursorX} cy={paths[index].yAt(value)} r={2.3} fill={row.color} />}

@@ -132,7 +132,7 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
   const distanceBoards = useMemo(() => buildDistanceBoards(track, roadGeometry), [track, roadGeometry]);
   const sectorMarkers = useMemo(() => timingSectorMarkers(buildTimingSectors(track, candidate), roadGeometry), [track, candidate, roadGeometry]);
   const candidatePath = useMemo(() => pathOf(candidate.samples, true), [candidate]);
-  const baselinePath = useMemo(() => pathOf(baseline.samples, true), [baseline]);
+  const baselinePath = useMemo(() => baseline===candidate?null:pathOf(baseline.samples, true), [baseline, candidate===baseline]);
   const phasePaths = useMemo(() => {
     const segments: { phase: string; points: Point2[] }[] = [];
     candidate.samples.forEach((point, index) => {
@@ -242,7 +242,7 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
         <path d={roadPath} className="road-outline" strokeWidth={meanWidth + 3} />
         <path d={roadPath} className="road-surface" strokeWidth={meanWidth} />
         {selectionPath && <path d={selectionPath} className="selected-road" strokeWidth={meanWidth * 1.7} />}
-        {showBaseline && <path d={baselinePath} className="baseline-line" vectorEffect="non-scaling-stroke" />}
+        {showBaseline && baselinePath && <path d={baselinePath} className="baseline-line" vectorEffect="non-scaling-stroke" />}
         {lineMode === 'line' ? <path d={candidatePath} className="candidate-line" vectorEffect="non-scaling-stroke" /> : phasePaths.map((segment, index) => <path key={index} d={segment.d} className={`candidate-line phase-${segment.phase}`} vectorEffect="non-scaling-stroke" />)}
       </g>
       {[.17, .49, .77].map(progress => {

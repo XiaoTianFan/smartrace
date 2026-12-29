@@ -25,7 +25,8 @@ export function replayPath(record: OptimizationCatalogRecord) {
   return '/drive/laps/' + record.id.replaceAll('/', '.') + '.slp';
 }
 
-export function unpackReplay(buffer: ArrayBuffer, track: TrackDefinition, vehicle: VehicleProfile, record: OptimizationCatalogRecord) {
+export type ReplayIdentity = Pick<OptimizationCatalogRecord, 'trackFingerprint'|'vehicleFingerprint'|'direction'|'setup'>;
+export function unpackReplay(buffer: ArrayBuffer, track: TrackDefinition, vehicle: VehicleProfile, record: ReplayIdentity) {
   const first = new DataView(buffer);
   if (first.getUint32(0) !== 0x534c4150 || new Uint8Array(new Uint16Array([1]).buffer)[0] !== 1)
     throw new Error('Unsupported replay format');

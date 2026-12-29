@@ -589,6 +589,28 @@ function solveSpeeds(points: PathPoint[], car: VehicleProfile, mu: number, optio
 
 const vehicleLineFits = new WeakMap<TrackDefinition, Map<string, VehicleLineFit>>();
 
+function fitCache(track: TrackDefinition, vehicle: VehicleProfile, direction: TravelDirection, mu: number, options: SimulationOptions) {
+  const { id: _id, name: _name, description: _description, assumptions: _assumptions, steeringRatio: _ratio, ...dynamics } = vehicle;
+  const key = JSON.stringify([direction, dynamics, mu, options.marginM ?? .25, options.includeElevation !== false, options.includeBanking !== false, options.includeVerticalCurvature ?? false,options.curvatureMode??'trajectory']);
+  let cache = vehicleLineFits.get(track);
+  if (!cache) { cache = new Map(); vehicleLineFits.set(track, cache); }
+  return {key,cache};
+}
+
+/** Restore only the ten-way initialization from a validated replay. The
+ * physical key includes grip and direction, so changing either still searches.
+ * The 1 m trajectory and all speed constraints are always solved after edits.
+ */
+export function retainVehicleFit(track: TrackDefinition, vehicle: VehicleProfile, direction: TravelDirection,
+    grip: number, fit?: VehicleLineFit) {
+  if (!fit || fit.method !== 'bounded-vehicle-time-search' || fit.searchSpacingM !== 4 ||
+      fit.candidateCount !== 10 || ![fit.apexOffset,fit.anchorWeightScale,fit.distanceWeight].every(Number.isFinite)) return;
+  const {key,cache}=fitCache(track,vehicle,direction,vehicle.frictionCoefficient*clamp(grip,.75,1.15),{});
+  if (cache.has(key)) return;
+  if (cache.size >= 32) cache.delete(cache.keys().next().value!);
+  cache.set(key,{...fit});
+}
+
 /**
  * A small, reproducible time search chooses the vehicle's underlying line family.
  * It scores ten bounded choices with the same periodic force solver on a 4 m grid.
@@ -598,10 +620,7 @@ const vehicleLineFits = new WeakMap<TrackDefinition, Map<string, VehicleLineFit>
  */
 function fitVehicleLine(track: TrackDefinition, vehicle: VehicleProfile, direction: TravelDirection, mu: number, options: SimulationOptions): VehicleLineFit | undefined {
   if (!track.corners.length || !hasAxleParameters(vehicle)) return undefined;
-  const { id: _id, name: _name, description: _description, assumptions: _assumptions, steeringRatio: _ratio, ...dynamics } = vehicle;
-  const key = JSON.stringify([direction, dynamics, mu, options.marginM ?? .25, options.includeElevation !== false, options.includeBanking !== false, options.includeVerticalCurvature ?? false,options.curvatureMode??'trajectory']);
-  let cache = vehicleLineFits.get(track);
-  if (!cache) { cache = new Map(); vehicleLineFits.set(track, cache); }
+  const {cache,key}=fitCache(track,vehicle,direction,mu,options);
   const cached = cache.get(key);
   if (cached) return cached;
   const searchOptions = { ...options, spacingM: 4, maxIterations: 90, toleranceMps: .00005 };

@@ -1,3 +1,4 @@
+import {retainVehicleFit} from '../model/engine';
 import { parameterRanges, simulateLap, type LapResult, type LineSetup, type TrackDefinition, type VehicleProfile } from '../model';
 import type { OptimizationCatalogRecord } from '../model/optimizationCatalog';
 import { driveUrl } from './driveUrl';
@@ -21,6 +22,7 @@ export async function getStockLap(track: TrackDefinition, vehicle: VehicleProfil
     }
     const { lap, apexes } = unpackReplay(buffer, track, vehicle, record);
     retainRacingApexes(track, lap, apexes);
+    retainVehicleFit(track,vehicle,lap.direction,lap.setup.gripScale??1,lap.vehicleLineFit);
     return lap;
   } catch {
     return undefined;
@@ -43,7 +45,7 @@ export function stockLap(track: TrackDefinition, vehicle: VehicleProfile, record
 }
 
 const controls = Object.keys(parameterRanges) as Array<keyof LineSetup['global']>;
-function setupKey(setup: LineSetup) {
+export function setupKey(setup: LineSetup) {
   const values = (row: Partial<LineSetup['global']>) => controls.map(k => row[k] ?? 0);
   return JSON.stringify([setup.direction, setup.gripScale ?? 1, values(setup.global),
     Object.keys(setup.corners).sort().map(k => [k, ...values(setup.corners[k])])]);
