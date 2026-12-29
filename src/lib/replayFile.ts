@@ -3,6 +3,7 @@ import type { OptimizationCatalogRecord } from '../model/optimizationCatalog';
 import { MODEL_VERSION, solvedSample } from '../model/engine';
 import { vehicleForceState } from '../model/vehicleDynamics';
 import type { RacingApex } from './racingApex';
+import { rawMagic, packedMagic, restoreColumns } from './replayCodec';
 
 /** Lossless little-endian columns. The solver's curvature envelope used for
  * the force calculation is distinct from the curvature seen at the wheel. */
@@ -28,7 +29,8 @@ export function replayPath(record: OptimizationCatalogRecord) {
 export type ReplayIdentity = Pick<OptimizationCatalogRecord, 'trackFingerprint'|'vehicleFingerprint'|'direction'|'setup'>;
 export function unpackReplay(buffer: ArrayBuffer, track: TrackDefinition, vehicle: VehicleProfile, record: ReplayIdentity) {
   const first = new DataView(buffer);
-  if (first.getUint32(0) !== 0x534c4150 || new Uint8Array(new Uint16Array([1]).buffer)[0] !== 1)
+  const magic = first.getUint32(0);
+  if ((magic !== rawMagic && magic !== packedMagic) || new Uint8Array(new Uint16Array([1]).buffer)[0] !== 1)
     throw new Error('Unsupported replay format');
   const size = first.getUint32(4, true);
   const start = 8 + Math.ceil(size / 8) * 8;
@@ -41,7 +43,10 @@ export function unpackReplay(buffer: ArrayBuffer, track: TrackDefinition, vehicl
       start + replayStride * n !== buffer.byteLength || apexes.length !== lap.corners.length ||
       JSON.stringify(lap.setup) !== JSON.stringify(record.setup))
     throw new Error('Replay does not match this study');
-  const d = new Float64Array(buffer, start, (replayColumns.length + 1) * n);
+  const count = (replayColumns.length + 1) * n;
+  const d = magic === packedMagic
+    ? restoreColumns(new Uint8Array(buffer, start, count * 8))
+    : new Float64Array(buffer, start, count);
   const corner = new Uint8Array(buffer, start + d.byteLength, n);
   const samples = new Array<LapSample>(n);
   const mu = vehicle.frictionCoefficient * Math.max(.75, Math.min(1.15, lap.setup.gripScale ?? 1));

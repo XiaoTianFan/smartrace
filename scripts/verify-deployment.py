@@ -45,7 +45,7 @@ print('Entry, WebGL and worker chunks:',entry,chunk,worker,len(urls),'drive reso
 def verify(path):
     f,digest=required[path]
     body=fetch(path,raw=f.suffix=='.slp')
-    if f.suffix=='.slp' and body.startswith(b'SLAP'):
+    if f.suffix=='.slp' and body.startswith((b'SLAP',b'SLD2')):
         assert body==gzip.decompress(f.read_bytes())
     else:
         assert hashlib.sha256(body).hexdigest()==digest,'Digest mismatch '+path

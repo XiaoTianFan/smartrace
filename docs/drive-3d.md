@@ -46,6 +46,7 @@ The Vite production build needs Node and the root lockfile. No Blender, native g
 * The driver, rear feed and sunlight render separate lists of visible triangles. The racing line refreshes its bounds on edits. In the cockpit, surfaces behind every possible eye position are skipped. Orbit and the ghost still have access to the entire body. Resolution scales during playback and restores detail on pause.
 * Each vehicle GLB has a second scene with six simplified shadow casters, derived offline from the original surfaces. They follow the body, steering and wheel rotation. The main camera never draws these casters. In one Formula cockpit sample at Austin, the car's shadow pass used 14,502 triangles, down from 131,800 with full-resolution shadows. Simplifying a shadow can change individual shadow pixels.
 * The 102 precomputed files contain the solved trajectory and speed columns for exact stock configurations. The loader checks the model, physical fingerprints, setup, length and integrated time. The live solver and reader share steering, tyre and pedal arithmetic. Custom physics, user elevation or edited lines use the live solver. Files missing or out of date also fall back to that solver.
+* The [stock file encoder](../scripts/encode-stock.ts) groups the bytes of second differences before gzip. This reduced the 102 downloads from 32,891,878 to 22,361,208 bytes altogether (32.0%). Comparing the decoded columns with the previous pack recovered all 4,941,780 values bit for bit. One study usually needs just one of these files. The worker keeps its direct memory layout so editing a line incurs no extra encoding step.
 * Changed settings use one dedicated worker. The worker keeps its last circuit and sends the edited solution and apexes back in a transferable buffer. A new drag supersedes pending edits. The last complete trace stays visible until the new calculation is ready. A validated stock lap supplies the initial vehicle line fit, which is reused only under the matching physics and solver options. The original in-page solver covers environments that block workers.
 * Identical laps share the chart and map paths. One verification across 494,178 stations checked the displayed step and line values through all 102 lap seams. The four chart traces for those stock comparisons used 16,446,353 SVG path characters against 71,402,622 before compaction. This counts SVG text, independent of network transfer and frame rate. Run `ALL_TRACES=1 node --import tsx --test tests/telemetry-trace.test.ts` to repeat the check.
 * A bounded cache reuses identical studies without changing the optimizer or exporting shared editable setup state.
@@ -72,11 +73,13 @@ One five-trial run using Node 24.22.3 on Linux produced these per-case medians. 
 
 | Layout and profile | Two live solves | Stock file | Speedup | In memory |
 | --- | ---: | ---: | ---: | ---: |
-| Indianapolis Sport Historic · Formula | 1,674.65 ms | 32.02 ms | 52.3× | 0.081 ms |
-| Austin · GT | 3,902.76 ms | 23.52 ms | 165.9× | 0.059 ms |
-| Spa, reverse · Formula | 3,555.78 ms | 25.25 ms | 140.8× | 0.079 ms |
-| Yas Marina · Hatch | 2,841.21 ms | 19.63 ms | 144.8× | 0.085 ms |
+| Indianapolis Sport Historic · Formula | 2,908.92 ms | 65.62 ms | 44.3× | 0.138 ms |
+| Austin · GT | 5,351.50 ms | 33.29 ms | 160.7× | 0.183 ms |
+| Spa, reverse · Formula | 4,736.06 ms | 40.27 ms | 117.6× | 0.126 ms |
+| Yas Marina · Hatch | 4,184.93 ms | 29.09 ms | 143.9× | 0.146 ms |
 
-The four speedup ratios have a median of 142.8× in this run. Results vary with CPU load, runtime warmup, layouts and vehicle settings. This does not establish a 100× improvement across the website. Edited configurations still use the live vehicle model.
+The four speedup ratios have a median of 130.8× in this run. Results vary with CPU load, runtime warmup, layouts and vehicle settings. This does not establish a 100× improvement across the website. Edited configurations still use the live vehicle model.
+
+The smaller file format trades a little decoding time for reduced network transfer. In a separate pass over the 102 local files, the median time to read, inflate and reconstruct a lap went from 17.9 to 19.8 ms. This excludes the subsequent interpolation of the first frame.
 
 Run `python3 scripts/verify-deployment.py` from the repository root to check the public build, 3D chunk and every published asset against the checked-out files. Run it after Vercel has finished deploying that revision.

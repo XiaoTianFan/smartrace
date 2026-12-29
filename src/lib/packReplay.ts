@@ -1,6 +1,7 @@
 import type {LapResult,TrackDefinition} from '../model/schema';
 import type {SegmentGeometry} from '../model/vehicleDynamics';
 import {computeRacingApexes} from './racingApex';
+import {rawMagic} from './replayCodec';
 import {replayColumns,replayStride,replayVersion,type ReplayIdentity,type ReplayHeader} from './replayFile';
 
 /** Same compact format for offline publication and zero-copy worker messages.
@@ -19,7 +20,7 @@ export function packReplay(result:LapResult,segments:readonly SegmentGeometry[],
   const offset = 8 + Math.ceil(json.length / 8) * 8;
   const buffer = new ArrayBuffer(offset + count * replayStride);
   const view = new DataView(buffer);
-  view.setUint32(0, 0x534c4150);
+  view.setUint32(0, rawMagic);
   view.setUint32(4, json.length, true);
   new Uint8Array(buffer, 8, json.length).set(json);
   const d = new Float64Array(buffer, offset, count * (replayColumns.length + 1));

@@ -5,6 +5,7 @@ import { tracks } from '../src/data';
 import { simulateLap, vehicleProfiles } from '../src/model';
 import type { SegmentGeometry } from '../src/model/vehicleDynamics';
 import { packReplay } from '../src/lib/packReplay';
+import { encodeStockFile } from './encode-stock';
 import { optimizationRecordFor } from '../src/lib/optimizedDefaults';
 import { replayPath, unpackReplay } from '../src/lib/replayFile';
 
@@ -20,7 +21,7 @@ for (const track of tracks) {
     const result = simulateLap(track, vehicle, record.setup, {}, values => { segments = values });
     const {buffer,header}=packReplay(result,segments,track,record);
     const {samples}=result,count=samples.length;
-    const bytes = gzipSync(new Uint8Array(buffer), { level: 9 });
+    const bytes = gzipSync(new Uint8Array(encodeStockFile(buffer)), { level: 9 });
     const roundtrip = unpackReplay(Uint8Array.from(gunzipSync(bytes)).buffer, track, vehicle, record);
     // Numeric channels, IDs, tyre circles and timetable must all round trip.
     for (let i = 0; i < count; i++) assert.deepStrictEqual(roundtrip.lap.samples[i], samples[i]);

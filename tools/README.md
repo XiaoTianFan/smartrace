@@ -66,4 +66,6 @@ node tools/circuits/probes.mjs
 
 Run `npm run bake:replays` after updating the optimized setups, solver, tracks or vehicle definitions. Each gzip-compressed `.slp` stores a versioned header, a corner table and ten double-precision columns per station. The bake script decodes each output and checks every sample against the solver before writing it. A stale stock replay falls back to the live solver. To regenerate one layout use `npm run bake:replays -- cota-gp`.
 
+The solver worker uses the `SLAP` layout with aligned double-precision columns. For publication the [encoder](../scripts/encode-stock.ts) takes second differences modulo 2⁶⁴ on the raw bit patterns, groups bytes by significance and sets the `SLD2` signature. Both versions use the same section table and corner IDs. The [reader](../src/lib/replayCodec.ts) restores the data with pairs of 32-bit integers. Run `node --import tsx --test tests/replay-codec.test.ts tests/replay-assets.test.ts` to compare the two representations.
+
 To verify the website, run `npm test` and `npm run build` from the repository root. The page requires HTTP hosting. Vite adds content-based paths for all assets in production.
