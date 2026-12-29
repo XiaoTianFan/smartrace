@@ -69,6 +69,12 @@ The source snapshot was retrieved from the OpenStreetMap API on 2026-11-16. The 
 
 Changes: the vector centerline was sampled, oriented, smoothed, and scaled to the published 4,192 m lap distance; approximate start/finish and corner anchors were added. The resulting diagram-derived geometry remains attributed to F1DB contributors and is supplied under CC BY 4.0. It is not a georeferenced survey. No endorsement by F1DB, Formula 1, IMS, or any source publisher is implied.
 
+### Surrounding terrain and colour
+
+The scenery at Brands Hatch, COTA, Hockenheim, Istanbul Park, Jarama, Mont-Tremblant, Portimão, the Red Bull Ring, Sepang, Silverstone and Spa uses modified Copernicus DEM GLO-30 surface heights under the attribution below. We registered the tiles to local coordinates, aligned their vertical datum to the track, filtered them and fit a triangulated surface outside the road.
+
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. The WorldCover Sentinel-2 annual RGB and near-infrared composite was cropped, projected, averaged and colour-corrected to derive the scenery textures and vegetation cues. Source and licence are at https://esa-worldcover.org/en/data-access and https://creativecommons.org/licenses/by/4.0/ . See tools/circuits/landcover-sources.json and tools/circuits/elevation-sources.json in the source repository for exact tile URLs and digests.
+
 ### Copernicus DEM GLO-30 elevation adaptations
 
 The installed terrain-derived elevation profiles for Algarve, Istanbul Park, and Mont-Tremblant were sampled from Copernicus DEM GLO-30. A separate Brands Hatch sample was used to check the published TSL altitude illustration. These profiles are altered/derived products: bilinear samples are registered to the circuit, filtered, and resampled. They describe an approximate surface/terrain profile and do not constitute surveyed asphalt elevations, banking, or kerb geometry.

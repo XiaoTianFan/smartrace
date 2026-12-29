@@ -1,4 +1,4 @@
-import { attachInspection, inspectionView, zoomView } from '../three/inspection';
+import { attachInspection, inspectionView, inspectionAngle, startingInspection, zoomView } from '../three/inspection';
 import type { DrivingCamera } from './ViewModeControls';
 import { circuitVisibility } from '../three/visibility';
 import { driveCamera } from '../three/camera';
@@ -64,7 +64,9 @@ const chaseViewName = 'Car-following chase perspective';
 export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVisibility,track, lap, frame, vehicle, cameraMode, playing, onMapView }: Props) {
   const {t} = useI18n();
   const canvasHost = useRef<HTMLDivElement>(null);
-  const orbit = useRef(inspectionView());
+  const [initialOrbit]=useState(startingInspection);
+  const orbit = useRef(initialOrbit);
+  const [angle,setAngle]=useState(()=>inspectionAngle(orbit.current));
   const runtime = useRef<SceneRuntime | null>(null);
   const [settings,changeSettings]=useState(loadViewSettings);
   const [retry,setRetry]=useState(0);
@@ -261,11 +263,16 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
 
   useLayoutEffect(()=>{
     if(cameraMode!=='orbit'||!canvasHost.current||!runtime.current)return;
-    return attachInspection(canvasHost.current,orbit.current,runtime.current.refresh);
+    const repaint=runtime.current.refresh;
+    return attachInspection(canvasHost.current,orbit.current,()=>{
+      setAngle(inspectionAngle(orbit.current));
+      repaint();
+    });
   },[cameraMode,retry]);
-  function inspect(factor:number) {
+  function inspect(factor:number,name?:string) {
     if (factor) zoomView(orbit.current,factor);
-    else Object.assign(orbit.current,inspectionView());
+    else Object.assign(orbit.current,inspectionView(name));
+    setAngle(inspectionAngle(orbit.current));
     runtime.current?.refresh();
   }
 
@@ -276,6 +283,15 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
     <div className="drive-canvas-host" ref={canvasHost} tabIndex={0} aria-keyshortcuts="F Space"
       aria-label={cameraMode==='orbit'?t("Drag or use the arrow keys to rotate the camera"):undefined}/>
     {status==='ready'&&cameraMode==='orbit'&&<div className="orbit-lens">
+      <select aria-label={t("Inspection angle")} title={t("Inspection angle")} value={angle}
+        onChange={e=>inspect(0,e.currentTarget.value)}>
+        {angle==='custom'&&<option value="custom" disabled>{t('Free orbit')}</option>}
+        <option value="quarter">{t('Front ¾')}</option>
+        <option value="front">{t('Front view')}</option>
+        <option value="side">{t('Side view')}</option>
+        <option value="rear">{t('Rear view')}</option>
+        <option value="top">{t('Top view')}</option>
+      </select>
       <button type="button" aria-label={t("Zoom out")} onClick={()=>inspect(1/1.15)}>−</button>
       <button type="button" aria-label={t("Reset orbit camera")} title={t("Reset orbit camera")} onClick={()=>inspect(0)}>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">

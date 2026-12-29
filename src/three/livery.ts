@@ -1,4 +1,4 @@
-import { BufferAttribute, Color, Matrix4, Vector3, type Mesh, type MeshStandardMaterial } from 'three';
+import { BufferAttribute, Color, Matrix4, Vector3, MeshPhysicalMaterial, type Mesh, type MeshStandardMaterial } from 'three';
 
 export const patterns = ['Sweep', 'Twin stripes', 'Two-tone'] as const;
 export type Pattern = (typeof patterns)[number];
@@ -23,6 +23,14 @@ export function paintCoordinates(mesh: Mesh, inverse: Matrix4) {
  * use the existing PBR material without another draw or texture upload. */
 export function livery(material: MeshStandardMaterial, formula: boolean) {
   const stripe = {value:new Color()}, pin = {value:new Color()}, layout = {value:0};
+  // The base coat carries a broad tint. Retain a sharper neutral reflection
+  // in the transparent varnish even when the player chooses a dark colour.
+  material.roughness=.203;
+  if(material instanceof MeshPhysicalMaterial){
+    material.clearcoat=.94;
+    material.clearcoatRoughness=.085;
+    material.ior=1.52;
+  }
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms,{paintStripe: stripe, paintPin: pin, paintLayout: layout});
     shader.vertexShader = 'attribute vec3 paintPosition; varying vec3 paintSpace;\n' + shader.vertexShader
@@ -47,9 +55,17 @@ export function livery(material: MeshStandardMaterial, formula: boolean) {
           diffuseColor.rgb = mix(diffuseColor.rgb,paintStripe,mask);
           diffuseColor.rgb = mix(diffuseColor.rgb,paintPin,line);
         }
-        #include <color_fragment>`);
+        #include <color_fragment>`)
+      .replace('#include <lights_fragment_maps>',`
+        #include <lights_fragment_maps>
+        #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
+          radiance *= 1.16;
+          #ifdef USE_CLEARCOAT
+            clearcoatRadiance *= 1.88;
+          #endif
+        #endif`);
   };
-  material.customProgramCacheKey=()=>formula?'formula-livery-v1':'closed-livery-v1';
+  material.customProgramCacheKey=()=>formula?'formula-livery-v2':'closed-livery-v2';
   return (paint:readonly string[], pattern: Pattern='Sweep') => {
     layout.value = Math.max(0,patterns.indexOf(pattern));
     stripe.value.set(paint[1]);pin.value.set(paint[2]);

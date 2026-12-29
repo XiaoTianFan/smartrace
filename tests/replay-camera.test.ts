@@ -10,7 +10,7 @@ import {replayPath,unpackReplay} from '../src/lib/replayFile';
 import {optimizationRecordFor} from '../src/lib/optimizedDefaults';
 import {driveCamera} from '../src/three/camera';
 import {poseAtFrame} from '../src/three/driveMath';
-import {attachInspection,inspectionView} from '../src/three/inspection';
+import {attachInspection,inspectionView,inspectionAngle,startingInspection} from '../src/three/inspection';
 import {loadVehicle} from '../src/three/vehicleAsset';
 import {patterns} from '../src/three/livery';
 
@@ -60,6 +60,26 @@ test('circuit links seek to a station in the selected direction and respect shar
   }
   for(const bad of ['-1','1e70','NaN']){
     assert.equal(readReplayLink(tracks,{search:'?track=cota-gp&at='+bad,hash:''})?.progress,0);
+  }
+});
+
+test('inspection links use only named, vehicle-relative views and ignore unrelated camera parameters',()=>{
+  for(const key of ['quarter','side','front','top','rear']){
+    assert.equal(inspectionAngle(inspectionView(key)),key);
+    assert.equal(inspectionView(key).zoom,1);
+  }
+  assert.deepEqual(inspectionView('constructor'),inspectionView());
+  assert.deepEqual(inspectionView('other'),inspectionView());
+  const old=Object.getOwnPropertyDescriptor(globalThis,'window');
+  try{
+    const location={search:'?view=orbit&angle=top'};
+    Object.defineProperty(globalThis,'window',{value:{location},configurable:true});
+    assert.equal(inspectionAngle(startingInspection()),'top');
+    location.search='?view=driver&angle=side';
+    assert.equal(inspectionAngle(startingInspection()),'quarter');
+  }finally{
+    if(old)Object.defineProperty(globalThis,'window',old);
+    else Reflect.deleteProperty(globalThis,'window');
   }
 });
 

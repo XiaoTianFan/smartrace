@@ -28,138 +28,123 @@ def endplate(x,outline,thickness,material,rad=.003):
     mesh(verts,faces,material,False,rad,3,True)
 
 def aero():
-    def plane(index):
+    # The mainplane spans two metres. Sweep the nose and the outboard
+    # portion independently to keep the wing clear of a steered tyre.
+    def front(which):
         def section(x,u,sign):
-            f=abs(x)/.916
-            # Sweep the leading edge back, then reduce the chord behind
-            # the tips. There is room for the forward-turned front tyres.
-            tip=smooth(remap(f,.62,.998))
-            root=smooth(remap(f,.02,.46))
-            sweep=.128*f**1.7+.016*sin(f*pi)**2
-            pinch=1-.104*f*f-.125*tip
-            drop=1-.39*tip
-            dish=.017*root-.027*tip+.044*f**8
-            lead,chord,z,rise,thickness,bow=[
-               (0,.215,.085,.041,.014,.008),
-               (.176,.129,.132,.046,.008,.006),
-               (.277,.117,.181,.049,.007,.007),
-               (.368,.109,.231,.051,.007,.005)
-            ][index]
-            return foil(x,2.453-sweep-lead*pinch,chord*pinch,
-                        .085+(z-.085)*drop+dish,rise*drop,u,sign,thickness,bow)
+            t=abs(x)/.974
+            tip=smooth(remap(t,.68,1))
+            peak=smooth(remap(t,.1,.53))
+            up=.043*peak-.067*tip+.068*t**11
+            offset,chord,start,lift,gauge,camber=[
+                (.0,.282,.096,.039,.013,.009),
+                (.226,.16,.149,.047,.0082,.009),
+                (.365,.155,.207,.056,.0065,.0065),
+                (.501,.145,.267,.061,.006,.006)
+            ][which]
+            lead=2.997-.286*t**1.1-.016*sin(pi*t*2)**2
+            spread=.918-.216*t**4+.09*sin(pi*t)**2
+            height=.64+.48*peak-.54*tip
+            return foil(x,lead-offset*spread,spread*chord,.093+up+(start-.093)*height,
+                        lift*height,u,sign,gauge,camber)
         return section
-    for index,paint in enumerate([C,L,L,Y]):
-        sec=plane(index)
-        blade(paint,sec,.916,30)
-        if index==3:
-            # Narrow carbon Gurney flap across each trailing lip.
+    for i,m in enumerate([C,L,C,L]):
+        section=front(i)
+        blade(m,section,.974,40)
+        for s in both:
+            if i in [0,3]:
+                contour=[V(section(s*(.089+.876*j/32),.02 if i==0 else .982,1))+V((0,0,.0025))
+                         for j in range(33)]
+                tube(contour,.003 if i==0 else .0063,P if i==0 else Y,9,1,aspect=.86)
+            if i:
+                for x in [.172,.471,.786,.917]:
+                    a,b=V(front(i-1)(s*x,.966,1)),V(section(s*x,.158,-1))
+                    rod(a,b,.0051,C,8)
+                    disk(b,.005,.003,S,8,'z')
+        if i==2:
             for s in both:
-                tube([V(sec(s*(.099+.806*j/25),1,1))+V((0,0,.003)) for j in range(26)],.004,C,7,1,aspect=.58)
-        if index==0:
-            tube([sec(k*.914/24,.015,1) for k in range(-24,25)],.0034,P,7)
-        else:
-            for s in both:
-                for width in [.234,.587,.801]:
-                    a=V(plane(index-1)(s*width,.923,-1))
-                    b=V(sec(s*width,.157,1))
-                    tube([a,b],.006,C,8,aspect=.56)
-                    disk(b,.005,.002,S,8,'z')
+                for x in [.632,.82]:
+                    a=V(section(x*s,.582,1))
+                    tube([a,a+V((0,0,.037)),a+V((.018*s,-.021,.064))],.006,S,8,3)
     for s in both:
-        side=s*.918
-        # Swept foot, outwash blade and radiused trailing notch.
-        edge=[(2.348,.093),(2.346,.124),(2.333,.162),(2.316,.182),
-              (2.245,.225),(2.16,.266),(2.084,.28),(2.008,.277),
-              (1.971,.258),(1.976,.218),(2.014,.174),(2.047,.093),
-              (2.12,.073),(2.255,.065),(2.328,.072)]
-        endplate(side,edge,.018,L)
-        tube([(side,y,z) for y,z in edge[2:9]],.007,Y,9,4,aspect=1.39)
-        tube([(side,y,z) for y,z in edge[11:]+edge[:2]],.012,C,9,4,aspect=1.79)
-        tube([(s*.925,2.304,.113,.002),(s*.943,2.199,.143,.009),
-              (s*.943,2.078,.166,.011),(s*.922,2.03,.177,.003)],.01,C,10,4,aspect=2.49)
-        for i in range(3):
-            tube([(s*.928,2.218-.043*i,.191+.015*i),(s*.928,2.19-.043*i,.162+.012*i)],.005,P,8)
-        for y,z in [(2.307,.113),(2.042,.239),(2.081,.122)]:
-            disk((s*.928,y,z),.006,.002,S,12)
+        # Narrow triangular foot, outwash slot and returning carbon lip.
+        plate=[(2.745,.097),(2.729,.151),(2.688,.213),(2.601,.270),
+               (2.479,.310),(2.335,.319),(2.229,.307),(2.219,.264),
+               (2.238,.223),(2.303,.19),(2.343,.148),(2.325,.102),
+               (2.291,.073),(2.323,.052),(2.594,.059),(2.719,.073)]
+        endplate(s*.976,plate,.017,L,.004)
+        tube([(s*.977,y,z) for y,z in plate[1:7]],.006,Y,10,5,aspect=1.52)
+        tube([(s*.982,y,z) for y,z in plate[11:]+plate[:1]],.011,C,11,4,aspect=1.41)
+        tube([(s*.982,2.606,.124,.003),(s*.987,2.524,.172,.012),
+              (s*.986,2.401,.194,.011),(s*.978,2.297,.17,.003)],0,C,10,4,aspect=1.03)
+        for y,z in [(2.65,.13),(2.342,.264),(2.422,.143)]:
+            disk((s*.984,y,z),.005,.003,S,10)
+        # Small foot plates and end fences beneath the upper flaps.
+        for x in [.88,.694]:
+            p=front(0)(s*x,.72,-1)
+            endplate(x*s,[(p[1]+.063,p[2]),(p[1]+.018,.063),
+                           (p[1]-.063,.057),(p[1]-.16,.152)],.005,C,.001)
+        for j in range(3):
+            tube([(s*.985,2.55-.052*j,.221+.015*j),
+                  (s*.985,2.507-.052*j,.189+.016*j)],.004,P,8)
 
-    def rear(index):
+    # The curved upper rear wing spans 1.22 m. A short span beam wing
+    # lives between the wheels and runs just above the diffuser throat.
+    def rear(which):
         def section(x,u,sign):
-            t=abs(x)/.517
-            turn=1-sqrt(max(.008,1-t**6))
-            lead,chord,z,rise,gauge,camber=[
-                (-1.802,.264,.67,.128,.015,.018),
-                (-1.999,.176,.785,.14,.011,.012),
-                (-1.811,.288,.479,.055,.013,.011)
-            ][index]
-            return foil(x,lead-.025*t**2,chord*(1-.17*turn),
-                        z+.023*t*t+(.074 if index!=1 else .03)*turn,
-                        rise*(1-.13*turn),u,sign,gauge,camber)
+            t=abs(x)/.597
+            turn=1-sqrt(max(.003,1-t**8))
+            y,chord,z,rise,gauge,bow=[
+              (-2.075,.338,.643,.139,.016,.022),
+              (-2.343,.206,.776,.155,.010,.018),
+              (-2.082,.277,.399,.093,.010,.009),
+              (-2.215,.172,.475,.065,.007,.008)
+            ][which]
+            d=.046*t*t+.098*turn if which==0 else (.012*t*t+.008*turn)
+            return foil(x,y-.011*t*t,chord*(1-.126*turn),z+d,rise*(1-.32*turn),u,sign,gauge,bow)
         return section
-    main,flap,beam=[rear(i) for i in range(3)]
-    for sec,finish in [(main,C),(flap,L),(beam,C)]:
-        blade(finish,sec,.517,24)
-    tube([flap(k*.517/24,.99,1) for k in range(-24,25)],.008,Y,9,1,aspect=1.25)
+    main,flap,beam,small=[rear(q) for q in range(4)]
+    for surface,m,half in [(main,L,.597),(flap,C,.597),(beam,C,.538),(small,C,.527)]:
+        blade(m,surface,half,28)
+    tube([flap(k*.591/38,.992,1) for k in range(-38,39)],.0064,Y,8,1,aspect=1.28)
     for s in both:
-        side=s*.518
-        edge=[(-1.797,.628),(-1.795,.739),(-1.819,.796),(-1.864,.858),
-              (-1.967,.939),(-2.045,.973),(-2.142,.978),(-2.179,.962),
-              (-2.176,.836),(-2.156,.79),(-2.15,.673),(-2.138,.557),
-              (-2.083,.51),(-1.949,.497),(-1.872,.522),(-1.834,.557)]
-        endplate(side,edge,.024,L)
-        tube([(side,y,z) for y,z in edge[2:8]],.008,Y,10,4,aspect=1.61)
-        tube([(side,y,z) for y,z in edge[10:]],.016,C,9,3)
-        for i in range(4):
-            y=-1.909-.041*i
-            tube([(s*.53,y+.024,.546,.004),(s*.53,y,.605,.009),
-                  (s*.53,y-.011,.656,.002)],.006,B,8,3)
-        for y,z in [(-1.865,.773),(-2.102,.914),(-2.084,.639),(-2.122,.792)]:
-            disk((s*.532,y,z),.007,.004,S,12)
-        for offset in [.139,.367]:
-            x=s*offset
-            rod(main(x,.931,1),flap(x,.257,1),.007,C,8)
-        # Swan necks and strakes underneath the main plane.
-        tube([(s*.087,-1.63,.303,.039),(s*.113,-1.802,.574,.034),
-              (s*.104,-1.861,.693,.027),(s*.104,-1.974,.733,.018)],.03,C,12,6,aspect=.54)
-        for i in range(3):
-            x=s*(.217+.117*i)
-            endplate(x,[(-1.889,.514),(-2.124,.554),(-2.076,.446),(-2.005,.434)],.006,C,.0015)
-    # Centre slot adjuster with a narrower sliding piston.
-    skin([(-2.06,0,.83,.014,.014),(-1.99,0,.846,.026,.02),
-          (-1.859,0,.838,.021,.018),(-1.828,0,.82,.011,.011)],C,18,4,.65)
-    tube([(0,-1.856,.692),(0,-1.835,.765),(0,-1.868,.831)],.014,C,10,3)
-    rod((0,-2.008,.833),(0,-2.101,.881),.006,M)
-    # Shape brand lettering to the actual curved upper and lower flap faces.
+        # A swan-neck carries the wing clear of the upper engine fairing.
+        tube([(s*.082,-1.842,.281,.029),(s*.082,-2.041,.464,.034),
+              (s*.078,-2.09,.686,.039),(s*.066,-2.154,.727,.035),
+              (s*.061,-2.248,.683,.026)],0,C,14,6,aspect=.447)
+        edge=[(-2.053,.456),(-2.056,.64),(-2.087,.762),(-2.137,.812),
+              (-2.291,.912),(-2.407,.952),(-2.534,.965),(-2.548,.954),
+              (-2.548,.615),(-2.53,.515),(-2.478,.456),(-2.373,.391),
+              (-2.318,.384),(-2.188,.389),(-2.094,.412)]
+        endplate(s*.599,edge,.018,L,.004)
+        tube([(s*.599,y,z) for y,z in edge[2:8]],.0064,P,8,4,aspect=1.22)
+        tube([(s*.594,y,z) for y,z in edge[8:]+edge[:1]],.017,C,9,4)
+        # Vertical rain lights, endplate louvres and external fasteners.
+        block((s*.599,-2.554,.686),(.021,.011,.154),B,b=.005,k=3)
+        for j in range(7):
+            block((s*.599,-2.561,.629+.019*j),(.013,.004,.009),'Ruby',b=.001)
+        for j in range(3):
+            endplate(s*.611,[(-2.124-.059*j,.467),(-2.18-.059*j,.475),
+                             (-2.207-.059*j,.545),(-2.177-.059*j,.542)],.005,B,.0015)
+        for y,z in [(-2.159,.726),(-2.472,.886),(-2.455,.604),(-2.122,.454)]:
+            disk((s*.611,y,z),.006,.003,S,10)
+        for x in [.14,.447]:
+            rod(main(x*s,.941,1),flap(x*s,.331,1),.006,C,9)
+        # Rounded returns at the wing tips leave the slot open.
+        for u in [.185,.76]:
+            a=V(main(.552*s,u,-1))
+            b=V(main(.596*s,u,-1))
+            tube([a,b,b+V((0,0,-.077))],.014,L,9,4)
+    skin([(-2.49,0,.862,.011,.012),(-2.397,0,.855,.026,.022),
+          (-2.237,0,.834,.021,.019),(-2.159,0,.801,.013,.011)],C,20,4,.62)
+    tube([(0,-2.16,.651),(0,-2.154,.767),(0,-2.191,.821)],.014,C,10,3)
+    rod((0,-2.431,.867),(0,-2.482,.887),.007,M,10)
+    # Wrap lettering around both faces of the moving plane.
     for sign in [1,-1]:
         v,_,_=parts['Coachwork',P]
         start=len(v)
-        label('S M A R T P L A Y',(0,0,0),.135,P,(0,0,0),.95)
+        label('S M A R T P L A Y',(0,0,0),.154,P,(0,0,0),1.04)
         for i in range(start,len(v)):
             x,y,z=v[i]
-            face=V(flap(-x*sign,.55+y/.222,sign))
-            v[i]=tuple(face+V((0,.0024*sign,.003*sign)))
-
-def intake():
-    # Oval inlet formed from sections that turn back into the duct.
-    skin([(-1.77,0,.488,.027,.045),(-1.388,0,.658,.086,.113),
-          (-1.026,0,.842,.139,.19),(-.789,0,.951,.164,.224),
-          (-.634,0,1.034,.141,.158),(-.592,0,1.078,.127,.099)],L,40,6,.76)
-    # A thin vertical fin blends the plenum into the rear body.
-    endplate(0,[(-1.716,.507),(-1.39,.864),(-.967,1.06),(-.747,1.14),
-                (-.869,.796),(-1.38,.569)],.026,L,.006)
-    def section(y,z,w,h):
-        return [(w*sgn(cos(a),.79),y-.021*max(0,sin(a)),z+h*sgn(sin(a),.86))
-                for a in [TAU*i/44 for i in range(44)]]
-    stations=[(-1.21,.863,.036,.046),(-.994,.993,.084,.079),
-              (-.796,1.119,.119,.102),(-.638,1.149,.137,.109),
-              (-.582,1.151,.131,.098),(-.556,1.152,.122,.093),
-              (-.551,1.152,.111,.081),(-.562,1.152,.104,.074)]
-    grid([section(*p) for p in spline(stations,4)],Y,True,False,True)
-    grid([section(*p) for p in [stations[-1],(-.58,1.152,.098,.07),(-.595,1.15,.091,.065)]],B,True,False,True)
-    ell((0,-.59,1.15),(.097,.008,.071),B,n=36,k=10,power=.7)
-    for s in both:
-        tube([(s*.057,-.569,1.082),(s*.04,-.574,1.149),(s*.026,-.591,1.228)],.005,C,8,4)
-    rod((0,-.703,1.226),(0,-.727,1.298),.018,C,14)
-    block((0,-.731,1.303),(.257,.065,.035),Y,b=.014,k=5)
-    for s in both:
-        disk((s*.087,-.698,1.303),.014,.008,B,18,'y')
-        disk((s*.087,-.692,1.303),.009,.006,'Glass',16,'y')
-    tube([(-.054,-.899,1.019,.007),(-.054,-.927,1.186,.002)],.004,C,8)
+            face=V(flap(-x*sign,.57+y/.264,sign))
+            v[i]=tuple(face+V((0,.002*sign,.004*sign)))

@@ -49,7 +49,18 @@ test('mounted WebGL view loads, seeks, changes camera, repaints and replaces the
     await act(async()=>{host.dispatchEvent(Object.assign(new Event('keydown'),{key:'ArrowLeft'}))});
     await flush();assert.notEqual(signature(),d);
     const button=async(label:string)=>act(async()=>{component!.root.findByProps({'aria-label':label}).props.onClick()});
+    const cuts=new Set([d]);
+    const selector=()=>component!.root.findByProps({'aria-label':'Inspection angle'});
+    assert.equal(selector().props.value,'custom');
+    for (const value of ['side','rear','top','front']){
+      await act(async()=>selector().props.onChange({currentTarget:{value}}));
+      await flush();
+      assert.equal(selector().props.value,value);
+      cuts.add(signature());
+    }
+    assert.equal(cuts.size,5);
     await button('Reset orbit camera');await flush();assert.equal(signature(),d);
+    assert.equal(selector().props.value,'quarter');
     await button('View and livery');await button('Palette 4');
     await act(async()=>{component!.root.findByProps({children:'Twin stripes'}).props.onClick()});
     await flush();assert.notEqual(signature(),d);

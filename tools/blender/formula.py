@@ -1,0 +1,287 @@
+"""2023 open-wheel reference study. Axle origins +/- 1800 mm.
+The visual model has its own hard points. Y is forward in Blender.
+See docs/reference/coachwork.md for measurements and projections.
+"""
+
+def formula():
+    use('Coachwork')
+    # Nose top from the crash structure to the first wing element. The
+    # shoulder line tapers twice, at the front wishbones and the tip.
+    skin([(.865,0,.405,.211,.229),(.976,0,.404,.211,.242),
+          (1.166,0,.438,.176,.207),(1.435,0,.462,.151,.162),
+          (1.73,0,.438,.128,.135),(2.002,0,.383,.121,.112),
+          (2.373,0,.312,.108,.095),(2.708,0,.234,.101,.076),
+          (2.881,0,.193,.093,.052),(2.932,0,.172,.068,.034),
+          (2.952,0,.156,.024,.023)],L,44,7,.655)
+    # Narrow footbox under the nose, with an air gap to the keel.
+    skin([(.883,0,.286,.208,.178),(1.107,0,.312,.16,.142),
+          (1.338,0,.355,.105,.11),(1.521,0,.411,.069,.051)],C,30,4,.67)
+    # End the closed tub behind the seat. A solid pontoon all the way
+    # to the front bulkhead would put a surface through both thighs.
+    skin([(-2.13,0,.227,.202,.131),(-1.676,0,.253,.208,.169),
+          (-.788,0,.297,.272,.233),(-.177,0,.327,.29,.248),
+          (-.043,0,.262,.292,.188),(.034,0,.223,.288,.14)],L,38,7,.67)
+    floor()
+    for s in both:
+        sidepod(s)
+        suspension(s)
+        mirrors(s)
+    engine_cover()
+    aero()
+    cockpit()
+
+def floor():
+    # Radiused floor and tunnels. The sides narrow behind the sidepods so
+    # the rear slicks have running clearance to the shoulders of the floor.
+    stations=[(-2.534,.498,.213,.295),(-2.427,.507,.194,.275),
+              (-2.144,.513,.103,.217),(-1.826,.519,.059,.143),
+              (-1.472,.521,.038,.121),(-1.33,.617,.033,.113),
+              (-1.242,.739,.034,.133),(-1.098,.791,.032,.104),
+              (-.367,.799,.031,.094),(.35,.799,.037,.097),
+              (.826,.791,.046,.151),(1.013,.752,.064,.168),
+              (1.151,.629,.082,.178),(1.198,.419,.082,.151)]
+    for s in both:
+        rows=[]
+        for y,w,low,high in spline(stations,3):
+            rows.append([(s*x*w,y,z) for x,z in [
+              (.018,low+.011),(.17,low),(.31,low+.023),(.53,high-.017),
+              (.8,high-.018),(.969,low+.038),(.999,low+.027),(1.,low+.015),
+              (.956,low+.014),(.767,high+.002),(.294,high+.022),(.018,high+.01)]])
+        grid(rows,C,True,True,s<0)
+        for j in range(4):
+            # Vanes under the leading edge leave through openings between
+            # their roots. Each curls outwards before turning down the floor.
+            x=.369+.122*j
+            tube([(s*(x+.019),1.202-.038*j,.219-.013*j,.007),
+                  (s*(x+.012),1.114-.037*j,.202-.013*j,.018),
+                  (s*(x-.018),.88-.029*j,.143,.016),
+                  (s*(x+.031),.625,.09,.005)],0,C,10,5,aspect=.52)
+            q=[]
+            for r in range(11):
+                t=r/10
+                q.append([(s*(x+.022*cos(t*pi)),1.201-.036*j-.62*t,
+                           mix(.061,.218-.104*t-.011*j,h)) for h in [0,1]])
+            grid(q,C,reverse=s>0)
+        tube([(s*.65,1.13,.184,.004),(s*.778,.928,.17,.016),
+              (s*.814,.66,.115,.016),(s*.819,.04,.081,.008),
+              (s*.824,-.67,.085,.008),(s*.795,-1.239,.129,.006)],0,C,10,6,aspect=.92)
+        # Rolled floor-edge strip and three small vanes in the front notch.
+        ribbon([(s*.807,.816,.154,.021),(s*.818,.495,.119,.042),
+                (s*.83,.195,.106,.019),(s*.828,-.122,.095,.008),
+                (s*.81,-1.14,.109,.036)],.022,C)
+        for y in [.38,.48,.58]:
+            tube([(s*.812,y,.108),(s*.832,y-.044,.101),(s*.82,y-.101,.091)],.006,S,8,3)
+        tube([(s*.81,.824,.161),(s*.813,.617,.136),(s*.828,.383,.114)],.0038,Y,8,4)
+        # Sloped deflector with a narrow daylight slot above the floor.
+        fin=[(s*.757,1.008,.214),(s*.8,.846,.248),(s*.825,.584,.171),
+             (s*.831,.311,.132),(s*.823,.072,.112)]
+        grid([[V(p)+V((s*.009,0,-h)),p] for p,h in zip(spline(fin,5),
+              [q[0] for q in spline([(.062,),(.113,),(.076,),(.04,),(.015,)],5)])],C,reverse=s<0)
+        tube(fin,.006,C,8,5)
+        for x in [.148,.321,.492]:
+            endplate(s*x,[(-1.758,.051),(-2.037,.128),(-2.511,.293),(-2.523,.217),
+                          (-2.155,.071),(-1.872,.042)],.009,C,.001)
+    tube([(.497*t,-2.535,.291+.016*(1-t*t)) for t in (j/17 for j in range(-17,18))],.006,C,9)
+    block((0,-.211,.032),(.227,2.924,.021),C,b=.007,k=2)
+
+def sidepod(s):
+    # Hand-shaped transverse controls, from the cooling exit at the rear
+    # to the mouth beside the mirror. A hollow upper channel and the lower
+    # waist have independent widths. Avoid an inflated elliptical section.
+    keys=[
+      (-1.48,.202,.329,.175,.278,.027),(-1.244,.219,.426,.176,.296,.057),
+      (-1.084,.245,.513,.181,.327,.084),(-.813,.231,.639,.196,.399,.127),
+      (-.507,.208,.729,.216,.487,.163),(-.209,.189,.77,.236,.559,.179),
+      (.084,.19,.776,.26,.588,.158),(.325,.199,.774,.291,.609,.129),
+      (.498,.206,.758,.339,.616,.073),(.589,.218,.733,.393,.618,.039),
+      (.641,.246,.692,.433,.601,.017)]
+    def row(y,x0,w,low,high,trough):
+        h=high-low
+        # A continuous loop starts inboard and travels over the ramp.
+        p=[(x0,high+.007), (mix(x0,w,.155),high-.43*trough),
+           (mix(x0,w,.282),high-.94*trough),(mix(x0,w,.435),high-trough),
+           (mix(x0,w,.618),high-.72*trough),(mix(x0,w,.767),high-.116*trough),
+           (mix(x0,w,.91),high+.002),(mix(x0,w,.971),high-.044*h),
+           (w,high-.163*h),(w-.003,high-.375*h),(w-.027,high-.591*h),
+           (mix(x0,w,.679),low+.174*h),(mix(x0,w,.501),low+.037*h),
+           (mix(x0,w,.24),low),(x0,low+.023)]
+        return [(x*s,y,z) for x,z in spline(p,3,True)[:-1]]
+    stations=spline(keys,6)
+    bodyrows=[row(*s0) for s0 in stations]
+    # Wrap the exposed flank, with a bare-carbon gutter down the valley.
+    grid([r[11:]+r[:6] for r in bodyrows],L,reverse=s<0)
+    grid([r[5:12] for r in bodyrows],C,reverse=s<0)
+    for pos in [0,-1]:
+        r=bodyrows[pos]
+        mesh(r,[tuple(range(len(r)))],B,False)
+    for k in (5,11):
+        tube([r[k] for r in bodyrows[6:-8]],.0031,Y if k==11 else S,8)
+    for i in range(27,51,3):
+        tube([V(bodyrows[i][k])+V((0,0,.003)) for k in range(5,11)],.003,S,7)
+    # Intake lip rolls into a recessed carbon throat. Flare the bottom edge
+    # forward and retain a dark inner passage even on a very bright paint.
+    def opening(t,w,h,y):
+        q=sgn(sin(t),.62)
+        return V((s*(.483+w*sgn(cos(t),.57)),y-.037*q,.521+h*q+.012*cos(t)))
+    path=[(.223,.081,.635),(.228,.084,.657),(.232,.084,.677),
+          (.228,.078,.695),(.216,.071,.702),(.205,.06,.697),
+          (.197,.053,.679),(.192,.049,.657)]
+    shell=[[opening(i*TAU/48,*q) for i in range(48)] for q in path]
+    grid(shell[:5],L,True,False,s>0)
+    grid(shell[4:],C,True,False,s>0)
+    grid([shell[-1],[V((.484*s,.656,.521))]*48],B,True,False,s>0)
+    tube([opening(-pi*j/24,.225,.075,.696) for j in range(25)],.0058,Y,9)
+    for j in range(5):
+        x=s*(.353+j*.063)
+        tube([(x,.688,.477),(x,.662,.525),(x,.642,.569)],.004,S,7)
+    # Small external lip and separation edge below the mouth.
+    tube([(s*.267,.703,.438,.004),(s*.402,.765,.429,.012),
+          (s*.636,.749,.453,.011),(s*.748,.542,.438,.007),
+          (s*.762,.321,.487,.003)],0,L,11,6,aspect=1.44)
+
+def suspension(s):
+    # A-arm roots, pivots and pull rods align with the actual hub centres.
+    for front in (True,False):
+        y=A if front else -A
+        tx=axleWidths[0 if front else 1]*.5
+        for sign in both:
+            for i,h in enumerate([.269,.497]):
+                inner=.091 if front else .106
+                p=(s*inner,y+sign*(.347 if front else .306),h+.035*sign)
+                q=(s*(tx-(.104 if front else .154)),y+sign*.048,h-.034)
+                rod(p,q,.018 if i==0 else .021,C,12)
+                mid=V(p).lerp(V(q),.944)
+                rod(mid,q,.023,S,12)
+                tube([p,V(p).lerp(V(q),.875)+V((0,.018,.005)),q],.011,C,8,3,aspect=1.64)
+        rod((s*.112,y-.322,.525),(s*(tx-.077),y+.064,.221),.016,C,12)
+        rod((s*.088,y+.156,.407),(s*(tx-.086),y+.111,.369),.011,S,12)
+        # Inboard carbon brake shroud and upright.
+        disk((s*(tx-(.157 if front else .206)),y,.36),.185,.027,C,32)
+        tube([(s*(tx-.183),y-.07,.225),(s*(tx-.184),y-.041,.41),
+              (s*(tx-.19),y+.114,.484)],.025,C,10,3)
+
+def mirrors(s):
+    # Pitch the 200 mm mirror inwards on a swept stay ahead of the
+    # radiator throat. The glass and its seat use exactly the same plane.
+    tube([(s*.228,.775,.583),(s*.339,.873,.648),(s*.465,.94,.686)],.011,C,11,6,aspect=.71)
+    tube([(s*.727,.501,.568),(s*.675,.715,.644),(s*.585,.942,.681)],.011,L,12,5)
+    def skew(x,y,z):return (x,y-(x*s-.531)*.179,z)
+    skin([(.916,s*.531,.712,.114,.04),(.952,s*.531,.714,.122,.049),
+          (.994,s*.53,.716,.104,.036),(1.015,s*.527,.716,.052,.018)],L,28,4,.6,skew)
+    block((s*.531,.913,.711),(.222,.011,.078),B,(0,0,-s*.177),b=.005,k=4)
+    block((s*.531,.905,.712),(.201,.006,.065),'Mirror',(0,0,-s*.177),b=.0025,k=3)
+    tube([(s*.412,.953,.713),(s*.438,.945,.758),(s*.611,.93,.769),
+          (s*.651,.911,.745),(s*.661,.873,.677)],.007,C,10,5)
+    tube([(s*.452,1.011,.712),(s*.524,1.021,.711),(s*.608,.986,.709)],.005,Y,8,4)
+
+def engine_cover():
+    # The broad shoulder and the narrow plenum are separate surfaces.
+    # A low, long taper leaves an exposed strip of floor at the rear wheel.
+    skin([(-2.044,0,.354,.122,.105),(-1.736,0,.407,.163,.174),
+          (-1.386,0,.462,.196,.225),(-1.002,0,.526,.217,.256),
+          (-.69,0,.545,.249,.273),(-.295,0,.568,.292,.261),
+          (-.047,0,.585,.261,.211),(.079,0,.565,.229,.173)],L,44,6,.708)
+    skin([(-1.95,0,.482,.051,.061),(-1.615,0,.582,.081,.111),
+          (-1.199,0,.695,.102,.165),(-.824,0,.773,.122,.201),
+          (-.571,0,.806,.144,.225),(-.361,0,.854,.159,.189),
+          (-.173,0,.899,.157,.151),(-.098,0,.936,.131,.117)],L,46,7,.74)
+    endplate(0,[(-.178,1.016),(-.368,1.05),(-.569,1.036),
+                (-.787,1.006),(-1.506,.845),(-1.767,.783),(-1.955,.529),
+                (-1.401,.622),(-.478,.816)],.018,L,.004)
+    for s in both:
+        # Cooling gills are individually recessed in the two long outlets.
+        def bank(t):
+            return (s*mix(.222,.173,t),mix(-.345,-1.06,t),.778-.116*t-.064*t*t)
+        for j in range(14):
+            t=j/14
+            x,y,z=bank(t)
+            tube([(x-s*.061,y+.008,z+.048),(x,y,z-.009),
+                  (x+s*.061,y-.013,z-.083)],.017,B,8,3,aspect=.64)
+            tube([(x-s*.058,y+.018,z+.048),(x,y+.005,z-.009),
+                  (x+s*.063,y-.008,z-.083)],.0042,C,8,3)
+        tube([(s*.134,-.121,.922),(s*.17,-.356,.848),(s*.172,-.688,.794),
+              (s*.163,-.938,.703),(s*.142,-1.298,.58),(s*.098,-1.817,.47)],.005,P,9,6)
+    # Three-lobed air intake with a carbon duct and splitter behind its rim.
+    outline=[(0,1.045),(.073,1.042),(.121,1.016),(.144,.949),(.146,.902),
+             (.119,.869),(.052,.864),(0,.866),(-.052,.864),(-.119,.869),
+             (-.146,.902),(-.144,.949),(-.121,1.016),(-.073,1.042)]
+    def loop(y,scale):
+        return [(x*scale,y-(z-.95)*.174,.951+(z-.951)*scale) for x,z in spline(outline,4,True)[:-1]]
+    throat=[loop(y,r) for y,r in [(-.186,.941),(-.113,1.074),(-.071,1.064),
+                                   (-.061,1.012),(-.062,.932),(-.085,.898),(-.119,.864)]]
+    grid(throat[:4],Y,True,False,False)
+    grid(throat[3:],C,True,False,False)
+    ell((0,-.101,.947),(.134,.024,.083),B,n=32,k=12,power=.56)
+    for s in both:
+        tube([(s*.082,-.058,.873),(s*.068,-.055,.92),(s*.038,-.094,1.033)],.005,C,9,4)
+    tube([(0,-.181,1.031),(0,-.193,1.076),(0,-.204,1.109)],.017,C,12,3)
+    block((0,-.21,1.123),(.251,.056,.039),C,b=.016,k=4)
+    for s in both:
+        disk((s*.096,-.182,1.123),.014,.008,S,18,'y')
+        disk((s*.096,-.177,1.123),.009,.006,'Glass',16,'y')
+        block((s*.121,-.209,1.123),(.017,.045,.027),Y,b=.006)
+    tube([(0,-.314,1.034,.004),(0,-.33,1.094,.002)],0,C,9)
+    # Exhaust casing, ceramic-lined tail pipe and low central rain light.
+    lathe((0,-2.04,.448),[(-.083,.059),(-.083,.064),(.165,.081),(.166,.059)],S,40,'y')
+    disk((0,-2.114,.447),.059,.011,B,32,'y')
+    ring((0,-2.123,.449),.063,.0035,'Brake',48,7,'y')
+    block((0,-2.504,.338),(.127,.069,.119),C)
+    for i in range(4):
+        block((0,-2.541,.296+i*.026),(.098,.009,.015),'Ruby')
+    for x in [-.035,0,.035]:
+        disk((x,-2.547,.315),.004,.004,M,8,'y')
+
+def cockpit():
+    # Driver's shoulders lie forward of the wheelbase centre. The open
+    # footbox continues up into the narrow nose between the suspension.
+    joint('Exterior')
+    ell((0,.408,.333),(.288,.511,.078),B,power=.61)
+    for s in both:
+        tube([(s*.208,-.072,.543,.054),(s*.237,.158,.532,.051),
+              (s*.219,.417,.512,.04),(s*.201,.727,.491,.038),
+              (s*.142,.838,.504,.031)],0,'Alcantara',14,5)
+    joint('Interior')
+    block((0,.425,.102),(.427,1.018,.045),B,b=.017)
+    block((0,.895,.49),(.418,.103,.246),C,b=.026,k=5)
+    for s in both:
+        tube([(s*.227,-.07,.53),(s*.264,.166,.497),(s*.248,.509,.478),
+              (s*.203,.842,.475)],.064,'Alcantara',16,6)
+        tube([(s*.198,.197,.54),(s*.208,.481,.522),(s*.177,.765,.531)],.018,C,14,7)
+        tube([(s*.207,.799,.579),(s*.175,.867,.586),
+              (s*.039,.898,.602)],.008,Y,8,5)
+    use('Coachwork')
+    for s in both:
+        # Rigid outer cell and a rolled lip around the opening. Flush
+        # inserts meet the floor instead of floating outside the seat.
+        knots=[(-.064,.234,.659),(.11,.29,.633),(.389,.301,.607),
+               (.635,.287,.608),(.775,.239,.609),(.877,.159,.622),
+               (.912,.084,.618)]
+        sections=[]
+        for y,w,z in spline(knots,5):
+            sections.append([(x*s,y,h) for x,h in [
+              (w-.119,.168),(w-.124,.393),(w-.061,z-.115),(w-.062,z-.032),
+              (w-.047,z-.006),(w-.012,z+.003),(w+.002,z-.015),(w+.005,z-.114),
+              (w+.024,.308),(w,.194)]])
+        grid(sections,L,True,True,s<0)
+        rail=spline([(s*(x-.036),y,z+.001) for y,x,z in knots],5)
+        tube(rail,.019,C,14)
+        for x,y,z in rail[7:25:3]:
+            disk((x,y,z+.018),.006,.003,M,10,'z')
+            disk((x,y,z+.02),.002,.0012,B,7,'z')
+    left=[(-.226,-.065,.651),(-.265,-.022,.74),(-.286,.086,.874),
+          (-.299,.278,.936),(-.287,.466,.96),(-.228,.652,.963),
+          (-.117,.795,.953),(-.051,.859,.945)]
+    halo=left+[(0,.874,.943)]+[(-x,y,z) for x,y,z in left[::-1]]
+    tube(halo,.027,C,24,8)
+    tube([(x,y,z+.028) for x,y,z in halo[1:-1]],.004,L,11,8)
+    for s in both:
+        tube([(s*.266,.049,.866),(s*.282,.228,.943),(s*.271,.478,.976),
+              (s*.185,.733,.971)],.0056,Y,10,8)
+    joint('HaloPost')
+    tube([(0,.866,.578,.027),(0,.855,.676,.0135),
+          (0,.866,.856,.014),(0,.873,.944,.031)],.017,C,20,7,aspect=.79)
+    skin([(.792,0,.609,.017,.013),(.857,0,.637,.035,.021),
+          (.909,0,.632,.017,.011)],C,18,5,.64)
+    for s in both:
+        disk((s*.024,.846,.65),.005,.004,M,10,'z')
+    use('Coachwork')

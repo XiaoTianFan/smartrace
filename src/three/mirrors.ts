@@ -7,7 +7,7 @@ export function mountMirrors(body:T.Group){
   const camera=new T.PerspectiveCamera(29,448/128,.45,300);
   const reverse=new T.Quaternion().setFromEuler(new T.Euler(-.082,Math.PI,0,'YXZ'));
   const material=new T.MeshBasicMaterial({map:feed.texture,side:T.DoubleSide,color:0xc0cfd8});
-  const originals=new Set<T.Material>();
+  const panes=new Map<T.Mesh,T.Material>();
   body.traverse(obj=>{
     if(!(obj instanceof T.Mesh)||obj.material.name!=='Mirror')return;
     const p=obj.geometry.attributes.position,uv=new Float32Array(p.count*2);
@@ -26,12 +26,19 @@ export function mountMirrors(body:T.Group){
       uv[i*2+1]=.05+.90*(y-bottom)/(top-bottom||1);
     }
     obj.geometry.setAttribute('uv',new T.BufferAttribute(uv,2));
-    originals.add(obj.material);obj.material=material;
+    panes.set(obj,obj.material);
   });
-  originals.forEach(m=>m.dispose());
   const y=new T.Vector3(0,1,0);
-  let last=-Infinity;
+  let last=-Infinity,active=false;
   return {
+    // In chase and orbit the screen is seen from an entirely different
+    // angle. Restore the physical glass instead of showing a stale feed.
+    setDriver(driver:boolean){
+      if(driver===active)return;
+      active=driver;
+      last=-Infinity;
+      panes.forEach((original,mesh)=>mesh.material=driver?material:original);
+    },
     render(renderer:T.WebGLRenderer,scene:T.Scene,playing:boolean){
       const now=performance.now();
       if(playing&&now-last<65)return;
@@ -50,7 +57,11 @@ export function mountMirrors(body:T.Group){
         renderer.setRenderTarget(old);renderer.shadowMap.autoUpdate=auto;body.visible=visible;
       }
     },
-    dispose(){feed.dispose()}
+    dispose(){
+      panes.forEach((original,mesh)=>mesh.material=original);
+      material.dispose();
+      feed.dispose();
+    }
   };
 }
 export type Mirrors=ReturnType<typeof mountMirrors>;

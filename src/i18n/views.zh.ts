@@ -164,5 +164,7 @@ export const viewZh:Record<string,string>={
   'Orbit':'环视','Orbit camera':'环视镜头','Inspect the car from any angle':'从不同角度查看赛车',
   'Drag or use the arrow keys to rotate the camera':'拖动或使用方向键旋转镜头',
   'Reset orbit camera':'复位环视镜头',
+  'Inspection angle':'车身观察角度','Free orbit':'自由环视','Front ¾':'前侧视图',
+  'Front view':'正面','Side view':'侧面','Rear view':'背面','Top view':'俯视',
   'The 3D view could not load.':'三维视图加载失败。',
 };

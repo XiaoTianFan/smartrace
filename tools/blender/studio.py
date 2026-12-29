@@ -125,11 +125,20 @@ def finish_stage():
     add_light('Starboard / strip',(3.4,-.86,1.36),(0,0,.66),255,(4.2,.34),(.58,.72,1))
     add_light('Tail / strip',(.53,-3.36,2.36),(0,-.07,.71),730,(4.4,.51),(1,.91,.74))
     add_light('Top / fill',(0,0,6.6),(0,.1,.76),360,(2.9,5.1),(1,1,1))
-    center=(0,.07,.52 if name=='aeroFormula' else .72)
-    main=camera('A   Front 3-4',(4.59,6.,2.78),center,48)
-    camera('B   Side profile',(9,.001,1.01),center,52)
-    camera('C   Rear 3-4',(-5.1,-5.8,2.3),center,48)
-    camera('D   Overhead',(.001,.001,9.2),center,33)
+    center,length={
+        'aeroFormula':((0,.216,.571),5.562),
+        'touringRWD':((0,-.0875,.619),4.746),
+        'momentumFWD':((0,.07,.72),4.54)
+    }[name]
+    distance=length/4.8
+    main=camera('A   Front 3-4',(4.64*distance,6.2*distance,2.75),center,48)
+    camera('C   Rear 3-4',(-5.26*distance,-6.08*distance,2.33),center,48)
+    for label,axis,angle in [('B   Side profile',(9,0,0),(math.pi/2,0,math.pi/2)),
+                             ('D   Overhead',(0,0,9),(0,0,math.pi/2))]:
+        ortho=camera(label,Vector(center)+Vector(axis),center,50)
+        ortho.rotation_euler=angle
+        ortho.data.type='ORTHO'
+        ortho.data.ortho_scale=length*1.116
     origin=(eye[0],-eye[2],eye[1])
     driver=camera('E   Cockpit',origin,(origin[0],origin[1]+18,origin[2]-3.36),16.75)
     scene.camera=main

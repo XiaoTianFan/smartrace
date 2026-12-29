@@ -18,20 +18,23 @@ export function driveCamera(camera: PerspectiveCamera) {
       lens: number, motion: boolean, software = false, orbit?: InspectionView, lap?: LapResult) => {
     camera.up.copy(pose.up);
     if (orbit) {
-      const h = Math.max(.5,car.driverEye.y-.48);
-      const r = 6.14, flat = r * Math.cos(orbit.elevation);
-      camera.position.set(flat*Math.sin(orbit.azimuth), h + r*Math.sin(orbit.elevation), flat*Math.cos(orbit.azimuth))
+      const {min,max}=car.bounds??fallbackBounds;
+      const h = Math.max(.47,(max.y+min.y)*.46);
+      // A longer working distance keeps the near and far axles in
+      // proportion. Centre on the body overhangs as well as the wheelbase.
+      const centerZ=(min.z+max.z)*.5;
+      const r = Math.max(8.9,(max.z-min.z)*2.07), flat=r*Math.cos(orbit.elevation);
+      camera.position.set(flat*Math.sin(orbit.azimuth),h+r*Math.sin(orbit.elevation),centerZ+flat*Math.cos(orbit.azimuth))
         .applyQuaternion(pose.quaternion).add(pose.position);
-      target.copy(pose.position).addScaledVector(pose.up,h);
+      target.set(0,h,centerZ).applyQuaternion(pose.quaternion).add(pose.position);
       camera.lookAt(target);
       // Fit the projected hull on both axes, including the near bumper when
       // looking down from behind. Zooming in intentionally crops the frame.
-      const {min,max}=car.bounds??fallbackBounds;
       const sa=Math.sin(orbit.azimuth),ca=Math.cos(orbit.azimuth);
       const se=Math.sin(orbit.elevation),ce=Math.cos(orbit.elevation);
-      let tangent=.344, nearest=r;
+      let tangent=.103, nearest=r;
       for(let i=0;i<8;i++){
-        const x=i&1?min.x:max.x, y=(i&2?min.y:max.y)-h, z=i&4?min.z:max.z;
+        const x=i&1?min.x:max.x, y=(i&2?min.y:max.y)-h, z=(i&4?min.z:max.z)-centerZ;
         const along=sa*x+ca*z;
         const depth=Math.max(.2,r-ce*along-se*y);
         const vertical=Math.abs(ce*y-se*along);

@@ -16,7 +16,7 @@ Each layout opens looking down the start straight. Look in **05 Cameras** for an
 
 ## Reproduce the editable geometry
 
-The reference environment uses Linux, Node 24, Blender 4.3.2, a C++17 compiler with OpenMP, Embree 4 headers and runtime, libwebp, Liberation Sans Bold Italic, NumPy and SciPy. The system Blender must be able to import both Python packages. On Debian with a matching Blender package, install `blender python3-numpy python3-scipy fonts-liberation libembree-dev libwebp7 g++`. If you use another Blender distribution, supply the Python dependencies in that distribution's Python environment. The bake helper links to the Linux Embree 4 soname.
+The reference environment uses Linux, Node 24, Blender 4.3.2, a C++17 compiler with OpenMP, Embree 4 headers and runtime, libwebp, Liberation Sans Bold Italic, NumPy and SciPy. The system Blender must be able to import both Python packages. On Debian with a matching Blender package, install `blender python3-numpy python3-scipy python3-gdal curl fonts-liberation libembree-dev libwebp7 g++`. If you use another Blender distribution, supply the Python dependencies in that distribution's Python environment. The bake helper links to the Linux Embree 4 soname.
 
 ```sh
 npm ci
@@ -27,6 +27,8 @@ blender -t 3 -b --python-exit-code 2 -P tools/blender/terrace.py
 blender -t 3 -b --python-exit-code 2 -P tools/blender/fronds.py
 blender -t 3 -b --python-exit-code 2 -P tools/blender/safety.py
 python3 tools/circuits/texture_fields.py
+/usr/bin/python3 tools/circuits/elevation.py
+/usr/bin/python3 tools/circuits/landcover.py
 SAVE_BLEND=1 tools/circuits/build.sh
 OPENBLAS_NUM_THREADS=1 blender -t 1 -b --python-exit-code 2 -P tools/circuits/sections.py
 OPENBLAS_NUM_THREADS=1 blender -t 2 -b --python-exit-code 2 -P tools/circuits/sun.py
@@ -35,13 +37,17 @@ npm run audit:assets
 npm run audit:clearance
 ```
 
+The two GDAL steps require network access on the first run and cache the rasters under `qa/relief`. They accept an optional list of eligible layout IDs. For example, pass `cota-gp` to each command before an Austin-only rebuild. [Elevation tile hashes](circuits/elevation-sources.json) and [WorldCover crop hashes](circuits/landcover-sources.json) pin the source data. Leave the manifests intact unless deliberately updating the inputs. The digital surface model has a 30 m sampling grid. [relief.py](circuits/relief.py) joins a simplified mesh to the near-field scenery, outside the road, and derives one 1536 × 1536 WebP for each eligible venue. Indianapolis and Yas Marina keep local scenery. See the [attribution](../src/data/NOTICE.md).
+
 [sections.py](circuits/sections.py) rebuilds the [cross sections](../docs/reference/sections.csv) and [per-layout tables](../docs/reference/sections) without exporting new assets. To run it separately, create the station guides first with `mkdir -p qa/guides && node --import tsx tools/circuits/guides.ts`. The script checks that every band is nonnegative and the five bands sum to the edge distance over each full layout.
 
 The CSV covers the left and right sides in the forward direction. Each record has a target station and the nearest mesh sample. Band widths use lateral coordinates in metres before vertex quantization. `edge_to_end_m` measures from the edge of the driving surface to the outside of the verge. `pit_blend` goes from 0 on normal sections to 1 across the pit area. `crest_mm` gives the height of the raised kerb ridge above the local pavement plane. Hex values describe the sampled base paints before weathering, outer teeth and lighting. The mesh and solver have different purposes. Changes to surface bands alone have no effect on lap time.
 
 To edit one item, pass its ID, for example `tools/blender/build.sh aeroFormula` or `SAVE_BLEND=1 tools/circuits/build.sh spa-francorchamps-gp`. The first run refreshes the station guides for all layouts. Use `GUIDES=keep` only when those guides and the underlying geometry and dynamics have not changed. Set `DRAFT=1` to skip the offline ray bake during modeling. Rebuild the final files without that flag. Set `PROOF=1` for optional car angles in `qa/render`.
 
-* [cars.py](blender/cars.py), [saloon.py](blender/saloon.py), [chassis.py](blender/chassis.py) [glazing.py](blender/glazing.py), [driver.py](blender/driver.py) and [livery.py](blender/livery.py) define the surfaces, functional pivots, labels and projected livery. The driver camera reads the eye point from the `Frame` empty. Keep the named transforms and paint materials intact when editing the Blender files.
+* [cars.py](blender/cars.py) defines the measured visual hard points. [formula.py](blender/formula.py), [grandtourer.py](blender/grandtourer.py) and [saloon.py](blender/saloon.py) use them to build the bodies. [chassis.py](blender/chassis.py), [glazing.py](blender/glazing.py), [driver.py](blender/driver.py) and [livery.py](blender/livery.py) provide surface tools, glass, working pivots, labels and paint. The driver camera reads the eye point from the `Frame` empty. Keep the named transforms and paint materials intact when editing the Blender files.
+* Run `blender -b models/aeroFormula.blend --python-exit-code 2 -P tools/blender/profile.py` for a true side view. Use `PROFILE_WIDTH=1280 PROFILE_SAMPLES=16 PROFILE_DENOISE=1` with a Blender build that includes OpenImageDenoise to match the [studio comparisons](../docs/reference/coachwork.md). The [dimension tests](../tests/vehicle-reference.test.ts) run before building the web app.
+* [pack.mjs](blender/pack.mjs) stores neutral baked occlusion as a single normalized component when the source channels agree. The [web loader](../src/three/vehicleAsset.ts) restores the RGB vertex attribute once per unique geometry. Repeating textiles use 512 integer steps per repeat. The same scale is stored on the frame and restored on the textures. The tyre and instrument UVs use separate coordinates.
 * [aero.py](blender/aero.py) models the airbox, front and rear wing sections and their slot gaps. [cabin.py](blender/cabin.py) defines the dashboard, door trim and pillar mounts for the closed cars. [tread.py](blender/tread.py) bakes the rolling tyre atlas for albedo, roughness and relief. The Blender sources pack the atlas and the site reuses one version across all three cars. Regenerate the atlas only when changing the rubber surface itself.
 * [footwell.py](blender/footwell.py) defines the recessed tub, column attachments, seat liner, lap belts and fitted suit. The suit belongs to the driver's interior. Test changes at full lock with `node --import tsx --test tests/blender-car.test.ts tests/hand-motion.test.ts`. The tests sample the actual compressed meshes with the grip morphs enabled.
 * For the GT and hatch, [laminate.py](blender/laminate.py) renders the dashboard reflected in the original curved glass. It uses the Blender driver's eye and a 36 mm sensor with an 11.25 mm lens. The [runtime material](../src/three/windscreen.ts) uses the same projection. After editing a glass surface, driver eye or dashboard, rebuild that car. To refresh just its reflection run `blender -t 3 -b models/touringRWD.blend --python-exit-code 2 -P tools/blender/laminate.py`. The script exits without saving the temporary lighting setup.

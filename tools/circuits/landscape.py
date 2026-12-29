@@ -7,7 +7,9 @@ from road import smooth
 
 def landscape(c):
     a=c.a;id=c.id;r=c.rng
-    lo=c.xy.min(0)-856;hi=c.xy.max(0)+856
+    registered=not c.name.startswith(('indy-','yas-marina'))
+    padding=426 if registered else 856
+    lo=c.xy.min(0)-padding;hi=c.xy.max(0)+padding
     # Adaptive resolution. The pace of falloff varies for the airfields,
     # the Ardennes, the Laurentians and the Alpine valley.
     step=23. if a.hills>30 else 31.
@@ -22,6 +24,9 @@ def landscape(c):
     ridge=(.65+.14*np.sin(x*.013+y*.007)+.12*np.cos(y*.019-x*.003)+.095*np.sin(x*.035+y*.017)+.032*np.cos(x*.055-y*.048))
     fade=smooth((behind-42)/346)
     z=w-1.25+fade*a.hills*ridge*.84
+    if registered:
+        from relief import terrain
+        z,distant,cover=terrain(c,x,y,w-1.25,behind)
     near=cKDTree(c.xy[::3])
     dist,k=near.query(xy,k=15)
     # Hold every grid corner under the lowest nearby piece of road, including
@@ -31,13 +36,13 @@ def landscape(c):
     z=gaussian_filter(z,.49)
     z=np.where(behind<37,np.minimum(z,np.minimum(low,z0-1.4)),z)
     vertices=np.stack([x,y,z],2)
+    if registered:distant(vertices)
     tile=np.stack([vertices[:-1,:-1],vertices[:-1,1:],vertices[1:,1:],vertices[1:,:-1]],axis=2).reshape(-1,4,3)
     shade=rgb({'cool':'76cc89','meadow':'99d778','parched':'f3ddac','desert':'e9e1ce'}[a.turf])
     tint=shade*(.92+.077*np.sin(x*.032)+.046*np.cos(y*.053))[:,:,None]
-    if a.hills>=80:
-        forest=rgb('638683')
-        m=np.minimum(1,fade*2.1)[:,:,None]
-        tint=tint*(1-m)+forest*(.76+.22*ridge[:,:,None])*m
+    if registered:
+        m=smooth((behind-25)/94)[:,:,None]
+        tint=tint*(1-m)+np.clip(cover*np.array([2.5,2.12,2.46]),.08,1)*m
     color=np.stack([tint[:-1,:-1],tint[:-1,1:],tint[1:,1:],tint[1:,:-1]],axis=2).reshape(-1,4,3)
     c.builder.add('Ground',tile,color,tile[:,:,:2]/21.)
     # Scatter behind the barrier on both sides. Test the closest road section

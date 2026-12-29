@@ -1,0 +1,276 @@
+"""Front-engine GT. A 2,630 mm wheelbase fixes all horizontal hard points.
+Y points forward. The long front clip terminates at the *front* of the
+bumper, not at the leading edge of the splitter. See reference/coachwork.md.
+"""
+from bisect import bisect_left
+from functools import lru_cache
+gtNose=2.212
+gtTail=-2.339
+gtSill=.092
+gtFront= .402
+gtRear=-1.804
+
+# Y, semibeam, centre crown, shoulder peak, outer shoulder, side crease.
+# Sections follow the long front fenders and the shoulder over the rear axle.
+gtLines=[
+    (-2.339,.911,.781,.762,.723,.681),
+    (-2.277,.916,.829,.785,.746,.687),
+    (-2.163,.92,.838,.811,.775,.703),
+    (-1.997,.942,.843,.85,.803,.714),
+    (-1.807,.974,.851,.879,.831,.73),
+    (-1.531,1.005,.855,.892,.848,.733),
+    (-1.315,1.014,.852,.898,.847,.74),
+    (-1.031,1.000,.847,.899,.832,.747),
+    (-.839,.964,.846,.894,.819,.748),
+    (-.648,.94,.842,.889,.805,.748),
+    (-.385,.92,.84,.879,.798,.744),
+    (.006,.913,.836,.867,.789,.734),
+    (.28,.923,.838,.86,.784,.724),
+    (.402,.932,.837,.856,.781,.722),
+    (.705,.969,.809,.85,.782,.707),
+    (.927,1.000,.792,.838,.779,.699),
+    (1.144,1.015,.776,.829,.773,.691),
+    (1.315,1.02,.762,.822,.762,.684),
+    (1.47,1.019,.75,.816,.749,.68),
+    (1.624,1.016,.735,.807,.725,.668),
+    (1.76,1.009,.719,.799,.709,.652),
+    (1.884,.996,.707,.794,.694,.64),
+    (2.039,.986,.682,.783,.686,.613),
+    (2.132,.983,.636,.757,.662,.596),
+    (2.212,.982,.582,.697,.581,.553)
+]
+# Densify each authored interval, preserving the exact stations.
+gtLoft=spline(gtLines,10)
+gtSteps=[p[0] for p in gtLoft]
+@lru_cache(maxsize=3072)
+def gtSection(y):
+    i=max(1,min(len(gtSteps)-1,bisect_left(gtSteps,y)))
+    a,b=gtLoft[i-1:i+1]
+    return tuple(mix(x,z,remap(y,a[0],b[0])) for x,z in zip(a[1:],b[1:]))
+
+def gtSweep(x,y,z):
+    t=abs(x)
+    # Wrap the front and rear corners in plan. Fade to zero before the
+    # wheel centres so that the arch lips remain concentric with the hubs.
+    if y>1.726:
+        bend=(.161*smooth(remap(z,.421,.783))+.047*smooth(remap(z,.357,.103)))*(1-.874*t**12)
+        return y-(.128*t**2+.093*t**5+.192*t**12+bend)*remap(y,1.726,gtNose)
+    if y< -1.758:
+        bend=.071*smooth(remap(z,.536,.79))+.09*smooth(remap(z,.419,.097))
+        return y+(.175*t*t+.121*t**6+.284*t**12+bend)*remap(y,-1.758,gtTail)
+    return y
+
+def gtHeight(u,y):
+    _,c,h,outer,_=gtSection(y)
+    a=abs(u)
+    # The hood dips inboard of each front fender and levels into the cowl.
+    nose=smooth(remap(y,.385,1.25))
+    z=mix(c-.015*a*a,h,smooth(remap(a,.512,.856)))
+    z-=nose*(.024*exp(-((a-.585)/.139)**2)+.012*exp(-((a-.725)/.069)**2))
+    z-=.009*nose*exp(-((a-.455)/.025)**2)
+    z=mix(z,outer,1-sqrt(max(0,1-remap(a,.876,1)**2)))
+    # Central duct in the bonnet. Its rounded trailing ramp opens towards
+    # the driver, with raised rims along the exit.
+    duct=smooth(remap(y,1.006,1.214))*smooth(remap(y,1.871,1.81))
+    z-=.035*duct*(1-smooth(remap(a,.267,.36)))
+    return z
+
+def gtDeck(u,y,z=0):
+    x=u*gtSection(y)[0]
+    height=gtHeight(u,y)
+    return V((x,gtSweep(x,y,height),height+z))
+
+def gtArch(y):
+    front=y>0
+    centre,r,clear=(A,R,.389) if front else (-A,rearR,.402)
+    d=abs(y-centre)
+    if d<=clear:
+        return r+sqrt(max(0,clear*clear-d*d))
+    return mix(r,gtSill,smooth(remap(d,clear,clear+.027)))
+
+def gtFlank(y,z):
+    w0,_,_,edge,crease=gtSection(y)
+    r=smooth(remap(y,-1.854,-1.692))*smooth(remap(y,1.834,1.691))
+    door=smooth(remap(y,-.95,-.471))*smooth(remap(y,.952,.267))
+    # Radius at the arch, shoulder crease, deeply pressed door skin and
+    # the return beneath the air intake are independent shapes.
+    x=w0-.011*r*sin(pi*remap(z,gtArch(y),edge))
+    x-=.021*door*exp(-((z-crease+.025)/.067)**2)
+    x-=.051*door*exp(-((z-.481)/.174)**2)
+    x+=.009*door*exp(-((z-.333-.031*max(0,-y))/.024)**2)
+    t=smooth(remap(y,-.916,-.741))*smooth(remap(y,.843,.633))
+    x+=t*(.057*smooth(remap(z,.321,.266))-.061*exp(-((z-.204)/.058)**2))
+    # Triangular recess behind the front tyre. Rejoin the door .36 m aft.
+    edgeY=.778-.53*max(0,.673-z)-.041*max(0,.523-z)
+    t=smooth(remap(z,.323,.458))*smooth(remap(z,.71,.66))
+    undercut=smooth(remap(y,.202,.646))*smooth(remap(y,edgeY+.04,edgeY-.007))
+    x-=.139*undercut*t
+    return x
+
+def gtSide(s,y,z,offset=0):
+    x=gtFlank(y,z)
+    return V((s*(x+offset),gtSweep(x,y,z),z))
+
+def grandtourer():
+    gtPanels()
+    for s in both:
+        gtDoor(s)
+        gtHood(s)
+    gtMouth()
+    gtTailPanel()
+    gtCanopy()
+    gtMirrors()
+    closed_interior(gtFront)
+
+def gtPanels():
+    openings=[(A,.389),(-A,.402)]
+    rim=[a+clear*sin((i/23)*pi/2) for a,clear in openings for i in range(-23,24)]
+    # A sample on either side of the near-vertical ends of each arch.
+    rim.extend(a+sign*(clear+d) for a,clear in openings for sign in both for d in (.007,.014,.021,.027))
+    ys=sorted(set([round(y,6) for y in rim+[row[0] for row in gtLines]+[gtFront,gtRear]
+                   +[mix(gtTail,gtNose,i/106) for i in range(107)]+[mix(.466,.819,i/16) for i in range(17)]]))
+    active=[y for y in ys if y>gtFront-.0001]
+    for s in both:
+        # The portion under the glass has a separate interior with a cage
+        # and a seat, so the bonnet visible from the eye stops at the cowl.
+        us=[i/44 for i in range(45)]+[.867,.898,.938,.966,.986,.994,.999]
+        us.sort()
+        deck=[[gtDeck(s*u,y) for u in us] for y in ys]
+        surface=[]
+        for y in ys:
+            hi=gtSection(y)[3]
+            lo=gtArch(y)
+            surface.append([gtSide(s,y,mix(hi,lo,i/27)) for i in range(28)])
+            surface[-1][0]=gtDeck(s,y)
+        # Keep shared vertices at the fender crown. Separate normals here
+        # produced a hard horizontal fold above the wheel arches.
+        joint('Exterior')
+        grid([d[:-1]+f for d,f in zip(deck,surface)],L,reverse=s<0)
+        joint('Interior')
+        grid([d+f[1:3] for d,f in zip(deck,surface)][-len(active):],L,reverse=s<0)
+        joint('Exterior')
+        grid([[gtSide(s,y,gtArch(y),-.002),gtSide(s,y,gtArch(y)+.001,-.044)] for y in ys],
+             C,reverse=s<0)
+        for axle,clear in openings:
+            edge=[y for y in ys if abs(y-axle)<clear+.0271]
+            tube([gtSide(s,y,gtArch(y)+.002,-.001) for y in edge],.005,C,8)
+            # Inboard liners are deeper than the tread and stay clear at lock.
+            grid([[gtSide(s,y,gtArch(y)-.004,-.022),
+                   V((s*.699,y,gtArch(y)-.009)),V((s*.511,y,gtArch(y)-.021))] for y in edge],
+                   B,reverse=s>0)
+            grid([[V((s*.511,y,gtArch(y)-.021)),V((s*.511,y,.064))] for y in edge],
+                   B,reverse=s<0)
+        # Flat undertray and sill with separate upper and lower radii.
+        joint('Exterior')
+        rows=[]
+        for y,w0 in [(-.879,.988),(-.838,1.006),(-.467,.991),(.164,.994),(.726,1.014),(.888,1.009)]:
+            rows.append([(s*x,y,z) for x,z in [(w0-.164,.131),(w0-.027,.13),
+                        (w0-.012,.109),(w0,.082),(w0+.003,.058),(w0,.047),
+                        (w0-.018,.043),(w0-.318,.046)]])
+        grid(rows,L,True,True,s<0)
+        tube([(s*x,y,.053,.009) for y,x in [(-.886,.988),(-.832,1.008),
+              (-.46,.995),(.23,.995),(.768,1.014),(.895,1.006)]],0,C,9,6,aspect=.87)
+        tube([(s*x,y,.069) for y,x in [(-.875,.99),(-.826,1.004),
+              (-.45,.997),(.215,.999),(.749,1.012),(.879,1.006)]],.004,Y,8,6)
+        use('Coachwork')
+    block((0,-.073,.085),(1.334,4.212,.071),C,b=.029,k=4)
+    block((0,-.081,.14),(1.028,3.994,.167),B,b=.062,k=5)
+
+def gtDoor(s):
+    joint('Exterior')
+    # Door seam and the hidden pull handle below the rising beltline.
+    seam=[(.292,.855),(.332,.823),(.355,.747),(.358,.509),(.346,.393),(.309,.373),
+          (-.215,.39),(-.593,.435),(-.748,.495),(-.82,.629),(-.841,.785),(-.78,.881)]
+    def shell(y,z,d=.002):
+        shoulder=gtSection(y)[3]
+        if z<=shoulder:return gtSide(s,y,z,d)
+        lo=.855;hi=1
+        for j in range(9):
+            mid=(lo+hi)*.5
+            if gtHeight(mid,y)>z:lo=mid
+            else:hi=mid
+        return gtDeck(s*lo,y,d)
+    tube([shell(y,z) for y,z in spline(seam,8)],.0036,B,8)
+    def ellipse(y,z,r,h,d):
+        return [shell(y+r*cos(t*pi/20),z+h*sin(t*pi/20),d) for t in range(40)]
+    grid([ellipse(-.548,.769,.11*i/6,.031*i/6,.005) for i in range(1,7)],B,True,True,s>0)
+    tube([shell(y,z,.009) for y,z in [(-.63,.762),(-.584,.775),(-.497,.775),(-.459,.765)]],.0085,C,11,5)
+    tube([shell(y,z,.015) for y,z in [(-.596,.778),(-.511,.779),(-.472,.772)]],.0021,S,7,3)
+    # Air leaves behind the front arch. One dark recessed plane, a flared
+    # leading edge and three depth-separated horizontal fences.
+    rows=[]
+    for j in range(33):
+        t=j/32
+        z=.386+.298*t
+        y=.778-.53*(.673-z)-.041*max(0,.523-z)
+        length=.156+.124*t-.082*abs(2*t-1)**7
+        rows.append([gtSide(s,y-length*k/16,z,.009) for k in range(17)])
+    grid(rows,B,reverse=s<0)
+    tube([r[0] for r in rows],.0075,C,9)
+    for j in range(3):
+        r=rows[12+6*j]
+        tube([p+V((.008*s,0,.002)) for p in r],.0067,C,8,aspect=1.72)
+    # Sill slot, gills and oval exhaust outlet terminate ahead of the rear wheel.
+    def slot(y,z,d):return gtSide(s,y,z,d)
+    rows=[]
+    for j in range(15):
+        t=j/14
+        rows.append([slot(.543+.078*t-k*.692/28,.142+t*.103,.008) for k in range(29)])
+    grid(rows,C,reverse=s<0)
+    for i in range(5):
+        y=.548-.087*i
+        grid([[slot(y+.083*t-a,.14+.106*t,.015+.011*sin(pi*t)) for a in [0,.026]]
+              for t in (j/6 for j in range(7))],L,reverse=s<0)
+    def out(d,w,h):
+        return [slot(-.205+w*cos(i*pi/20),.197+h*sin(i*pi/20),d) for i in range(40)]
+    grid([out(.009,.087,.054),out(.038,.081,.048),out(.049,.076,.043)],C,True)
+    grid([out(.051,.076,.043),out(.062,.07,.042),out(.067,.061,.037)],'Brake',True)
+    grid([out(.066,.061,.037),out(.053,.057,.031),out(.051,.0001,.0001)],B,True)
+    # Rear brake scoop. A stepped throat stops short of the arch opening.
+    grid([[slot(-.804+.076*t+u*.142,.159+t*.126,.007+.012*sin(u*pi)) for u in (j/12 for j in range(13))]
+          for t in (j/8 for j in range(9))],C,reverse=s<0)
+    for z in [.205,.24]:
+        tube([slot(y,z,.021) for y in [-.745,-.717,-.676]],.005,B,7,4)
+
+def gtHood(s):
+    # The clip joint, vents and quarter-turn pin heads are also visible
+    # over the cockpit cowl in first person.
+    use('Coachwork')
+    path=[(.762,.419),(.735,.535),(.746,1.19),(.708,1.692),(.671,1.932),
+          (.593,2.017),(.497,2.044),(.263,2.052),(0,2.057)]
+    tube([gtDeck(s*u,y,.003) for u,y in spline(path,9)],.0021,B,8)
+    tube([gtDeck(s*u,y,.003) for u,y in spline([(.306,.906),(.334,1.232),
+          (.346,1.576),(.291,1.819),(.204,1.852),(.0,1.857)],8)],.0033,C,7)
+    grid([[gtDeck(s*u,1.72+.078*v,.004) for u in (j*.307/18 for j in range(19))]
+          for v in (i/9 for i in range(10))],B,reverse=s<0)
+    for i in range(3):
+        tube([gtDeck(s*.298*j/21,1.721+.027*i,.011) for j in range(22)],.004,C,7)
+    # The louvres follow the fender crown. They end before the headlamp.
+    louvres=[(.78,1.108),(.804,1.205),(.923,1.325),(.939,1.38),(.926,1.514),
+             (.906,1.578),(.789,1.497),(.77,1.329)]
+    outline=spline(louvres,5,True)[:-1]
+    grid([[gtDeck(s*mix(.842,u,i/8),mix(1.371,y,i/8),.005) for u,y in outline]
+          for i in range(1,9)],C,True,False,s<0)
+    for i in range(6):
+        y=1.222+.051*i
+        line=[gtDeck(s*(.782+.142*t),y+.076*t,.007+.012*sin(pi*t)) for t in (j/13 for j in range(14))]
+        tube(line,.0065,B,9,aspect=1.41)
+        tube([p+V((0,.005,.004)) for p in line],.0023,S,7)
+    for u,y in [(.57,1.758),(.65,.68)]:
+        p=gtDeck(s*u,y,.003)
+        disk(p,.026,.009,C,20,'z')
+        disk(p+V((0,0,.006)),.016,.005,S,17,'z')
+        rod(p+V((-.008,0,.009)),p+V((.008,0,.009)),.0023,B,6)
+
+def gtMirrors():
+    use('Coachwork')
+    for s in both:
+        tube([(s*.746,.335,.845,.025),(s*.815,.29,.866,.018),
+              (s*.861,.251,.901,.015),(s*.907,.243,.917,.021)],.018,C,12,4)
+        skin([(.168,s*.919,.939,.086,.04),(.18,s*.917,.94,.098,.047),
+              (.236,s*.919,.943,.097,.046),(.279,s*.914,.937,.081,.031),
+              (.304,s*.912,.93,.042,.013)],L,32,4,.61)
+        block((s*.916,.165,.939),(.187,.016,.076),B,b=.007,k=4)
+        block((s*.915,.151,.939),(.175,.007,.069),'Mirror',(0,0,-s*.084),b=.003,k=5)
+        tube([(s*.821,.206,.932),(s*.846,.28,.945),(s*.916,.302,.95),
+              (s*.992,.278,.931),(s*1.014,.201,.926)],.004,Y,8,4)

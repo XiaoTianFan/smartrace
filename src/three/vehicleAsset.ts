@@ -36,6 +36,22 @@ function contact(width:number,base:number){
   return shadow;
 }
 
+/** The vehicle baker only stores a single scalar for achromatic visibility.
+ * Restore the standard RGB attribute once per shared mesh. This keeps paint,
+ * glass, ghosts and every standard Three material on the same shader path. */
+function expandAmbient(geometry:T.BufferGeometry){
+  const ao=geometry.getAttribute('_ambient');
+  if(!ao)return false;
+  const color=new Uint8Array(3*ao.count);
+  for(let i=0;i<ao.count;i++){
+    const v=Math.round(ao.getX(i)*255);
+    color[i*3]=color[i*3+1]=color[i*3+2]=v;
+  }
+  geometry.setAttribute('color',new T.BufferAttribute(color,3,true));
+  geometry.deleteAttribute('_ambient');
+  return true;
+}
+
 /** Bind the named Blender rig. Only transforms, LED colors and the small LCD
  * change in playback. Animated parts share one immutable set of vertex buffers. */
 export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,refresh:()=>void=()=>{}):Promise<CarModel>{
@@ -50,7 +66,11 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     if(data.profile!==vehicle.id||!Array.isArray(data.eye)||!(data.radius>0))
       throw new Error('Wrong vehicle profile in glTF');
     group.name='vehicle-'+vehicle.id;
-    frame.scale.set(vehicle.widthM/data.width,1,(vehicle.wheelbaseM??data.wheelbase)/data.wheelbase);
+    // The point-mass study uses its own effective width and wheelbase.
+    // Stretching a whole shell to those values also deforms every tyre,
+    // wing, helmet and badge. Keep the Blender measurement frame intact.
+    const rearRadius=data.rearRadius??data.radius;
+    if(!(rearRadius>0))throw new Error('Invalid rear axle');
     const baseEye=new T.Vector3().fromArray(data.eye);
     const driverEye=baseEye.clone().multiply(frame.scale);
     const driverLook=new T.Vector3(driverEye.x,driverEye.y,driverEye.z-18);
@@ -76,6 +96,9 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     const right=new T.Vector3(),vertical=new T.Vector3(),basis=new T.Matrix4(),twist=new T.Quaternion();
     const finishes=new Map<string,T.MeshStandardMaterial>();
     const carbon=weave(),leather=weave(true),cloth=knit();
+    if(data.fabricRepeat>0){
+      for(const texture of [carbon,leather,cloth])texture.repeat.setScalar(data.fabricRepeat);
+    }
     let setShutter:ReturnType<typeof rubber>|undefined;
     group.updateMatrixWorld(true);
     const inverse=new T.Matrix4().copy(frame.matrixWorld).invert();
@@ -95,6 +118,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
       // travel. Only skip the wheel skins if a dedicated caster remains.
       if(o.parent?.name.startsWith('rear-')&&proxies.has(o.parent))rearDetail.push(o);
       const m:T.MeshStandardMaterial=o.material;
+      if(expandAmbient(o.geometry))m.vertexColors=true;
       if(o.parent?.name==='Interior'||o.parent?.name==='LapSuit')cockpitBounds(o);
       if(!linked.has(o.geometry)&&(o.parent?.name==='Coachwork'||o.parent?.name==='Interior'))
         driverRange(o,driverEye,()=>column.visible);
@@ -116,13 +140,22 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
           // Render each side in turn, with extra reflection at grazing incidence.
           // The driver view uses its own open sight line inside the roll cage.
           m.transparent=true;m.depthWrite=false;m.side=T.DoubleSide;
-          m.opacity=.52;m.metalness=.19;m.roughness=.14;m.envMapIntensity=1.37;
+          m.opacity=.59;m.metalness=.14;m.roughness=.096;
+          if(m instanceof T.MeshPhysicalMaterial){
+            m.clearcoat=1;
+            m.clearcoatRoughness=.058;
+          }
           m.onBeforeCompile=shader=>{
             shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
               float grazing = 1.0 - abs(dot(normalize(vViewPosition),normal));
-              diffuseColor.a = min(.97,diffuseColor.a + .42 * grazing*grazing);
+              diffuseColor.a = min(.975,diffuseColor.a + .41 * grazing*grazing);
+              outgoingLight += reflectedLight.indirectSpecular * (1.5 + 1.04 * grazing);
               #include <opaque_fragment>`);
           };
+        }else if(finish==='Ceramic'){
+          // The broad white sidewall markings have a chalked, matte finish.
+          m.roughness=.66;
+          m.metalness=.056;
         }else if(finish==='Mirror'){
           m.roughness=.21;
         }else if(finish==='Pin'||finish==='Flash'){
@@ -147,7 +180,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     column.updateMatrix();
     let showHalo=true;
     const car:CarModel={
-      group,bounds,mirrors,driverEye,driverLook,wheelRadiusM:data.radius,
+      group,bounds,mirrors,driverEye,driverLook,wheelRadiusM:data.radius,rearRadiusM:rearRadius,
       setPaint(paint,pattern){
         colors.forEach((m,i)=>m!.color.set(paint[i]));
         finishes.get('Cuff')!.color.set(paint[1]);
@@ -156,8 +189,10 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
       },
       setHalo(visible){showHalo=visible;if(halo)halo.visible=visible||exterior.visible},
       setPose(road,steer,roll,driver,transfer=true){
+        mirrors.setDriver(driver);
         for(const pivot of pivots)pivot.rotation.y=road;
-        for(const tire of tires)tire.rotation.x=-roll;
+        tires[0].rotation.x=tires[1].rotation.x=-roll;
+        tires[2].rotation.x=tires[3].rotation.x=-roll*(data.radius/rearRadius);
         if(exterior.visible===driver){
           exterior.visible=!driver;
           for(const mesh of rearDetail)mesh.visible=!driver;

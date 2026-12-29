@@ -44,7 +44,10 @@ export function createGhost(car:CarModel){
       group.quaternion.copy(poseAtFrame(lap,f).quaternion);
       material.opacity=.49*T.MathUtils.smoothstep(d2,5.76,32)*(1-T.MathUtils.smoothstep(d2,14400,22500));
       for(const p of pivots)p.rotation.y=T.MathUtils.degToRad(f.roadWheelDeg);
-      for(const w of wheels)w.rotation.x=-f.sM/car.wheelRadiusM;
+      for(const w of wheels){
+        const radius=w.name.startsWith('rear-')?(car.rearRadiusM??car.wheelRadiusM):car.wheelRadiusM;
+        w.rotation.x=-f.sM/radius;
+      }
     },
     dispose(){group.removeFromParent();material.dispose()}
   }

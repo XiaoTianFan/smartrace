@@ -3,27 +3,20 @@ X is across the car. Distances in the leg sections are measured forward from
 the eye point. All the trim in this section belongs to the driver camera.
 """
 
-def cell_recess(x,y,z):
-    # Lower the inboard upper surface of the tub inside the cockpit only.
-    if z < .425:return x,y,z
-    wall=smooth(remap(abs(x),.172,.247))
-    opening=smooth(remap(y,-.58,-.31))*(1-smooth(remap(y,.21,.342)))
-    return x,y,mix(z,.287,(1-wall)*opening)
-
 def footwell():
     joint('Interior')
     if F:
-        # Curved carbon liner, padded bolsters and bulkhead at the pedals.
+        # Composite liner and raised bulkhead follow the nose taper.
         for s in both:
-            edge=[(.191,.293),(.212,.338),(.229,.458),(.246,.598),(.259,.659)]
-            grid([[(s*(x+.023*cos(4*y)),y,h) for x,h in edge]
-                  for y in [-.485,-.30,-.16,-.02,.14,.28]],C,reverse=s<0)
-            tube([(s*.221,-.474,.47,.064),(s*.231,-.229,.464,.055),
-                  (s*.219,-.039,.491,.047),(s*.204,.225,.494,.038)],0,'Alcantara',16,4)
-        block((0,.265,.423),(.457,.121,.314),C,b=.023,k=4)
+            edge=[(.169,.139),(.206,.182),(.224,.253),(.231,.423),(.243,.543)]
+            grid([[(s*(x+.012*cos(4*y)),y,h) for x,h in edge]
+                  for y in [-.073,.154,.42,.67,.865,.954]],C,reverse=s<0)
+            tube([(s*.209,-.044,.367,.052),(s*.224,.242,.386,.047),
+                  (s*.213,.56,.351,.056),(s*.192,.893,.358,.035)],0,'Alcantara',16,4)
+        block((0,.994,.376),(.448,.099,.392),C,b=.022,k=4)
         for s in both:
-            tube([(s*.049,.201,.349),(s*.048,.199,.485),(s*.079,.195,.572)],.007,B,9,3)
-            rod((s*.045,.201,.462),(s*.045,.192,.462),.006,S,10)
+            tube([(s*.047,.941,.292),(s*.047,.936,.405),(s*.067,.936,.477)],.007,B,9,3)
+            rod((s*.048,.941,.407),(s*.048,.925,.407),.006,S,10)
     else:
         block((eyex,eyey+.198,steerz-.492),(.413,.677,.146),'Alcantara',b=.043,k=4)
     # The quick release sits on a telescopic shaft just ahead of the wheel.

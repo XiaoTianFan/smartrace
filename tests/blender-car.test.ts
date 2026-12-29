@@ -1,12 +1,12 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Box3,Matrix4,Mesh,Vector3} from 'three';
+import {Box3,Matrix4,Mesh,MeshBasicMaterial,Vector3} from 'three';
 import {vehicleProfiles} from '../src/model';
 import {loadVehicle} from '../src/three/vehicleAsset';
 
 const widths:Record<string,[number,number]>={
-  aeroFormula:[.302,.372],touringRWD:[.282,.282],momentumFWD:[.225,.225],
+  aeroFormula:[.305,.405],touringRWD:[.325,.325],momentumFWD:[.225,.225],
 };
 
 test('compressed tyre shells keep axle width, rolling radius and continuous tread UVs',async()=>{
@@ -37,15 +37,48 @@ test('compressed tyre shells keep axle width, rolling radius and continuous trea
       for(let j=0;j<position.count;j++)bounds.expandByPoint(point.fromBufferAttribute(position,j).applyMatrix4(transform));
       const size=bounds.getSize(point);
       assert.ok(Math.abs(size.x-width)<.001,profile.id+' '+axle+' width '+size.x);
-      assert.ok(Math.abs(size.y-2*car.wheelRadiusM)<.002);
-      assert.ok(Math.abs(size.z-2*car.wheelRadiusM)<.002);
+      const front=axle.startsWith('front');
+      const radius=front?car.wheelRadiusM:(car.rearRadiusM??car.wheelRadiusM);
+      assert.ok(Math.abs(size.y-2*radius)<.002);
+      assert.ok(Math.abs(size.z-2*radius)<.002);
       assert.ok(Math.abs(bounds.min.y)<.002,'tyre contact plane');
       const center=bounds.getCenter(point);
       assert.ok(Math.abs(Math.abs(center.z)-frame.userData.wheelbase/2)<.001);
-      assert.ok(Math.abs(Math.abs(center.x)+width/2+.012-frame.userData.width/2)<.001);
+      const axleWidth=frame.userData.axleWidths?.[front?0:1]??frame.userData.width-width-.024;
+      assert.ok(Math.abs(Math.abs(center.x)-axleWidth/2)<.001);
     });
     assert.equal(count,4);
     car.dispose();
+  }
+});
+
+test('only the cockpit consumes a live mirror feed and the Formula driver sees both mirrors',async()=>{
+  for(const profile of vehicleProfiles){
+    const data=readFileSync('public/drive/models/'+profile.id+'.glb');
+    const car=await loadVehicle(profile,Uint8Array.from(data).buffer);
+    try{
+      const pane=car.group.getObjectByName('Coachwork-Mirror') as Mesh;
+      for(const driver of [false,true,false,true]){
+        car.setPose(0,0,0,driver);
+        car.group.updateMatrixWorld(true);
+        assert.ok(!Array.isArray(pane.material));
+        if(driver){
+          assert.ok(pane.material instanceof MeshBasicMaterial&&pane.material.map?.isRenderTargetTexture);
+        }else assert.equal(pane.material.name,'Mirror');
+      }
+      if(profile.id!=='aeroFormula')continue;
+      const p=new Vector3(),vertices=pane.geometry.attributes.position;
+      const x=new Vector3(1,0,0),z=new Vector3(0,-3.36,-18).normalize();
+      const horizontal=Math.tan(59*Math.PI/360)*16/9;
+      let left=0,right=0;
+      for(let i=0;i<vertices.count;i++){
+        p.fromBufferAttribute(vertices,i).applyMatrix4(pane.matrixWorld).sub(car.driverEye);
+        const u=p.dot(x)/(p.dot(z)*horizontal);
+        if(u>-.99&&u<-.5)left++;
+        if(u<.99&&u>.5)right++;
+      }
+      assert.ok(Math.min(left,right)>vertices.count*.33,'mirrors outside the horizontal field of view');
+    }finally{car.dispose()}
   }
 });
 

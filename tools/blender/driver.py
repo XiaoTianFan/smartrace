@@ -6,7 +6,7 @@ Executed in the vehicle definition's coordinate system.
 
 def occupant():
     joint('Exterior')
-    cx=eyex;cy=eyey+(.062 if F else -.034);cz=eyez-(.076 if F else .031)
+    cx=eyex;cy=eyey-(.096 if F else .034);cz=eyez-(.032 if F else .031)
     def at(x,y,z): return (cx+x,cy+y,cz+z)
     # Center Z, longitudinal shift, half-width, longitudinal radius, power.
     shell=[

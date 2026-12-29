@@ -1,7 +1,33 @@
 import { MathUtils } from 'three';
 
-export const inspectionView = () => ({ azimuth: 2.37, elevation: .268, zoom: 1 });
-export type InspectionView = ReturnType<typeof inspectionView>;
+/** All angles are vehicle-relative so the silhouette stays put when the
+ * replay moves, turns around or seeks. Keep a small tilt at the poles. */
+const viewpoints = {
+  quarter: [2.25,.205],
+  front: [Math.PI,.074],
+  side: [-Math.PI/2,.055],
+  rear: [0,.088],
+  top: [-Math.PI/2,1.535],
+} as const;
+export type CarAngle=keyof typeof viewpoints;
+export type InspectionView={azimuth:number;elevation:number;zoom:number};
+export function inspectionView(name?:string|null):InspectionView{
+  const key=name&&Object.hasOwn(viewpoints,name)?name as CarAngle:'quarter';
+  const [azimuth,elevation]=viewpoints[key];
+  return {azimuth,elevation,zoom:1};
+}
+export function startingInspection(){
+  if(typeof window==='undefined')return inspectionView();
+  const query=new URLSearchParams(window.location?.search);
+  return inspectionView(query.get('view')==='orbit'?query.get('angle'):null);
+}
+export function inspectionAngle(view:InspectionView):CarAngle|'custom'{
+  for(const key of Object.keys(viewpoints) as CarAngle[]){
+    const [azimuth,elevation]=viewpoints[key];
+    if(view.azimuth===azimuth&&view.elevation===elevation)return key;
+  }
+  return 'custom';
+}
 
 export function rotateView(view: InspectionView, dx: number, dy: number) {
   view.azimuth = (view.azimuth - dx) % (2 * Math.PI);

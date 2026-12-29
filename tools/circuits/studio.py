@@ -39,7 +39,7 @@ groups={n:collection(n) for n in ['01  Track','02  Safety','03  Structures','04 
 def bucket(key):
     if key in ['Drive','Runoff','Enamel','Paint','Stones','Rubber']:return groups['01  Track']
     if key in ['Wire','Steel','Guard','Cushion','Concrete','TyreWall']:return groups['02  Safety']
-    if key in ['Pasture','Ground','Water','Fronds','Bark']:return groups['04  Landscape']
+    if key in ['Pasture','Ground','Water','Fronds','Bark','Relief']:return groups['04  Landscape']
     return groups['03  Structures']
 for ob in list(scene.objects):
     if ob.type!='MESH':continue
@@ -134,9 +134,10 @@ def material(mat):
     maps={'Drive':'clean_asphalt','Paint':'clean_asphalt','Concrete':'wall','Ground':grass,'Pasture':grass,
        'Stones':'stadium_limestone_gravel_floor','Runoff':'asphalt_pit_lane','Seats':'seating.png',
        'Fronds':'fronds','Crowd':'terrace','Foliage':master['tree'],
-       'Guard':'rail','TyreWall':'tyrestack','Cushion':'pads'}
+       'Guard':'rail','TyreWall':'tyrestack','Cushion':'pads','Bank':grass,
+       'Relief':'terrain/'+master['layout']}
     if name in maps:
-        t=photo(maps[name],80,flip=name not in ('Crowd','Foliage','Fronds','Guard','TyreWall','Cushion'))
+        t=photo(maps[name],80,flip=name not in ('Crowd','Foliage','Fronds','Guard','TyreWall','Cushion','Relief'))
         base=mul(base,t.outputs['Color'],-283,231)
         if name in ('Crowd','Foliage','Fronds'):
             link(t.outputs['Alpha'],inp['Alpha'])
@@ -212,7 +213,7 @@ def camera(name,origin,target,mm=21):
     data=b.data.cameras.new(name)
     data.lens=mm
     data.clip_start=.056
-    data.clip_end=6000
+    data.clip_end=22000
     ob=b.data.objects.new(name,data)
     groups['05  Cameras'].objects.link(ob)
     ob.location=origin
@@ -245,7 +246,7 @@ for screen in b.data.screens:
         if area.type=='VIEW_3D':
             space=area.spaces.active
             space.clip_start=.05
-            space.clip_end=6000
+            space.clip_end=22000
             space.shading.color_type='VERTEX'
             space.shading.light='STUDIO'
             space.shading.show_cavity=True

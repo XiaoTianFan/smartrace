@@ -4,6 +4,8 @@
 
 [Browse the 17 layouts by cockpit view](docs/circuit-index.md) and open each corner in either direction. The index includes chase and orbit views of other parts of each circuit.
 
+[Compare the car proportions](docs/reference/coachwork.md) with matched Blender side views and the dimensions measured on the replay meshes. Try the [Formula profile](https://smartrace.xiaotianfanx.com/?view=orbit&angle=side&track=cota-gp&car=aeroFormula&at=680) and [GT overhead](https://smartrace.xiaotianfanx.com/?view=orbit&angle=top&track=cota-gp&car=touringRWD&at=680).
+
 Smartplay is a persistent, bidirectional circuit study app. It combines reconstructed track geometry and elevation, editable racing lines, a deterministic vehicle model, synchronized map/3D playback and distance-aligned pedal traces.
 
 [![Austin from the Formula cockpit](public/austin-cockpit.jpg)](https://smartrace.xiaotianfanx.com/?view=driver&track=cota-gp&car=aeroFormula&at=680)

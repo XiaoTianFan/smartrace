@@ -300,7 +300,17 @@ class Circuit:
         else:paint=np.zeros(n,dtype=bool)
         c*=np.where((np.floor(s/8)%2)[:,None],1,.94)
         self.stripe(a,b,-.028,-.052,'Pasture',c,6.,~paint)
-        self.stripe(b,b+side*.73,-.052,-5.,'Bank',shade)
+        # Close the raised road with a bank, keeping the toe out of nearby
+        # sections. Give even a nearly vertical face a real metre-scale UV.
+        reach=np.maximum(.28,np.minimum(6.5,self.away[side]['limit']-np.abs(b)-.3))
+        toe=b+side*reach
+        depth=6+.53*reach
+        v=self.coord(b,-.052)
+        w=self.coord(toe,-depth)
+        along=self.s/self.L*round(self.L/6.4)
+        uv=quads(gridxy(along,0),gridxy(along,np.hypot(reach,depth)/6.4))
+        uv[-1,2:,0]=round(self.L/6.4)
+        self.builder.add('Bank',quads(v,w),c,uv)
 
     def barrier(self,side,x,pit,corner):
         a=self.a;s=self.s;n=self.n;shape=a.rails

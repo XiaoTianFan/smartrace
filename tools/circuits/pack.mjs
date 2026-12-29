@@ -23,7 +23,15 @@ for(const id of process.argv.slice(2)){
   await doc.transform(dedup(),quantize({pattern:/^(NORMAL|COLOR_0)$/,quantizeNormal:8,quantizeColor:8}),
     weld(),reorder({encoder:MeshoptEncoder,target:'size'}));
   instanceGroves(doc);
-  for (const mesh of doc.getRoot().listMeshes()) spatialIndex(mesh);
+  for (const mesh of doc.getRoot().listMeshes()) {
+    if(mesh.getName()==='Relief'){
+      for(const p of mesh.listPrimitives()){
+        const n=p.getAttribute('NORMAL');
+        p.setAttribute('NORMAL',null);
+        if(n&&n.listParents().length===1)n.dispose();
+      }
+    }else spatialIndex(mesh);
+  }
   doc.createExtension(EXTMeshoptCompression).setRequired(true)
     .setEncoderOptions({method:EXTMeshoptCompression.EncoderMethod.QUANTIZE});
   const output='public/drive/circuits/'+id+'.glb';

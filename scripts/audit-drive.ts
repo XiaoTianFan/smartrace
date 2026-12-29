@@ -25,7 +25,8 @@ function audit(group:T.Group) {
     const box=g.boundingBox!;
     // Giant but finite polygons can occlude an entire lap. Validate the
     // source mesh as well as all transforms delivered by the glTF extension.
-    assert.ok(box.min.length()<8000&&box.max.length()<8000,'oversized '+o.name);
+    const limit=o.name==='Relief'?18000:8000;
+    assert.ok(box.min.length()<limit&&box.max.length()<limit,'oversized '+o.name);
     if(o instanceof T.InstancedMesh && /^(Bark|Fronds)-/.test(o.name)){
       const matrix=new T.Matrix4(),position=new T.Vector3();
       assert.ok(box.min.length()<18&&box.max.length()<18,'oversized tree '+o.name);

@@ -71,7 +71,8 @@ test('detailed cars retain driver visibility, steering motion and batched geomet
     assert.equal(car.group.getObjectByName('Column')?.visible,false);
     assert.equal(car.group.getObjectByName('Exterior')?.visible,true);
     assert.equal(car.group.getObjectByName('front-left-steering')?.rotation.y,.23);
-    assert.equal(car.group.getObjectByName('rear-right-wheel')?.rotation.x,-45);
+    const angle=car.group.getObjectByName('rear-right-wheel')!.rotation.x;
+    assert.ok(Math.abs(angle*(car.rearRadiusM??car.wheelRadiusM)+45*car.wheelRadiusM)<1e-7);
     for(const side of ['left','right']){
       const skins=car.group.getObjectByName('rear-'+side+'-wheel')!.children.filter(o=>o.layers.test(camera.layers));
       assert.ok(skins.length>0&&skins.every(s=>s.visible));

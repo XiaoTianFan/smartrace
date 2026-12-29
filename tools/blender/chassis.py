@@ -194,7 +194,7 @@ def link_pairs(profile):
     # The single seater uses wider rear tyres. Sidewall type needs separate
     # left and right glyphs. The other wheel finishes can be mirrored.
     for axle in ('front','rear'):
-        masterAxle=axle if profile=='aeroFormula' else 'front'
+        masterAxle='front' if profile=='momentumFWD' else axle
         for side in ('left','right'):
             pivot=axle+'-'+side+'-wheel'
             for ob in nodes[pivot].children:

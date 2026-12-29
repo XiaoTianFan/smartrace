@@ -9,7 +9,7 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "optimize:tracks": "node --import tsx scripts/optimize-tracks.ts",
     "check:optimized": "node --import tsx scripts/optimize-tracks.ts --check",
-    "prebuild": "node --import tsx scripts/optimize-tracks.ts --jobs 3",
+    "prebuild": "node --import tsx --test tests/vehicle-reference.test.ts && node --import tsx scripts/optimize-tracks.ts --jobs 3",
     "summarize:optimized": "node --import tsx scripts/summarize-optimization.ts",
     "bake:replays": "node --import tsx scripts/bake-replays.ts",
     "audit:assets": "node --import tsx scripts/audit-drive.ts",

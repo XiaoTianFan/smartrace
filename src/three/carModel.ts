@@ -7,6 +7,7 @@ export interface CarModel {
   /** Local hull extent in metres. Excludes the contact shadow. */
   bounds?: THREE.Box3;
   wheelRadiusM: number;
+  rearRadiusM?: number;
   /** Driver camera and look-at point in the car's local coordinates. */
   driverEye: THREE.Vector3;
   driverLook: THREE.Vector3;

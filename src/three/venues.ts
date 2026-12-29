@@ -1,4 +1,5 @@
 import {groundLight} from './groundLight';
+import {landscapeFog,ridgeMaterial} from './relief';
 import {driveUrl} from '../lib/driveUrl';
 import * as T from 'three';
 import {tracks} from '../data';
@@ -76,7 +77,7 @@ function sceneryMaterial(key:string,texture:(key:string,linear?:boolean)=>T.Text
             roughnessFactor = clamp(roughnessFactor-.44*deposit+.14*aggregate+.26*uneven,.42,.91);`);
       };
       break;
-    case 'Pasture':case 'Ground':
+    case 'Pasture':case 'Ground':case 'Bank':
       m.map=texture(desert?'dry':'grass_ground');m.roughness=.96;break;
     case 'Stones':
       m.map=texture('stadium_limestone_gravel_floor');m.roughness=.96;break;
@@ -178,11 +179,34 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
       const key=o.name.split('-')[0];
       let mat=materials.get(key);
       if(!mat){
-        mat=sceneryMaterial(key,texture,meta.landscape==='desert');
+        if(key==='Relief'){
+          const cover=texture('terrain/'+track.id);
+          cover.flipY=false;cover.wrapS=cover.wrapT=T.ClampToEdgeWrapping;cover.anisotropy=1;
+          mat=ridgeMaterial(cover,meta.compositeExtentM);
+        }else mat=sceneryMaterial(key,texture,meta.landscape==='desert');
+        if(key==='Ground'&&meta.reliefStepM&&mat instanceof T.MeshStandardMaterial)landscapeFog(mat);
         if(mat instanceof T.MeshStandardMaterial&&['Drive','Ground','Pasture','Stones','Runoff','Paint'].includes(key))sun?.(mat);
         materials.set(key,mat);
       }
       replaced.add(o.material);o.material=mat;
+      if(key==='Relief'){
+        o.geometry.computeBoundingSphere();
+        o.frustumCulled=false;
+        o.renderOrder=5;
+        if(correct){
+          const p=o.geometry.attributes.position;
+          const delta=correct(0,0);
+          // At the shared edge use exactly the local road offset. Continue
+          // with a common datum in the surrounding hills away from the joins.
+          for(let i=0;i<p.count;i++){
+            const x=p.getX(i),y=-p.getZ(i);
+            const m=T.MathUtils.smoothstep(Math.max(Math.abs(x),Math.abs(y)),4500,6500);
+            p.setY(i,p.getY(i)+(m===1?delta:T.MathUtils.lerp(correct(x,y),delta,m)));
+          }
+          o.geometry.computeBoundingSphere();
+        }
+        return;
+      }
       if(key==='Drive')o.name='road';
       o.receiveShadow=!['Glass','Lamp','Wire'].includes(key);
       o.castShadow=['Facade','Fronds','Bark','Roof','Bridge','Steel','Glass','Tower','Cushion','Concrete','Guard','TyreWall'].includes(key);

@@ -16,6 +16,8 @@ export function requireDriveAssets(files:Record<string,string>,
     if(vehicleId==='touringRWD'||vehicleId==='momentumFWD')required.add('/drive/glass-'+vehicleId+'.webp');
     required.add('/drive/circuits/'+trackId+'.glb');
     required.add('/drive/light/'+trackId+'.webp');
+    if(!trackId.startsWith('indy-')&&!trackId.startsWith('yas-marina'))
+      required.add('/drive/terrain/'+trackId+'.webp');
     required.add('/drive/laps/'+[trackId,vehicleId,direction].join('.')+'.slp');
   }
   const missing=[...required].filter(url=>!files[url]);

@@ -24,7 +24,8 @@ renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.AgXToneMapping
 renderer.toneMappingExposure=1.29;renderer.shadowMap.enabled=process.env.SHADOW!=='0';renderer.shadowMap.type=T.PCFShadowMap;
 const track=tracks.find(t=>t.id===process.argv[2])!;
 const vehicle=vehicleProfiles.find(v=>v.id===process.argv[3])!;
-const [road,car]=await Promise.all([loadCircuit(track,()=>{},fs.readFileSync('public/drive/circuits/'+track.id+'.glb').buffer),loadVehicle(vehicle,fs.readFileSync('public/drive/models/'+vehicle.id+'.glb').buffer)]);
+const vehicleFolder=process.env.MODEL_FOLDER||'public/drive/models';
+const [road,car]=await Promise.all([loadCircuit(track,()=>{},fs.readFileSync('public/drive/circuits/'+track.id+'.glb').buffer),loadVehicle(vehicle,fs.readFileSync(vehicleFolder+'/'+vehicle.id+'.glb').buffer)]);
 car.setPaint?.(process.env.PAINT?.split(',') || stockPaint[vehicle.id],process.env.PATTERN || 'Sweep');
 if(process.env.HALO==='0')car.setHalo?.(false);
 const record=optimizationRecordFor(track,vehicle,process.env.REVERSE?'reverse':'forward')!;
@@ -46,7 +47,8 @@ if(process.env.TRACE_RESOURCES){
 const adjust=driveCamera(camera);
 const specs=process.argv.slice(4);
 const lenses = {
-  orbit:{}, profile:{azimuth:Math.PI/2, elevation:.116}, high:{azimuth:Math.PI+1.6,elevation:1.535},
+  orbit:{}, side:inspectionView('side'),front:inspectionView('front'),rear:inspectionView('rear'),over:inspectionView('top'),
+  profile:{azimuth:Math.PI/2, elevation:.116}, high:{azimuth:Math.PI+1.6,elevation:1.535},
   low:{azimuth:2.78,elevation:.055}, back:{azimuth:-.53,elevation:.23},
   zoom:{azimuth:-2.5,elevation:.33,zoom:2.28}, top:{azimuth:.01,elevation:1.535,zoom:.8},
 };
