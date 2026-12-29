@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, renameSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { defineConfig } from 'vite';
+import { compactTracks } from './scripts/pack-catalog';
 
 export default defineConfig(({ command }) => {
   // Serve each immutable model, probe, texture and lap from its own cache key.
@@ -34,15 +35,15 @@ export default defineConfig(({ command }) => {
       rollupOptions: {
         output: {
           manualChunks(id) {
-            if (id.endsWith('/src/data/tracks-grandprix.json')) return 'grand-prix';
-            if (id.endsWith('/src/data/tracks.json')) return 'indianapolis';
+            if (id.startsWith('\0smartplay-data/')) return id.split('/').pop();
+            if (id.endsWith('/src/lib/trackWire.ts')) return 'coordinates';
             if (id.endsWith('/src/data/optimized-setups.json')) return 'setups';
           },
         },
       },
     },
     define: { __DRIVE_FILES__: JSON.stringify(files) },
-    plugins: [{
+    plugins: [compactTracks(), {
       name: 'content-addressed-drive',
       apply: 'build',
       writeBundle(output) {

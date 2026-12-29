@@ -16,6 +16,14 @@ html=fetch('/').decode()
 assert 'Smartplay' in html
 entry=re.search(r'<script[^>]+src="(/assets/index-[^"]+\.js)"',html)[1]
 code=fetch(entry).decode()
+# Include every statically linked JS or CSS chunk. A stale entry can refer
+# to the right models while still running the wrong application version.
+imports = set(re.findall(r'href="(/assets/[^"]+\.(?:css|js))"', html))
+assert imports, 'No startup assets linked'
+for path in sorted(imports):
+    body=fetch(path)
+    assert body and not body.startswith(b'<!doctype'),path
+    print('Loaded',path,len(body),flush=True)
 urls=set(re.findall(r'/assets/[0-9a-f]{16}/drive/[a-zA-Z0-9._/-]+',code))
 required={}
 for f in sorted(Path('public/drive').rglob('*')):

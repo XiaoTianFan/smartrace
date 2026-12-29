@@ -36,6 +36,8 @@ The Vite production build needs Node and the root lockfile. No Blender, native g
 * Spatial index ranges keep geometry in one vertex buffer per mesh. The camera and the mirror pass choose their own visible ranges. Nearby offscreen occluders still cast shadows. Resolution scales during playback and restores detail on pause.
 * The 102 precomputed files contain the solved trajectory and speed columns for exact stock configurations. The loader checks the model, physical fingerprints, setup, length and integrated time. The live solver and reader share steering, tyre and pedal arithmetic. Custom physics, user elevation or edited lines use the live solver. Files missing or out of date also fall back to that solver.
 * A bounded cache reuses identical studies without changing the optimizer or exporting shared editable setup state.
+* On a 3D entry the renderer starts loading while React prepares the study. Resource hints name the selected car, circuit, light probe, sky and road surface. Map-only sessions skip these downloads.
+* The production build [packs regularly spaced coordinates](../scripts/pack-catalog.ts) into columns of integer differences. Each layout goes through an exact round trip with the [runtime decoder](../src/lib/trackWire.ts). A layout that fails the equality check ships in the original format. In one Vite build these catalog chunks fell from 440.49 kB to 121.85 kB gzipped, including the decoder. The downloadable source datasets are unchanged.
 
 ## Surface and light sources
 

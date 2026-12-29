@@ -1,3 +1,4 @@
+import { preloadDrive } from './lib/drivePreload';
 import { readReplayLink } from './lib/replayLink';
 import { stockLap, replayLaps } from './lib/replayLaps';
 import { memo, lazy, Suspense, use, startTransition, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
@@ -85,6 +86,7 @@ export default function App() {
   const active=session.setupsByDirection[session.activeDirection];
   const deferredSession=useDeferredValue(session);
   const candidateSetup=deferredSession.trackId===session.trackId&&deferredSession.vehicleId===session.vehicleId&&deferredSession.activeDirection===session.activeDirection?deferredSession.setupsByDirection[session.activeDirection].candidate:active.candidate;
+  useMemo(()=>preloadDrive(mainView,track.id,vehicle.id),[mainView,track.id,vehicle.id]);
   const baked=optimization && typeof window!=='undefined' && typeof window.fetch==='function'
     ? use(stockLap(track,vehicle,optimization)) : undefined;
   const solve=useMemo(()=>replayLaps(track,vehicle,baked),[track,vehicle,baked]);
