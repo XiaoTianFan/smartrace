@@ -55,7 +55,7 @@ function sceneryMaterial(key:string,texture:(key:string,linear?:boolean)=>T.Text
     case 'Drive':
       m.map=texture('clean_asphalt');
       m.normalMap=texture('clean_asphalt_normal',true);m.normalScale.set(.33,.33);
-      m.aoMap=texture('rubber.png',true);m.aoMap.channel=1;
+      m.aoMap=texture('rubber.png',true);m.aoMap.channel=1;m.aoMap.wrapS=T.ClampToEdgeWrapping;
       // Rubber deposits affect reflected sunlight as well as ambient light.
       // The second UV set follows the dry line, independently of study edits.
       m.roughness=.78;
@@ -87,7 +87,13 @@ function sceneryMaterial(key:string,texture:(key:string,linear?:boolean)=>T.Text
     case 'Wire':
       m.alphaMap=texture('mesh.png',true);m.alphaTest=.05;m.transparent=true;m.opacity=.70;m.depthWrite=false;m.forceSinglePass=true;
       m.metalness=.38;break;
-    case 'Steel':case 'Guard':
+    case 'Guard':case 'TyreWall':case 'Cushion':
+      m.map=texture(key==='Guard'?'rail':key==='TyreWall'?'tyrestack':'pads');
+      m.map.flipY=false;m.map.wrapT=T.ClampToEdgeWrapping;
+      if(key==='Guard'){m.metalness=.18;m.roughness=.57}
+      else if(key==='Cushion'){m.color.setScalar(1.46);m.roughness=.62}
+      break;
+    case 'Steel':
       m.metalness=.53;m.roughness=.46;break;
     case 'Glass':
       m.metalness=.62;m.roughness=.2;break;
@@ -160,7 +166,7 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
       replaced.add(o.material);o.material=mat;
       if(key==='Drive')o.name='road';
       o.receiveShadow=!['Glass','Lamp','Wire','Ground'].includes(key);
-      o.castShadow=['Facade','Fronds','Bark','Roof','Bridge','Steel','Glass','Tower','Cushion','Concrete','Guard'].includes(key);
+      o.castShadow=['Facade','Fronds','Bark','Roof','Bridge','Steel','Glass','Tower','Cushion','Concrete','Guard','TyreWall'].includes(key);
       if(o instanceof T.InstancedMesh){
         if(correct){
           // Move a planted tree as a rigid object. Its geometry is shared by

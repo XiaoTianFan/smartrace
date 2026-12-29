@@ -1,3 +1,4 @@
+import {ovalLift,ovalSlope} from '../lib/ovalBank';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import type { GeometrySample, LapFrame, LapResult, LapSample } from '../model';
 
@@ -33,15 +34,28 @@ export function poseAtFrame(lap: LapResult, frame: LapFrame): DrivePose {
   const progress = ((frame.progress % 1) + 1) % 1;
   const location = progress * n, index = Math.floor(location), fraction = location - index;
   const a = lap.samples[index], b = lap.samples[(index + 1) % n];
-  const horizontal = Math.cos(frame.gradeRad);
-  const forward = new Vector3(Math.cos(frame.headingRad) * horizontal, Math.sin(frame.gradeRad), -Math.sin(frame.headingRad) * horizontal).normalize();
+  const extra=frame.bankRad?0:ovalSlope(lap.trackId,frame.canonicalSM,lap.direction);
+  let grade=frame.gradeRad,height=frame.elevationM;
+  if(extra){
+    height-=extra*frame.lineOffsetM;
+    // Match the slope of the banked racing line through the entry and exit,
+    // including a car crossing from one side to the other at constant bank.
+    const slope=(i:number)=>{
+      const before=lap.samples[(i+n-1)%n],after=lap.samples[(i+1)%n];
+      return (ovalLift(lap.trackId,after,lap.direction)-ovalLift(lap.trackId,before,lap.direction))/
+        Math.max(.01,Math.hypot(after.x-before.x,after.y-before.y));
+    };
+    grade=Math.atan(Math.tan(grade)+slope(index)*(1-fraction)+slope(index+1)*fraction);
+  }
+  const horizontal = Math.cos(grade);
+  const forward = new Vector3(Math.cos(frame.headingRad) * horizontal, Math.sin(grade), -Math.sin(frame.headingRad) * horizontal).normalize();
   const right = new Vector3().crossVectors(forward, new Vector3(0, 1, 0)).normalize();
   // Road vertices retain the engine's plan-view width and −offset×sin(bank) height.
   // atan(sin(bank)) is consequently the rendered cross-slope, not an extra displacement.
   const bank = a.bankRad + (b.bankRad - a.bankRad) * fraction;
-  right.applyAxisAngle(forward, -Math.atan(Math.sin(bank))).normalize();
+  right.applyAxisAngle(forward, -Math.atan(Math.sin(bank)+extra)).normalize();
   const up = new Vector3().crossVectors(right, forward).normalize();
   const quaternion = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(right, up, forward.clone().negate()));
-  return { position: new Vector3(frame.x, frame.elevationM, -frame.y), quaternion, forward, right, up,
+  return { position: new Vector3(frame.x, height, -frame.y), quaternion, forward, right, up,
     headingRad: Math.atan2(-forward.z, forward.x) };
 }

@@ -59,4 +59,11 @@ for name in files(root/'models'/'circuits','trackId','circuits'):
     sources+=1
     count+=len(b.data.cameras)
     print('Validated',name,len(images),'images',len(b.data.cameras),'cameras',flush=True)
+b.ops.wm.open_mainfile(filepath=str(root/'models'/'scenery'/'Safety.blend'),load_ui=False)
+for key in ('rail','tyrestack','pads'):
+    camera=b.data.objects[key]
+    assert camera.type=='CAMERA' and camera.data.type=='ORTHO'
+    assert abs(camera.data.ortho_scale-4.08)<1e-5
+    assert (root/'public'/'drive'/(key+'.webp')).is_file()
+sources+=1
 print('Ready',sources,'sources,',count,'circuit cameras',flush=True)

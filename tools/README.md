@@ -21,6 +21,7 @@ blender -t 1 -b --python-exit-code 2 -P tools/blender/tread.py
 tools/blender/build.sh
 blender -t 3 -b --python-exit-code 2 -P tools/blender/terrace.py
 blender -t 3 -b --python-exit-code 2 -P tools/blender/fronds.py
+blender -t 3 -b --python-exit-code 2 -P tools/blender/safety.py
 python3 tools/circuits/texture_fields.py
 SAVE_BLEND=1 tools/circuits/build.sh
 blender -b --python-exit-code 2 -P tools/blender/check_scenes.py
@@ -40,6 +41,10 @@ To edit one item, pass its ID, for example `tools/blender/build.sh aeroFormula` 
 The [car stage](blender/studio.py) and [track stage](circuits/studio.py) run after exporting the geometry. Regeneration overwrites the selected generated sources. Save hand edits on a separate branch or copy before rebuilding. Run [the native review tool](../scripts/review) for images from the web geometry and shaders.
 
 ## Lighting and telemetry
+
+[safety.py](blender/safety.py) produces [Safety.blend](../models/scenery/Safety.blend) with three orthographic cameras. Its 4.08 m modules tile along the length of the barriers. [paddock.py](circuits/paddock.py) defines the pit terraces, projecting balconies, gallery roofs and other site-specific details. See [reference photographs](../docs/reference/paddocks.md).
+
+The [lighting profiles](../src/three/lighting.json) use degrees of azimuth east toward south and degrees of elevation above the horizon. They set direct sunlight, sky balance and fog. The Blender stage shares the sun direction, color, power and environment strength. The web renderer snaps the moving shadow in the light's local coordinates. When changing only the lighting of a layout, reopen its clean `qa/<layout>.blend` and rerun [studio.py](circuits/studio.py).
 
 The converted texture assets are included. To regenerate the two reflection probes, download the 1K HDR files named in [probes.mjs](circuits/probes.mjs) to `qa/ibl` and run the converter.
 

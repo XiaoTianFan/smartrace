@@ -91,13 +91,6 @@ def indy(c):
         q=Station(c,-194+23.2*j,side,'IndyFlags')
         q.box(14.24,0,4.4,.075,.075,8.87,WHITE,'Steel')
         q.panel([(14.24,0,8.87),(14.24,2.25,8.72),(14.24,2.25,7.3),(14.24,0,7.47)],['dc3830','204480','eeeeec'][j%3])
-    if c.name in ['indy-gp-historic','indy-f1-2000']:
-        # The actual solver reference is flat. Keep the modeled bank confined
-        # to the outside oval shoulder and never displace the telemetry path.
-        s=c.s;lo=3345 if c.name=='indy-f1-2000' else 3380
-        ramp=np.minimum(np.clip((s-lo)/43,0,1),np.clip((lo+405-s)/43,0,1))
-        x=c.away[1]['end']
-        c.stripe(c.edges[1]+.6,x,.002,.39*ramp,'Runoff','bbc1c2',5.4,ramp>.0)
 
 def tents(q,x,y,r=4.32):
     if not q.clear(x,y,2*r,2*r):return
@@ -110,9 +103,32 @@ def tents(q,x,y,r=4.32):
         q.rod(a,(a[0],a[1],-.78),.051,METAL)
 
 def laurentians(c):
+    # Open paddock with a freestanding starter's box, corner stairs,
+    # white tent on top and a separate slender service shaft.
+    q=Station(c,19,1,'QuebecTiming')
+    x=q.wall+.9
+    q.reserve(x+4,0,11.2)
+    q.box(x+8,-6.6,5.2,3.44,3.11,15.22,'e1e4e0','Tower')
+    for j in range(3):
+        z=j*3.31
+        q.box(x+4,0,z+1.14,8.01,15.1,2.82,'aeb6b3','Tower')
+        q.box(x+3.92,0,z+1.86,8.42,15.46,1.52,'506778','Glass')
+        q.box(x+3.52,0,z+2.76,10.35,16.36,.37,'f1f2ed','Roof')
+        for k in range(9):q.box(x-.31,1.91*(k-4),z+1.83,.17,.15,1.67,WHITE)
+        for d in [-8.23,8.23]:
+            top=z+2.95 if d>0 else z-.32
+            bot=z-.32 if d>0 else z+2.95
+            q.rod((x-1.17,d,bot),(x+3.82,d,top),.34,ROCK)
+            q.rod((x-1.17,d,bot+.98),(x+3.82,d,top+.98),.064,WHITE)
+    q.box(x-1.58,0,9.33,.39,14.46,.99,'e0bc32')
+    corners=[(x+3+4.72*a,5.91*b,12.13) for a,b in [(-1,-1),(-1,1),(1,1),(1,-1)]]
+    for j,v in enumerate(corners):
+        q.rod(v,(v[0],v[1],9.11),.091,WHITE)
+        q.panel([v,corners[(j+1)%4],(x+3,0,15.06),(x+3,0,15.06)],WHITE,'Roof')
     for s in range(-91,100,14):
         q=Station(c,s,1,'Quebec')
-        for x in (28,41):tents(q,x,0,5.76)
+        for x in (28,41):
+            if x!=28 or abs(s-19)>16:tents(q,x,0,5.76)
     for side in (-1,1):
         q=Station(c,3430,side,'QuebecFootbridge')
         for k in range(7):q.box(q.wall+1.5,.6*k,4.7-.5*k,2.1,.66,.5,'a19578')
@@ -378,9 +394,12 @@ def europe(c):
         q.sign('J A R A M A',(0,-2.18,10.49),2.27)
         q=Station(c,103,-1,'JaramaControl')
         q.box(34,0,6,7.33,8.47,17.6,'c6c7c4','Tower')
-        for i in range(2):
-            q.box(33,0,13.81+i*3.82,15.6,14.58,3.62,'1d2c35','Glass')
-            q.box(33,0,15.6+i*3.82,16.2,15.1,.44,WHITE)
+        for i in range(3):
+            z=13.81+i*3.82
+            q.box(33,0,z,15.6,14.58,3.62,'243949','Glass')
+            q.box(33,0,z+1.79,16.2,15.1,.44,WHITE)
+            for j in range(-4,5):q.box(25.14,j*1.73,z,.125,.09,3.45,METAL,'Steel')
+        q.box(33,0,24.83,15.83,14.96,2.96,'b4b8be','Tower')
         q.reserve(34,0,13)
     elif name=='portimao':
         round_tower(Station(c,.423*c.L,1,'Algarve'),53.,11.72,5)
@@ -426,7 +445,17 @@ def europe(c):
             if q.clear(x,0,19,26):lounge(q,x,24,3)
     elif name=='brands-hatch':
         q=Station(c,-107,-1,'Kent')
-        lounge(q,28.,28.,3)
+        x=24.23;q.reserve(x,0,10.8)
+        q.box(x+1,0,4.62,9.28,12.58,14.9,'c4c9c4','Tower')
+        for j in range(4):
+            z=2.46+3.28*j
+            cylinder(q,x-1.77,0,z,5.31,3.18,'36535a','Glass',28)
+            cylinder(q,x-1.77,0,z+1.43,5.92,.56,'be2928' if j==3 else 'bdbfbf','Tower',28)
+            for i in range(11):
+                t=pi*(.5+i/10)
+                q.box(x-1.77+5.26*cos(t),5.26*sin(t),z,.19,.17,3.1,ROCK)
+        q.box(x+1,0,15.37,3.2,3.83,2.12,WHITE)
+        q.rod((x-1.91,0,13.44),(x-1.91,0,22.12),.102,WHITE)
         round_tower(Station(c,938,1,'Kent'),32.,7.85,2)
         for j in range(9):
             q=Station(c,104-13.23*j,-1,'Kent')

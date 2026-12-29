@@ -1,3 +1,4 @@
+import {ovalLift} from '../lib/ovalBank';
 import * as T from 'three';
 import type {LapResult,LapFrame} from '../model';
 import type {CarModel} from './carModel';
@@ -30,7 +31,7 @@ export function createGhost(car:CarModel){
   group.visible=false;
   return {group,
     update(lap:LapResult,f:LapFrame,enabled:boolean){
-      const d2=group.position.set(f.x,f.elevationM,-f.y).distanceToSquared(car.group.position);
+      const d2=group.position.set(f.x,f.elevationM+ovalLift(lap.trackId,f,lap.direction),-f.y).distanceToSquared(car.group.position);
       group.visible=enabled&&d2>5.76&&d2<22500;
       if(!group.visible)return;
       group.quaternion.copy(poseAtFrame(lap,f).quaternion);

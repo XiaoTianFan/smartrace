@@ -82,7 +82,7 @@ def bake_venue():
         key=ob.active_material.name
         if key in ['Letter','Wire','Lamp','Water','Crowd','Fronds','Bark','Ground']:continue
         if key!='Enamel':blockers.add(ob)
-        if key in ['Facade','Steel','Bridge','Roof','Glass','Seats','Drive','Paint','Pasture','Stones','Runoff','Concrete','Guard','Cushion','Tower']:
+        if key in ['Facade','Steel','Bridge','Roof','Glass','Seats','Drive','Paint','Pasture','Stones','Runoff','Concrete','Guard','Cushion','TyreWall','Tower']:
             target.append(ob)
     for ob,vis in occlusion(target,blockers,18,.044,7.4):
         data=ob.data.color_attributes['Tint'].data

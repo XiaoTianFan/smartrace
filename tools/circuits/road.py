@@ -54,6 +54,11 @@ class Circuit:
         if self.name.startswith('indy-'):
             for side in [-1,1]:
                 self.edges[side]=np.maximum(self.edges[side],7.62*between(self.start,-221,245,180))
+                if self.name in ('indy-f1-2000','indy-gp-historic'):
+                    # IMS publishes 60 ft in the four oval turns. Only two
+                    # of the road layouts in the archive actually use one.
+                    a=3345 if self.name=='indy-f1-2000' else 3380
+                    self.edges[side]=np.maximum(self.edges[side],9.144*between(self.s,a,a+405,95))
     def pt(self,station):
         return int(round((station%self.L)/self.L*len(self.all)/2))%self.n
     def v(self,x):return np.broadcast_to(np.asarray(x),(self.n,))
@@ -73,10 +78,11 @@ class Circuit:
             ua=gridxy((self.v(a)-rubber)/12+.5,s)
             ub=gridxy((self.v(b)-rubber)/12+.5,s)
             detail=quads(ua,ub);detail[-1,2:,1]=round(self.L/83)
-        elif mat in ['Wire','Concrete']:
-            s=self.s[::step]/(4.05 if mat=='Wire' else 3.8)
+        elif mat in ('Wire','Concrete','Guard','Cushion','TyreWall'):
+            repeats=round(self.L/{'Wire':4.05,'Concrete':3.8}.get(mat,4.08))
+            s=self.s[::step]/self.L*repeats
             detail=None
-            uv=quads(gridxy(s,0),gridxy(s,1));uv[-1,2:,0]=s[-1]+step*.5
+            uv=quads(gridxy(s,0),gridxy(s,1));uv[-1,2:,0]=repeats
             uv=uv[use]
         else:detail=None
         self.builder.add(mat,spans[use],tint,uv,detail)
@@ -155,10 +161,15 @@ class Circuit:
         if name=='jarama':rim[np.isin(abs(corner),[4,8,10,12])]=rgb('38a468')
         if name=='hockenheim' and sign==1:rim[(s>4050)&(s<4210)]=rgb('cc3632')
         pitSide,p0,p1=cfg.pit;st0,st1,_=cfg.seating;pit=sign==pitSide
-        if oval and sign==1:
-            apron=np.maximum(apron,2.1*between(s,3360,3760,134))
-            rim[(s>3310)&(s<3790)]=rgb('5d6266')
-            grass*=1-.90*between(s,3325,L,72)
+        if oval:
+            a=3345 if self.name=='indy-f1-2000' else 3380
+            banking=between(s,a,a+405,120)
+            apron=np.maximum(apron,(.79 if sign==1 else 3.5)*banking)
+            rim[banking>.2]=rgb('54565a')
+            if sign==1:
+                grass*=1-.997*between(s,a,L,88)
+            else:
+                grass*=1-.58*banking
         # Pit exit and entry are open where the low pit wall terminates.
         pitZone=between(self.start,p0-29,p1+21,83 if name not in ('brands-hatch','mont-tremblant') else 47) if pit else np.zeros(n)
         main=between(self.start,st0,st1,62)
@@ -291,7 +302,14 @@ class Circuit:
         a=self.a;s=self.s;n=self.n;shape=a.rails
         straight=between(self.start,a.seating[0]-44,a.seating[1]+40,21)>.1
         hard=(pit>.005)|straight
-        if shape in ('oval','marina'):hard|=True
+        if shape=='marina':hard|=True
+        if shape=='oval':
+            # Field photographs show short rail sections and capped tyre
+            # stacks in the park. Retain tall debris fencing along the oval.
+            outer={'indy-f1-2000':(426,3160),'indy-gp-historic':(549,3160),
+                   'indy-sport-historic':(420,3760),'indy-scca-runoffs':(549,3850)}
+            first,last=outer[self.name]
+            hard|=(s<first)|(s>last)
         if self.id=='spa-francorchamps':hard|=((s>494)&(s<1021)&(side==1))|((s>4305)&(s<4420)&(side==1))
         if self.id=='silverstone' and side==-1:hard|=(s>2350)&(s<2780)
         openpit=(side==a.pit[0])&(self.start>a.pit[1]-5)&(self.start<a.pit[2]+5)
@@ -302,20 +320,19 @@ class Circuit:
         scuff*=np.where((np.floor(s/4)%2)[:,None],.93,1)
         self.stripe(x,x,-.37,height,'Concrete',scuff,mask=wall,step=2)
         self.stripe(x,x+side*.3,height,height,'Enamel','d6d5cd',mask=wall,step=2)
-        self.stripe(x,x,-.23,.82,'Guard','788187',mask=rail,step=2)
-        for i,h in enumerate([.14,.406,.672]):
-            if shape=='forest' or (shape=='park' and i!=0) or i==2:
-                self.stripe(x-side*.038,x-side*.087,h,h+.128,'Steel','c2c6c9',mask=rail,step=2)
+        self.stripe(x,x,-.12,.89,'Guard','e1e4e7',mask=rail,step=2)
+        self.stripe(x,x-side*.064,.875,.892,'Steel','d5dadd',mask=rail,step=2)
         stacks=(corner>0)&rail
         if shape=='forest':stacks&=np.isin(corner,list(a.traps))
         cover=many(a.theme,n).copy()
         cover[np.floor(s/8)%2==0]=rgb(a.secondary)
-        if self.id in ('brands-hatch','jarama','mont-tremblant'):cover[:]=rgb('272b2f')
+        tyres=shape=='oval' or self.id in ('brands-hatch','jarama','mont-tremblant')
         if self.id=='portimao':cover[np.floor(s/8)%2==1]=rgb('218765')
         foot=x-side*np.minimum(.68,np.maximum(.03,abs(x)-self.edges[side]-.25))
-        self.stripe(foot,foot,-.11,1.016,'Cushion',cover,mask=stacks,step=2)
-        self.stripe(foot,x,1.016,1.02,'Enamel','4e5255',mask=stacks,step=2)
+        self.stripe(foot,foot,-.11,1.016,'TyreWall' if tyres else 'Cushion','fffdf9' if tyres else cover,mask=stacks,step=2)
+        self.stripe(foot,x,1.016,1.02,'Enamel','e8e5dc' if tyres else '4e5255',mask=stacks,step=2)
         wire=(hard|(corner>0)|(shape not in ('forest','park')))&~openpit
+        if shape=='oval':wire=wall
         if self.id in ['cota','sepang','portimao']:wire|=~openpit
         h=3.95 if shape in ('marina','oval') else 3.36
         self.stripe(x,x,.84,h,'Wire','77848a',mask=wire,step=3)

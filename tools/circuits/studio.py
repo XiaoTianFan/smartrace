@@ -4,8 +4,8 @@ The Blender files share their textures with the website in ../../public/drive.
 """
 import bpy as b
 from pathlib import Path
-from math import pi, sin, cos, radians
-from mathutils import Vector
+from math import pi, sin, cos, radians, atan
+from mathutils import Vector, Quaternion
 import numpy as np
 import json,os
 root=Path(__file__).resolve().parents[2]
@@ -13,6 +13,8 @@ scene=b.context.scene
 master=b.data.objects['Circuit']
 name=master['layout']
 dusk=name.startswith('yas-marina')
+venue='indy' if name.startswith('indy-') else name.split('-gp')[0]
+lighting=json.loads((root/'src'/'three'/'lighting.json').read_text())[venue]
 guide=json.loads((root/'qa'/'guides'/(name+'.json')).read_text())
 scene.name='Circuit  /  '+name
 scene.render.engine='CYCLES'
@@ -36,7 +38,7 @@ def collection(name):
 groups={n:collection(n) for n in ['01  Track','02  Safety','03  Structures','04  Landscape','05  Cameras','06  Lighting']}
 def bucket(key):
     if key in ['Drive','Runoff','Enamel','Paint','Stones','Rubber']:return groups['01  Track']
-    if key in ['Wire','Steel','Guard','Cushion','Concrete']:return groups['02  Safety']
+    if key in ['Wire','Steel','Guard','Cushion','Concrete','TyreWall']:return groups['02  Safety']
     if key in ['Pasture','Ground','Water','Fronds','Bark']:return groups['04  Landscape']
     return groups['03  Structures']
 for ob in list(scene.objects):
@@ -131,9 +133,10 @@ def material(mat):
     grass='dry' if master['landscape']=='desert' else 'grass_ground'
     maps={'Drive':'clean_asphalt','Paint':'clean_asphalt','Concrete':'wall','Ground':grass,'Pasture':grass,
        'Stones':'stadium_limestone_gravel_floor','Runoff':'asphalt_pit_lane','Seats':'seating.png',
-       'Fronds':'fronds','Crowd':'terrace','Foliage':master['tree']}
+       'Fronds':'fronds','Crowd':'terrace','Foliage':master['tree'],
+       'Guard':'rail','TyreWall':'tyrestack','Cushion':'pads'}
     if name in maps:
-        t=photo(maps[name],80,flip=name not in ('Crowd','Foliage','Fronds'))
+        t=photo(maps[name],80,flip=name not in ('Crowd','Foliage','Fronds','Guard','TyreWall','Cushion'))
         base=mul(base,t.outputs['Color'],-283,231)
         if name in ('Crowd','Foliage','Fronds'):
             link(t.outputs['Alpha'],inp['Alpha'])
@@ -160,11 +163,11 @@ def material(mat):
     if name=='Lamp':
         inp['Emission Color'].default_value=(1,.841,.793,1)
         inp['Emission Strength'].default_value=2.8
-    metal={'Steel':.53,'Guard':.53,'Glass':.62,'Water':.67,'Wire':.38}
-    rough={'Steel':.46,'Guard':.46,'Glass':.21,'Water':.24,'Paint':.65,'Enamel':.68}
+    metal={'Steel':.53,'Guard':.18,'Glass':.62,'Water':.67,'Wire':.38}
+    rough={'Steel':.46,'Guard':.57,'Cushion':.62,'Glass':.21,'Water':.24,'Paint':.65,'Enamel':.68}
     inp['Metallic'].default_value=metal.get(name,.0)
     inp['Roughness'].default_value=rough.get(name,.84)
-    gain={'Paint':10.9,'Concrete':1.6,'Seats':1.58,'Runoff':1.65}.get(name)
+    gain={'Paint':10.9,'Concrete':1.6,'Seats':1.58,'Runoff':1.65,'Cushion':1.46}.get(name)
     if gain:base=mul(base,gain,180,230)
     link(base,inp['Base Color'])
 for m in list(b.data.materials):
@@ -181,20 +184,29 @@ sky=add(nodes,'ShaderNodeTexEnvironment',(-710,-125))
 sky.image=load('evening' if dusk else 'sky')
 probe=add(nodes,'ShaderNodeTexEnvironment',(-710,148))
 probe.image=load('probe-dusk.hdr' if dusk else 'probe-day.hdr')
+az=radians(lighting['azimuth'])
+alt=radians(lighting['elevation'])
+direction=add(nodes,'ShaderNodeTexCoord',(-1240,0))
+rotate=add(nodes,'ShaderNodeVectorRotate',(-996,0))
+rotate.rotation_type='Z_AXIS'
+rotate.inputs['Angle'].default_value=az-radians(34)
+link(direction.outputs['Generated'],rotate.inputs['Vector'])
+for sampler in [sky,probe]:link(rotate.outputs['Vector'],sampler.inputs['Vector'])
 camera_ray=add(nodes,'ShaderNodeLightPath',(-685,420))
 mix=add(nodes,'ShaderNodeMixRGB',(-312,204))
 link(camera_ray.outputs['Is Camera Ray'],mix.inputs[0])
 link(probe.outputs['Color'],mix.inputs[1])
 link(sky.outputs['Color'],mix.inputs[2])
 link(mix.outputs[0],nodes['Background'].inputs['Color'])
-nodes['Background'].inputs['Strength'].default_value=.96 if dusk else 1.12
+nodes['Background'].inputs['Strength'].default_value=lighting['environment']
 sun=b.data.lights.new('Circuit sun','SUN')
-sun.energy=2.05 if dusk else 2.8
-sun.color=(1,.52,.238) if dusk else (1,.876,.737)
-sun.angle=radians(1.25)
+sun.energy=lighting['power']
+sun.color=tuple((v/12.92 if v<.04045 else ((v+.055)/1.055)**2.4)
+    for v in [int(lighting['sun'][k:k+2],16)/255 for k in (0,2,4)])
+sun.angle=radians(1.25+lighting['clouds']*6)
 obj=b.data.objects.new('Circuit sun',sun)
 obj.location=(0,0,100)
-obj.rotation_euler=Vector((-.74,.53,-.34 if dusk else -.76)).to_track_quat('-Z','Y').to_euler()
+obj.rotation_euler=Vector((-cos(az)*cos(alt),sin(az)*cos(alt),-sin(alt))).to_track_quat('-Z','Y').to_euler()
 groups['06  Lighting'].objects.link(obj)
 def camera(name,origin,target,mm=21):
     data=b.data.cameras.new(name)
@@ -209,12 +221,15 @@ def camera(name,origin,target,mm=21):
 stations=np.array(guide['stations'])
 n=len(stations)
 s=stations[:,:3]
-racing=s+stations[:,3:6]*stations[:,8,None]
+racing=s+stations[:,3:6]*np.array([1,1,-1])*stations[:,8,None]
 def corner_camera(key,station):
     i=round(station/guide['length']*n)%n
     origin=racing[i]+(0,0,1.112)
     aim=racing[(i+19)%n]+(0,0,.98)
     target=camera(key,origin,aim)
+    if stations[i,5]:
+        roll=Quaternion(Vector(aim-origin).normalized(),-atan(stations[i,5]))
+        target.rotation_euler=(roll @ target.rotation_euler.to_quaternion()).to_euler()
     target['station_m']=round(station%guide['length'],2)
     return target
 scene.camera=corner_camera('00a   Start and finish',0)

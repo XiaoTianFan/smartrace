@@ -22,11 +22,15 @@ These are [native Three.js renders](../scripts/review) from the shipped meshes a
 
 ## What is reconstructed
 
-The 17 installed layouts share the study's physical centerline, width constraints, available elevation, banking and timing. Driving in reverse keeps scenery in the same world coordinates. Trackside structures, painted areas, terrain outside the circuit and kerb dimensions are visual estimates. The Indianapolis profiles retain the underlying flat elevation data. The cars are original studies of an open single-seater, a rear-drive GT and a compact front-drive hatch. They have distinct bodies, driver positions and suspension or cage detailing.
+The 17 installed layouts follow the study's centerlines, available elevations and timing. Driving in reverse keeps scenery in the same world coordinates. Trackside structures, painted areas, terrain outside the circuit and kerb dimensions are visual estimates. The cars are original studies of an open single-seater, a rear-drive GT and a compact front-drive hatch. They have distinct bodies, driver positions and suspension or cage detailing.
+
+On the [2000 Indianapolis GP bend](https://smartrace.xiaotianfanx.com/?view=driver&track=indy-f1-2000&car=aeroFormula&at=3470) and the historic GP variant, the road widens to at least 18.29 m and reaches a visual cross-slope of 9°12′. Transition lengths are estimates. The camera, comparison car and guides follow this surface. The archived Indianapolis physics and telemetry still assume level banking. The Sport and SCCA layouts bypass that bend.
+
+The [pit-building study](reference/paddocks.md) records the photographic references and major differences between start straights. The [safety study](../models/scenery/Safety.blend) contains the folded rails, strapped tyre stacks and barrier panels. Cycles bakes the detail into tileable textures before deployment.
 
 The reference notes cover [Europe](reference/europe.md), [the Americas](reference/americas.md) and [Asia](reference/asia.md). These cite circuit operator information, official series material, period photographs, guide frames, aerial views and plans where available. Source coverage varies by sector and historical year. The assets do not establish surveyed dimensions, continuous onboard-video alignment, laser-scan fidelity or real driver telemetry. See also the [track data notice](../src/data/NOTICE.md).
 
-The [clearance report](reference/clearance.json) checks the shipped, compressed road mesh against the one-metre solver grid at five lateral positions. It also tests the space above the road for obstructions. The measurement is relative to the simulation, independently of real-world survey accuracy.
+The [clearance report](reference/clearance.json) checks the shipped, compressed road mesh against the one-metre display grid at five lateral positions within the solver's width. It also tests the space above the road for obstructions. The two entries with a visual banking correction have a `displayBankDeg` field. The result measures internal alignment and says nothing about real-world survey accuracy.
 
 ## Runtime
 

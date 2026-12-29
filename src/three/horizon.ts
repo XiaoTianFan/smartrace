@@ -5,7 +5,8 @@ import * as T from 'three';
 export function horizon(scene:T.Scene) {
   const uniforms = {
     sky: {value: null as T.Texture | null}, tint: {value: new T.Color()},
-    gain: {value: 1}, sunAxis: {value: new T.Vector3()}, twilight: {value: 0}
+    gain: {value: 1}, sunAxis: {value: new T.Vector3()}, twilight: {value: 0},
+    skyOffset: {value:new T.Vector2()}, cloudCover: {value:0},
   };
   const material = new T.ShaderMaterial({
     name: 'panorama', uniforms, side:T.BackSide, depthWrite:false,
@@ -24,19 +25,25 @@ export function horizon(scene:T.Scene) {
       uniform vec3 sunAxis;
       uniform float gain;
       uniform float twilight;
+      uniform vec2 skyOffset;
+      uniform float cloudCover;
       void main() {
         vec3 dir = normalize(ray);
         vec2 uv = equirectUv(dir);
-        uv.y -= 0.048 * twilight;
+        // Register the bright portion of each panorama with the light.
+        // Keep the horizon level as the sun changes height between venues.
+        uv.x += skyOffset.x;
+        uv.y += skyOffset.y * mix(smoothstep(0.,.49,dir.y),1.,twilight);
         // Adjacent rays at the panorama seam are 1 texture period apart.
         // Explicitly wrap the horizontal differential before mip selection.
         vec2 dx = dFdx(uv), dy = dFdy(uv);
         dx.x -= floor(dx.x + 0.5);
         dy.x -= floor(dy.x + 0.5);
         vec3 light = textureGrad(sky, uv, dx, dy).rgb * gain;
+        light = mix(light, vec3(.84,.92,1.0)*(.38+.62*light.g), cloudCover);
         float mu = max(0.0, dot(dir, sunAxis));
         vec3 solar = mix(vec3(1.0,.958,.878), vec3(1.,.59,.24), twilight);
-        light += solar * (pow(mu, 28.) * .21 + pow(mu, 750.) * 1.1 + pow(mu, 9900.) * 11.);
+        light += solar * (pow(mu, 28.) * .21 + pow(mu, 750.) * 1.1 + pow(mu, 9900.) * 11.) * (1.-cloudCover);
         gl_FragColor = vec4(light, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -48,12 +55,15 @@ export function horizon(scene:T.Scene) {
   obj.renderOrder = 6; obj.frustumCulled = false;
   scene.add(obj);
   return {
-    set(sky:T.Texture, fog:T.Color, sunlight:T.Vector3, evening:boolean) {
+    set(sky:T.Texture, fog:T.Color, sunlight:T.Vector3, evening:boolean,
+        style:{sky:number;clouds:number;azimuth:number;elevation:number}) {
       sky.wrapS = T.RepeatWrapping;
       uniforms.sky.value = sky;
       uniforms.tint.value.copy(fog);
       uniforms.sunAxis.value.copy(sunlight).normalize();
-      uniforms.gain.value = evening ? 1.34 : 1.19;
+      uniforms.gain.value = style.sky;
+      uniforms.skyOffset.value.set((34-style.azimuth)/360,((evening?2:44)-style.elevation)/180);
+      uniforms.cloudCover.value = style.clouds;
       uniforms.twilight.value = Number(evening);
     },
     dispose() {obj.removeFromParent();obj.geometry.dispose();material.dispose()},

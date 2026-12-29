@@ -17,7 +17,7 @@ def landscape(c):
     off=((xy-c.xy[j])*c.normal[j,:2]).sum(axis=-1)
     edge=np.where(off>=0,c.away[1]['end'][j],-c.away[-1]['end'][j])
     behind=np.maximum(0,ds-edge)
-    z0=c.path[j,2]+off*c.normal[j,2]
+    z0=c.path[j,2]+np.clip(off,-14,14)*c.normal[j,2]
     w=gaussian_filter(z0,3.42)
     ridge=(.65+.14*np.sin(x*.013+y*.007)+.12*np.cos(y*.019-x*.003)+.095*np.sin(x*.035+y*.017)+.032*np.cos(x*.055-y*.048))
     fade=smooth((behind-42)/346)

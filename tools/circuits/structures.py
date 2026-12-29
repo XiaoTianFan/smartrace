@@ -4,6 +4,7 @@ from mesh import up,rgb
 from math import sin,cos,pi,sqrt,ceil
 import numpy as np
 import bpy
+import paddock
 from functools import lru_cache
 
 METAL='bcc3c4'; WHITE='ebece8'; DARK='252d36'; ROCK='737b7e'; INK='192433'
@@ -201,9 +202,14 @@ def grandstand(c,center,side,length,style,main=False):
 
 def pitbuildings(c):
     side,start,end=c.a.pit
+    if c.id=='mont-tremblant':
+        for st,s,n,style in c.a.stands:grandstand(c,st,s,n,style)
+        return
     short=c.id in ['brands-hatch','mont-tremblant','jarama']
     n=max(3,int((end-start)/(8.85 if short else 11.35)))
     d=(end-start)/n
+    levels=paddock.levels(c)
+    fascia,trim,glass=paddock.tint(c)
     for i in range(n):
         st=start+(i+.5)*d
         q=Station(c,st,side,'Paddock')
@@ -212,7 +218,7 @@ def pitbuildings(c):
         if not q.clear(x+w/2,0,w,d):continue
         q.reserve(x+.5*w,0,w*.78)
         b=q.box;p=q.panel
-        b(x+w/2,0,-1.12,w,d+.16,9.75,'7a8188')
+        b(x+w/2,0,-1.12,w,d+.16,9.75,'84868a')
         if i in [0,n-1]:
             # Side bays, mullions, exit door and vents on the visible end wall.
             v=-1 if i==0 else 1
@@ -221,33 +227,37 @@ def pitbuildings(c):
                 b(x+w*(.13+j*.184),v*(d*.5+.162),3.05,w*.161,.55,.23,WHITE)
                 for k in range(4):
                     b(x+w*(.13+j*.184),v*(d*.5+.175),1.97+k*.193,w*.132,.056,.09,METAL)
-            b(x+w*.48,v*(d*.5+.23),3.96,w*1.08,.29,.89,q.color)
+            b(x+w*.48,v*(d*.5+.23),3.96,w*1.08,.29,.89,fascia)
         # Garage reveals, jambs, roller shutters, narrow service lighting.
         b(x+.39,0,2.02,1.1,d-.34,3.65,'303338')
         for s in [-1,1]:
             b(x-.36,d*s*.478,1.97,.91,.56,4.44,'cbcdd0')
-            b(x-.21,d*s*.233,1.72,.25,d*.40,3.11,'373d44' if (i+s)%3 else '868c95')
+            shutter='373d44' if (i+s)%3 else '868c95'
+            if c.id in ('sepang','hockenheim'):shutter='dcdcd8' if (i+s)%4 else '23292a'
+            b(x-.21,d*s*.233,1.72,.25,d*.40,3.11,shutter)
             for j in range(4):b(x-.356,d*s*.233,.65+j*.66,.038,d*.398,.057,'1c2630')
             b(x-.37,d*s*.233,3.41,.059,d*.38,.066,'f6f8e9','Lamp')
-        b(x-.603,0,4.01,1.53,d+.1,.86,q.color)
+        b(x-.603,0,4.01,1.53,d+.1,.86,fascia)
         b(x-.672,0,4.47,1.51,d+.1,.102,WHITE)
-        levels=1 if short or c.id=='spa-francorchamps' else 2
         for k in range(levels):
             z=4.59+k*3.38;shift=k*.56
             b(x+w/2+shift,0,z+1.51,w,d+.19,3.12,'969da0')
-            b(x+shift,0,z+1.64,.25,d-.09,2.74,'3f6378','Glass')
+            b(x+shift,0,z+1.64,.25,d-.09,2.74,glass,'Glass')
             if i in (0,n-1):
-                b(x+shift+w*.47,v*(d*.5+.14),z+1.64,w*.93,.22,2.74,'44667b','Glass')
+                b(x+shift+w*.47,v*(d*.5+.14),z+1.64,w*.93,.22,2.74,glass,'Glass')
                 for j in range(8):
                     b(x+shift+w*j/8,v*(d*.5+.25),z+1.57,.128,.19,2.89,METAL)
                 b(x+shift+w*.46,v*(d*.5+.21),z+.11,w*1.13,.45,.37,WHITE)
-            b(x+shift-1,0,z,3.1,d+.25,.36,'d3d3d0')
-            b(x+shift-2.43,0,z+.73,.081,d+.29,.82,'698393','Glass')
-            b(x+shift-2.43,0,z+1.21,.098,d+.29,.071,METAL,'Steel')
+            b(x+shift-1,0,z,3.1,d+.25,.36,trim)
+            if c.id not in ('sepang','hockenheim'):
+                b(x+shift-2.43,0,z+.73,.081,d+.29,.82,glass,'Glass')
+                b(x+shift-2.43,0,z+1.21,.098,d+.29,.071,METAL,'Steel')
             for j in range(5):
                 b(x+shift-.15,(j/4-.5)*d,z+1.66,.118,.104,3.11,METAL,'Steel')
             b(x+shift-.11,0,z+3.113,.4,d,.33,'1f303c')
         h=4.49+3.39*levels
+        paddock.front(q,x,w,d,i,n,h)
+        if paddock.roof(q,x,w,d,i,n,h):continue
         if c.id=='silverstone':
             # The Wing's pitched facets rise unevenly over the service decks.
             ramp=lambda j:6.66*(1-abs(((j+1)%7)-3.5)/3.5)
@@ -258,7 +268,7 @@ def pitbuildings(c):
         elif c.id=='yas-marina':q.canopy(x-4,0,h+.4,w+3.8,d+.12,'sail')
         else:
             b(x+w*.43,0,h,w+6,d+.36,.57,WHITE,'Roof')
-            b(x-3.1,0,h-.31,.44,d+.45,.63,q.color)
+            b(x-3.1,0,h-.31,.44,d+.45,.63,trim)
             if i%5==0:b(x+3,0,h+1.21,4.18,4.05,2.48,'687079')
         if i%3==0 and not short:
             q.rod((x-1,0,h),(x-1,0,h+3.8),.05,METAL)

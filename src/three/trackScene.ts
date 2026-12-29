@@ -1,3 +1,4 @@
+import {ovalSlope} from '../lib/ovalBank';
 import {viewGeometry} from '../lib/viewGeometry';
 import {loadCircuit} from './venues';
 import {disposeGroup} from './assets';
@@ -266,7 +267,8 @@ export function createTrackScene(track: TrackDefinition, lap: LapResult, venue?:
     for(let i=0;i<n;i++){
       const p=next.samples[i],prev=next.samples[(i+n-1)%n],after=next.samples[(i+1)%n];
       const dx=after.x-prev.x,dy=after.y-prev.y,k=.30/(Math.sqrt(dx*dx+dy*dy)||1);
-      const y=p.elevationM+.045,b=.30*Math.sin(p.bankRad),a=i*18,last=i?a-18:n*18-18;
+      const extra=p.bankRad?0:ovalSlope(next.trackId,p.canonicalSM,next.direction);
+      const y=p.elevationM-p.lineOffsetM*extra+.045,b=.30*(Math.sin(p.bankRad)+extra),a=i*18,last=i?a-18:n*18-18;
       xyz[a]=xyz[a+9]=xyz[last+15]=p.x-dy*k;
       xyz[a+1]=xyz[a+10]=xyz[last+16]=y-b;
       xyz[a+2]=xyz[a+11]=xyz[last+17]=-p.y-dx*k;

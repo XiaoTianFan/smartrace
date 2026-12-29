@@ -1,3 +1,4 @@
+import {shapeDisplayGrid} from '../../src/lib/ovalBank.ts';
 /** Inspect shipped WebGL assets on a one-metre grid. No browser, no re-export.
  * `indirect` preserves each input triangle range for diagnostics. */
 import {readFileSync,existsSync,writeFileSync} from 'node:fs';
@@ -16,7 +17,7 @@ for(const track of tracks){
   if(!existsSync(src)){console.error('Missing',src);failed++;continue}
   const file=readFileSync(src);
   const venue=await loadModel(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength));
-  const {samples}=buildTrackGeometry(track,'forward');
+  const {samples}=shapeDisplayGrid(track.id,buildTrackGeometry(track,'forward'));
   let drive:T.BufferGeometry;
   const pieces:{name:string,geometry:T.BufferGeometry}[]=[];
   let vertices=0,indices=0;
@@ -78,7 +79,8 @@ for(const track of tracks){
       }
     }
   }
-  const result={layout:track.id,stations:samples.length,triangles:(indices+drive!.index!.count)/3,tests:samples.length*5,
+  const result={layout:track.id,...(track.id==='indy-f1-2000'||track.id==='indy-gp-historic'?{displayBankDeg:9.2}:{}),
+    stations:samples.length,triangles:(indices+drive!.index!.count)/3,tests:samples.length*5,
     maxHeightDeltaMm:+(maxHeightDelta*1000).toFixed(2),missed,issues};
   if(Object.keys(issues).length)failed++;
   console.log(track.id,result.maxHeightDeltaMm+' mm',Object.entries(issues).map(([k,x])=>[k,x.length,x[0],x.at(-1)]));
