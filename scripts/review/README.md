@@ -28,3 +28,16 @@ The `app.mts` test mounts the complete React studio. It follows a shared corner 
 For `native.mts`, the last arguments are stations in metres in the selected direction. Suffixes include `_chase`, `_orbit`, `_profile`, `_high`, `_low`, `_back`, `_zoom` and `_top`. The default is first person. The log reports the output filename under `qa/`, elapsed milliseconds through synchronous readback, GLES error code, main-view draw calls and triangles. Compilation and software rendering overhead make these times unsuitable for estimating device frame rates. The review tool checks shaders and geometry. HTML controls and the CSS overlay require separate UI testing.
 
 Set `GUIDES=1` for racing lines, `HALO=0` to remove the middle post, `STILL=1` to disable camera motion or `FOV=63` for a different driver lens. Override colors with `PAINT='#152b48,#ef3820,#f7fcfa'`. `SSAA=2` outputs half-size renders after supersampling. For culling comparisons, repeat a run with `DISABLE_TILES=1` and a second `STAMP`. The compared files should have the same pixels.
+
+## Photographic viewpoints
+
+The [six fixed views](../../docs/reference/registration.md) render the web models in the same camera coordinates as the measured features. From the root with the native dependencies above, run
+
+```sh
+for pose in formula-side formula-front formula-rear gt-garage gt-race gt-front
+do
+  SSAA=3 node --import tsx scripts/review/registration.mts "$pose"
+done
+```
+
+The default input is `public/drive/models` and the output is `qa/registration`. Set `MODEL_FOLDER` or `OUT` to compare a separate build. Each image uses the crop in [poses.json](poses.json), with oversampling capped by a 4,096 px working buffer. The command uses no source photographs. Run `node --import tsx --test tests/vehicle-reference.test.ts` for the geometric checks.

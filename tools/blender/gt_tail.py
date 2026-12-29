@@ -24,17 +24,17 @@ def gtTailPanel():
     for s in both:
         # Recessed teardrop lamp wraps around the fastback shoulder.
         def lamp(u,t,d):
-            x=.4+.493*u
-            z=.629+.029*u**2
-            h=.057*(1-.705*abs(2*u-1)**6)
+            x=.391+.517*u
+            z=.667+.026*u**2
+            h=.043*(1-.748*abs(2*u-1)**6)
             return face(s*x,z+h*t,d)
         grid([[lamp(i/31,t,.007+.006*(1-t*t)) for t in [-1,-.89,-.4,0,.4,.89,1]]
               for i in range(32)],'Glass',reverse=s>0)
         for sign in both:
             tube([lamp(i/30,sign,.009) for i in range(31)],.006,C,8)
-            tube([lamp(i/30,.59*sign,.015) for i in range(1,30)],.006 if sign>0 else .003,'Ruby',9)
-        for i in range(17):
-            p=.074+.052*i
+            tube([lamp(i/30,.59*sign,.015) for i in range(1,30)],.007 if sign>0 else .004,'Ruby',9)
+        for i in range(23):
+            p=.067+.039*i
             tube([lamp(p,-.19,.015),lamp(p+.006,.1,.015)],.0032,'Ruby',7)
         tube([face(s*x,.514+.016*x*x,.003) for x in [j*w/28 for j in range(29)]],.004,Y,8)
         for h in [.501,.731]:
@@ -61,17 +61,17 @@ def gtTailPanel():
         # Return the tunnel into the bumper corners. Pull the floor and
         # side fins in with the bumper, leaving a recessed panel on top.
         a=abs(x)
-        y=-2.367+.263*smooth(remap(a,.588,.91))
-        z=mix(.244,.086,smooth(remap(a,.601,.885)))
+        y=-2.298+.184*smooth(remap(a,.536,.91))
+        z=mix(.186,.089,smooth(remap(a,.547,.824)))
         return V((x,y,z))
     def valance(x,v,d=0):
-        curve=smooth(remap(abs(x),.534,.852))
-        z=mix(.368-.008*x*x,.18,curve)
+        curve=smooth(remap(abs(x),.478,.812))
+        z=mix(.321-.008*x*x,.149,curve)
         a=face(x,z,.014)
         end=diffuserEdge(x)
         return a.lerp(end,v)-V((0,d+.011*sin(v*pi),0))
     run=[.883*j/45 for j in range(-45,46)]
-    grid([[valance(x,v) for x in run] for v in [0,.21,.52,.76,1]],C)
+    grid([[valance(x,v) for x in run] for v in [0,.13,.32,.59,.84,1]],C)
     for v in [.062,.97]:tube([valance(x,v,.003) for x in run],.005,B,8)
     for s in both:
         rows=[]
@@ -80,17 +80,35 @@ def gtTailPanel():
                          [0,.22,.35,.54,.61,.655,.691,.718,.75,.79,.818,.844,.875,.907]])
         grid(rows,C,reverse=s>0)
         tube(rows[-1],.011,C,10)
-        for x in [.098,.34,.581,.772]:
+        for x in [.098,.34,.546,.698]:
             _,y,z=diffuserEdge(x)
             gtPlate(s*x,[(-1.868,.087),(mix(-1.868,y,.64),z*.776),(y,z+.009),
                          (y-.007,z-.029),(y-.005,.073),(-2.118,.051),(-1.983,.047)],.012,C)
         # The broad wrap at the lower outer corner joins an upright
         # carbon fence. Its near-vertical face closes the side of the tunnel.
-        gtPlate(s*.818,[(-1.798,.098),(-1.816,.228),(-2.018,.331),
-                (-2.145,.272),(-2.187,.172),(-2.184,.074),(-2.101,.054),
-                (-1.821,.058)],.017,C)
-        tube([(s*.827,-2.013,.334),(s*.827,-2.151,.272),
-              (s*.827,-2.19,.168),(s*.827,-2.186,.075)],.008,B,8,3)
+        gtPlate(s*.804,[(-1.798,.098),(-1.816,.208),(-1.943,.245),
+                (-2.103,.201),(-2.152,.136),(-2.15,.079),(-2.092,.062),
+                (-1.821,.063)],.015,C)
+        # The vertical tyre relief opens just below the shoulder. Its
+        # upper edge joins the return towards the tail lights.
+        outlet=[]
+        for i in range(20):
+            t=i/19
+            surf=[]
+            for j in range(13):
+                u=j/12
+                x=mix(.801-.063*t,.894+.013*t,u)
+                z=.145+t*.261-.016*(1-u)**3+.027*(1-u)*t
+                surf.append(face(s*x,z,.012+.015*sin(u*pi)))
+            outlet.append(surf)
+        grid(outlet,B,reverse=s>0)
+        tube([r[0] for r in outlet],.009,C,10)
+        tube([r[-1] for r in outlet],.007,C,10)
+        tube(outlet[0],.009,C,10)
+        tube(outlet[-1],.008,L,10)
+        # The outer sill ties the rear corner to the floor.
+        tube([(s*.944,-1.789,.081),(s*.927,-1.918,.079),
+              (s*.887,-2.064,.091),(s*.786,-2.159,.117)],.015,C,10,4,aspect=.58)
         # Duct lips and slats conform to the angled valance. The folded
         # return joins the rear shoulder without closing the tunnel.
         grid([[valance(s*x,v,.004) for x in run[51:74]] for v in [.204,.46,.788]],B,reverse=s>0)

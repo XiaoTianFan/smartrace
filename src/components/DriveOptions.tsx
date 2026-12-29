@@ -85,7 +85,7 @@ export const DriveOptions=memo(function DriveOptions({model,settings,change,driv
         <button type="button" onClick={()=>set({...defaults,paint:settings.paint,patterns:settings.patterns})}>{t('Reset camera')}</button>
       </header>
       {driver&&<label className="lens-range">{t('Lens')}<input type="range" min="51" max="73" step="1" value={settings.fov} onChange={e=>set({fov:+e.target.value})}/><output>{settings.fov}°</output></label>}
-      {([['guides','Line and apexes',true],['instruments','Telemetry overlay',true],['motion','Camera motion',driver],['pillar','Center halo post',driver&&model==='aeroFormula']] as const)
+      {([['guides','Line and apexes',true],['instruments','Telemetry overlay',true],['motion','Camera motion',driver],['pillar','Halo post and pitot',driver&&model==='aeroFormula']] as const)
         .map(([k,label,visible])=>visible&&<label className="view-check" key={k}>{t(label)}
           <input type="checkbox" checked={settings[k]} onChange={e=>set({[k]:e.target.checked})}/></label>)}
     </section>}

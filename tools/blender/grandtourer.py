@@ -51,19 +51,19 @@ gtLines=[
     (-.648,.94,.842,.889,.805,.748),
     (-.385,.92,.84,.879,.798,.744),
     (.006,.913,.836,.867,.789,.734),
-    (.28,.923,.838,.86,.784,.724),
-    (.402,.932,.837,.856,.781,.722),
-    (.705,.969,.809,.85,.782,.707),
-    (.927,1.000,.792,.838,.779,.699),
-    (1.144,1.015,.776,.829,.773,.691),
-    (1.315,1.02,.762,.822,.762,.684),
-    (1.47,1.019,.75,.816,.749,.68),
-    (1.624,1.016,.735,.807,.725,.668),
-    (1.76,1.009,.719,.799,.709,.652),
-    (1.884,.996,.707,.794,.694,.64),
-    (2.039,.986,.682,.783,.686,.613),
-    (2.132,.983,.636,.757,.662,.596),
-    (2.212,.982,.582,.697,.581,.553)
+    (.28,.923,.83,.854,.779,.721),
+    (.402,.932,.818,.845,.774,.717),
+    (.705,.969,.796,.827,.766,.707),
+    (.927,1.000,.785,.809,.763,.699),
+    (1.144,1.015,.774,.796,.755,.691),
+    (1.315,1.02,.764,.789,.748,.684),
+    (1.47,1.019,.753,.781,.732,.68),
+    (1.624,1.016,.74,.769,.709,.668),
+    (1.76,1.009,.72,.753,.688,.652),
+    (1.884,.996,.701,.745,.669,.64),
+    (2.039,.986,.673,.727,.638,.613),
+    (2.132,.983,.629,.715,.611,.582),
+    (2.212,.982,.581,.704,.557,.535)
 ]
 # Densify each authored interval, preserving the exact stations.
 gtLoft=spline(gtLines,10)
@@ -78,12 +78,21 @@ def gtSweep(x,y,z):
     t=abs(x)
     # Wrap the front and rear corners in plan. Fade to zero before the
     # wheel centres so that the arch lips remain concentric with the hubs.
-    if y>1.726:
+    if y>1.556:
+        # The upper shoulder comes round to meet the lamp. Start the
+        # taper above the arch at this height, before the lower valance.
+        high=smooth(remap(z,.563,.692))
+        start=1.726-.17*high
         bend=(.161*smooth(remap(z,.421,.783))+.047*smooth(remap(z,.357,.103)))*(1-.874*t**12)
-        return y-(.128*t**2+.093*t**5+.192*t**12+bend)*remap(y,1.726,gtNose)
-    if y< -1.758:
+        corner=.284*smooth(remap(t,.581,.877))*smooth(remap(z,.349,.693))
+        sweep=.164*t**2+.064*t**5+.11*t**12+bend+corner
+        return y-min(sweep,(gtNose-start)*.921)*remap(y,start,gtNose)
+    if y< -1.667:
         bend=.071*smooth(remap(z,.536,.79))+.09*smooth(remap(z,.419,.097))
-        return y+(.175*t*t+.121*t**6+.284*t**12+bend)*remap(y,-1.758,gtTail)
+        corner=.18*smooth(remap(t,.51,.914))*smooth(remap(z,.509,.704))
+        sweep=.175*t*t+.121*t**6+.284*t**12+bend+corner
+        start=-1.758+.091*smooth(remap(z,.586,.702))
+        return y+min(sweep,(start-gtTail)*.921)*remap(y,start,gtTail)
     return y
 
 def gtHeight(u,y):
@@ -126,12 +135,20 @@ def gtFlank(y,z):
     x+=.009*door*exp(-((z-.333-.031*max(0,-y))/.024)**2)
     t=smooth(remap(y,-.916,-.741))*smooth(remap(y,.843,.633))
     x+=t*(.057*smooth(remap(z,.321,.266))-.061*exp(-((z-.204)/.058)**2))
-    # Triangular recess behind the front tyre. Rejoin the door .36 m aft.
-    edgeY=.778-.53*max(0,.673-z)-.041*max(0,.523-z)
-    t=smooth(remap(z,.323,.458))*smooth(remap(z,.71,.66))
-    undercut=smooth(remap(y,.202,.646))*smooth(remap(y,edgeY+.04,edgeY-.007))
-    x-=.139*undercut*t
+    # The concave extraction channel shallows out towards the door.
+    # A separate radius at the top rolls the lip into the fender.
+    edgeY=gtVent(z)[0]
+    t=smooth(remap(z,.25,.366))*smooth(remap(z,.715,.611))
+    undercut=smooth(remap(y,.322,.712))*smooth(remap(y,edgeY+.044,edgeY-.034))
+    x-=.164*undercut*t
     return x
+
+def gtVent(z):
+    t=remap(z,.291,.692)
+    leading=.586+.512*t-.184*t*t-.052*exp(-((t-.966)/.089)**2)
+    trailing=.36+.011*(1-t)
+    leading-=.069*exp(-(t/.069)**2)
+    return leading,trailing
 
 def gtSide(s,y,z,offset=0):
     x=gtFlank(y,z)
@@ -154,7 +171,7 @@ def gtPanels():
     # A sample on either side of the near-vertical ends of each arch.
     rim.extend(a+sign*(clear+d) for a,clear in openings for sign in both for d in (.007,.014,.021,.027))
     ys=sorted(set([round(y,6) for y in rim+[row[0] for row in gtLines]+[gtFront,gtRear]
-                   +[mix(gtTail,gtNose,i/106) for i in range(107)]+[mix(.466,.819,i/16) for i in range(17)]]))
+                   +[mix(gtTail,gtNose,i/106) for i in range(107)]+[mix(.363,.898,i/34) for i in range(35)]]))
     active=[y for y in ys if y>gtFront-.0001]
     for s in both:
         # The portion under the glass has a separate interior with a cage
@@ -250,20 +267,28 @@ def gtDoor(s):
     grid([ellipse(-.548,.769,.11*i/6,.031*i/6,.005) for i in range(1,7)],B,True,True,s>0)
     tube([shell(y,z,.009) for y,z in [(-.63,.762),(-.584,.775),(-.497,.775),(-.459,.765)]],.0085,C,11,5)
     tube([shell(y,z,.015) for y,z in [(-.596,.778),(-.511,.779),(-.472,.772)]],.0021,S,7,3)
-    # Air leaves behind the front arch. One dark recessed plane, a flared
-    # leading edge and three depth-separated horizontal fences.
+    # The opening nearly reaches the door. The upper and lower edges
+    # sweep aft independently, leaving a small painted radius at the sill.
     rows=[]
-    for j in range(33):
-        t=j/32
-        z=.386+.298*t
-        y=.778-.53*(.673-z)-.041*max(0,.523-z)
-        length=.156+.124*t-.082*abs(2*t-1)**7
-        rows.append([gtSide(s,y-length*k/16,z,.009) for k in range(17)])
+    for j in range(41):
+        t=j/40
+        z=.291+.383*t
+        _,trail=gtVent(z)
+        # Blend the bounding curves in door coordinates, then project
+        # onto the actual undercut. Keep the corners rounded in section.
+        row=[]
+        for k in range(26):
+            u=k/25
+            h=z-.064*t**3*(1-u)**1.55+.013*(1-t)**3*u**2
+            y=mix(gtVent(h)[0],trail,u)
+            row.append(gtSide(s,y,h,.008))
+        rows.append(row)
     wrap(rows,.021,B,s>0)
-    tube([r[0] for r in rows],.0075,C,9)
+    tube([r[0] for r in rows],.005,C,9)
+    tube(rows[-1],.004,C,9)
     for j in range(3):
-        r=rows[12+6*j]
-        tube([p+V((.008*s,0,.002)) for p in r],.0067,C,8,aspect=1.72)
+        r=rows[18+6*j]
+        tube([p+V((.005*s,0,.002)) for p in r[2:]],.0037,C,8,aspect=1.81)
     # Sill slot, gills and oval exhaust outlet terminate ahead of the rear wheel.
     def slot(y,z,d):return gtSide(s,y,z,d)
     rows=[]
@@ -326,12 +351,13 @@ def gtHood(s):
 def gtMirrors():
     use('Coachwork')
     for s in both:
-        tube([(s*.746,.335,.845,.025),(s*.815,.29,.866,.018),
-              (s*.861,.251,.901,.015),(s*.907,.243,.917,.021)],.018,C,12,4)
-        skin([(.168,s*.919,.939,.086,.04),(.18,s*.917,.94,.098,.047),
-              (.236,s*.919,.943,.097,.046),(.279,s*.914,.937,.081,.031),
-              (.304,s*.912,.93,.042,.013)],L,32,4,.61)
-        block((s*.916,.165,.939),(.187,.016,.076),B,b=.007,k=4)
-        block((s*.915,.151,.939),(.175,.007,.069),'Mirror',(0,0,-s*.084),b=.003,k=5)
-        tube([(s*.821,.206,.932),(s*.846,.28,.945),(s*.916,.302,.95),
-              (s*.992,.278,.931),(s*1.014,.201,.926)],.004,Y,8,4)
+        # Mounted at the foot of the door glass, aft of the A-pillar.
+        tube([(s*.776,.126,.852,.026),(s*.811,.093,.861,.022),
+              (s*.863,.033,.886,.015),(s*.907,.016,.91,.022)],.018,C,12,4)
+        skin([(-.065,s*.919,.927,.086,.04),(-.053,s*.917,.928,.098,.047),
+              (.003,s*.919,.931,.097,.046),(.046,s*.914,.925,.081,.031),
+              (.071,s*.912,.918,.042,.013)],L,32,4,.61)
+        block((s*.916,-.068,.927),(.187,.016,.076),B,b=.007,k=4)
+        block((s*.915,-.082,.927),(.175,.007,.069),'Mirror',(0,0,-s*.084),b=.003,k=5)
+        tube([(s*.821,-.027,.92),(s*.846,.047,.933),(s*.916,.069,.938),
+              (s*.992,.045,.919),(s*1.014,-.032,.914)],.004,Y,8,4)

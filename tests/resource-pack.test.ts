@@ -14,6 +14,8 @@ test('the deploy gate catches missing materials, incomplete GLBs and stray point
   }
   requireDriveAssets(files,catalog.records);
   assert.equal(Object.keys(files).filter(x=>x.startsWith('/drive/terrain/')).length,11);
+  assert.equal(Object.keys(files).filter(x=>x.startsWith('/drive/canopy/')).length,4);
+  assert.throws(()=>requireDriveAssets({...files,'/drive/canopy/fir_tree_01.webp':''},catalog.records),/canopy\/fir_tree_01/);
   assert.equal(Object.keys(files).filter(x=>x.startsWith('/drive/radiance/')).length,17);
   assert.throws(()=>requireDriveAssets({...files,'/drive/radiance/cota-gp.webp':''},catalog.records),/radiance\/cota-gp/);
   assert.throws(()=>requireDriveAssets({...files,'/drive/terrain/cota-gp.webp':''},catalog.records),/terrain\/cota-gp/);

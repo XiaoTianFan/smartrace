@@ -135,6 +135,9 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
       if(finish==='Sidewall')letters.push(o);
       if(finish==='Lacquer')paintCoordinates(o,inverse);
       if(!finishes.has(finish)){
+        // The Blender stencils and the overprinted digits are separated
+        // in metres. A slope-based depth offset can pull the entire
+        // number panel in front of its lettering at three-quarter angles.
         finishes.set(finish,m);
         if(finish==='Carbon'){
           m.color.set(0x303640);m.map=carbon;m.roughnessMap=carbon;m.roughness=.50;
@@ -148,7 +151,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
           // Render each side in turn, with extra reflection at grazing incidence.
           // The driver view uses its own open sight line inside the roll cage.
           m.transparent=true;m.depthWrite=false;m.side=T.DoubleSide;
-          m.opacity=.59;m.metalness=.14;m.roughness=.096;
+          m.opacity=.36;m.metalness=.095;m.roughness=.078;
           if(m instanceof T.MeshPhysicalMaterial){
             m.clearcoat=1;
             m.clearcoatRoughness=.058;
@@ -156,8 +159,8 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
           m.onBeforeCompile=shader=>{
             shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
               float grazing = 1.0 - abs(dot(normalize(vViewPosition),normal));
-              diffuseColor.a = min(.975,diffuseColor.a + .41 * grazing*grazing);
-              outgoingLight += reflectedLight.indirectSpecular * (1.5 + 1.04 * grazing);
+              diffuseColor.a = min(.975,diffuseColor.a + .635 * grazing*grazing);
+              outgoingLight += reflectedLight.indirectSpecular * (1.19 + .78 * grazing);
               #include <opaque_fragment>`);
           };
         }else if(finish==='Ceramic'){
@@ -166,8 +169,6 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
           m.metalness=.056;
         }else if(finish==='Mirror'){
           m.roughness=.21;
-        }else if(finish==='Pin'||finish==='Flash'){
-          m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-1;
         }
       }
       o.castShadow=!!o.parent&&!proxies.has(o.parent)&&/^(Coachwork|Exterior|front-|rear-|HaloPost)/.test(o.parent?.name??'') &&

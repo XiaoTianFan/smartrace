@@ -48,10 +48,10 @@ def decals():
         if F:
             # Paired accent rails travel along the upper nose shoulder.
             paint(Y,0,stripe(Y,[(s*.16,.951,.003),(s*.159,1.119,.012),
-                  (s*.099,1.768,.024),(s*.076,2.32,.032),
-                  (s*.052,2.723,.052),(s*.009,2.919,.034)]),.004)
+                  (s*.126,1.768,.024),(s*.101,2.32,.027),
+                  (s*.088,2.764,.046),(s*.039,2.976,.008)]),.004)
             paint(P,0,stripe(P,[(s*.15,1.075,.003),(s*.116,1.293,.006),
-                  (s*.071,1.74,.005),(s*.059,2.297,.003)]),.002)
+                  (s*.098,1.74,.005),(s*.082,2.297,.003)]),.002)
             # Keep the three flashes ahead of both possible end letters
             # even where the pod curves away under the cooling outlet.
             paint(P,s,letters(P,-.146*s,.463,.196,'SMARTPLAY',.056*s,.79),.004)
@@ -65,7 +65,13 @@ def decals():
             paint(P,s,letters(P,-.467*s,.905,.145,'A R C',.02*s,.92),.004)
             paint(P,s,letters(P,-1.278*s,.555,.191,number),.003)
             paint(P,s,letters(P,1.286*s,.539,.074,'S P',0,.98),.003)
-            label('SR',(s*.609,-2.326,.677),.162,P,(pi/2,0,s*pi/2))
+            # The race panel follows the rear wing as it turns inboard.
+            def fence(p):return V((s*(wingFence(p.z)+.015),p.y,p.z))
+            label('SR',(0,-2.239,.662),.16,P,(pi/2,0,s*pi/2),project=fence)
+            for j in range(3):
+                y=-2.37+j*.054
+                grid([[V((s*(wingFence(z)+.012),y+d+.46*(z-.46),z))
+                     for d in [-.014,.014]] for z in [.47,.499,.525,.55]],Y,reverse=s<0)
             label('ARC',(s*.986,2.446,.329),.107,P,(pi/2,0,s*pi/2))
             for k in range(3):
                 paint(Y,s,stripe(Y,[(.217+k*.044,.456,.019),(.251+k*.044,.506,.021),
@@ -80,7 +86,7 @@ def decals():
             paint(P,s,stripe(P,[(-1.622,.746,.007),(-1.385,.777,.016),
                   (-1.123,.771,.017),(-.844,.746,.012),(-.533,.726,.004)],s),.006)
             paint(Y,s,stripe(Y,[(-.936,.58,.009),(-.715,.463,.104),(-.492,.401,.128),
-                  (-.216,.369,.116),(.107,.338,.089),(.441,.309,.058),(.656,.314,.006)],s),.006)
+                  (-.216,.369,.116),(.107,.338,.089),(.357,.294,.046),(.521,.271,.004)],s),.006)
             paint(P,s,stripe(P,[(-.609,.555,.003),(-.43,.496,.027),
                   (-.208,.459,.018),(.124,.403,.005)],s),.005)
             for j in range(3):
@@ -123,8 +129,9 @@ def decals():
         paint(P,0,letters(P,0,1.189,.091,'S M A R T',pi),.003)
         paint(P,0,letters(P,0,1.422,.081,'E S',pi),.003)
         paint(P,0,letters(P,0,1.934,.074,'− • −',pi),.003)
-        paint(P,0,letters(P,0,2.137,.127,'A R C',pi/2),.003)
-        paint(P,0,letters(P,0,2.56,.096,'SR',pi),.003)
+        paint(P,0,letters(P,0,2.142,.111,'A R C',pi),.003)
+        paint(P,0,letters(P,0,2.361,.065,'S M A R T',pi),.003)
+        paint(P,0,letters(P,0,2.615,.115,'SR',pi),.003)
     if not F:
         paint(P,0,letters(P,0,1.655 if H else 1.522,.099,'S M A R T P L A Y',pi))
         if not H:paint(P,0,letters(P,0,-.64,.497,number,pi),.0012)

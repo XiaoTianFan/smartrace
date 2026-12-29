@@ -75,7 +75,11 @@ def race_leg(s):
         wrinkle=.0022*sin(phase)+.0017*cos(1.67*phase+2.6*a)+.00068*sin(282*t+6*a)
         wrinkle*=.32+.83*smooth(remap(u,.18,.38))*(1-smooth(remap(u,.477,.548)))
         r=wrinkle+offset
-        return (eyex+s*(span+(w+r)*sgn(sin(a),.88)),eyey+t+s*.006,cap-below+(h+r)*sgn(cos(a),.91))
+        drop=below-(h+r)*sgn(cos(a),.91)
+        # The Formula driver's legs extend almost horizontally into the
+        # nose. Flatten the underside into the seat insert above the tub.
+        if F and drop>.064:drop=.064+.078*(1-exp(-((drop-.064)/.078)))
+        return (eyex+s*(span+(w+r)*sgn(sin(a),.88)),eyey+t+s*.006,cap-drop)
     n=24
     grid([[fabric(j,TAU*i/n) for i in range(n)] for j in range(len(sections))],'Knit',True,True,s<0)
     def band(lo,hi,a,b,m,r):

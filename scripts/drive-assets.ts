@@ -4,6 +4,8 @@ const materials=[
   'clean_asphalt.webp','clean_asphalt_normal.webp','asphalt_pit_lane.webp','rubber.png',
   'dry.webp','grass_ground.webp','stadium_limestone_gravel_floor.webp',
   'fir_tree_01.webp','island_tree_01.webp','pine_tree_01.webp','tree_small_02.webp','fronds.webp',
+  'canopy/fir_tree_01.webp','canopy/island_tree_01.webp',
+  'canopy/pine_tree_01.webp','canopy/tree_small_02.webp',
   'rail.webp','tyrestack.webp','pads.webp','mesh.png','wall.webp','terrace.webp','seating.png',
   'probe-day.hdr','probe-dusk.hdr','sky.webp','sky-env.webp','evening.webp','evening-env.webp','tread.webp',
 ];

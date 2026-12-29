@@ -69,6 +69,9 @@ export function mountRimExposure(group:T.Group,frontRadius:number,rearRadius:num
     const material=mesh.material as T.MeshStandardMaterial;
     const solid=material.name!=='RimMotion';
     if(solid&&material.name!=='Forged'&&material.name!=='RimLip')return;
+    // A stationary grille or roll cage can share a metallic finish with
+    // the hubs. Only a real wheel pivot participates in spoke exposure.
+    if(!/^(front|rear)-(left|right)-wheel$/.test(mesh.parent?.name??''))return;
     const rear=mesh.parent!.name.startsWith('rear-');
     parts.push({mesh,solid,rear});
     if(solid)return;

@@ -3,7 +3,7 @@
  * antenna, for example, is included in its height. See coachwork.md. */
 export const cars=[
   {id:'aeroFormula',label:['Formula','方程式'],note:'open-single-seater',
-    old:[4648,1943,3100,1321],new:[5562,2000,3600,1142]},
+    old:[4648,1943,3100,1321],new:[5616,2000,3600,1142]},
   {id:'touringRWD',label:['GT','GT'],note:'front-engine-gt',
     old:[5184,2292,2750,1570],new:[4746,2048,2630,1239]},
   {id:'momentumFWD',label:['Cup','杯赛'],note:'front-drive-cup-hatch',

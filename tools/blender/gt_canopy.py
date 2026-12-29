@@ -61,11 +61,12 @@ def gtCanopy():
                     grid(rows[start:end+1],m,reverse=s>0)
                 for j in [0,7]:
                     tube([r[j] for r in rows[n+1:n*13]],.0084,B,9)
-                # The B pillar leans slightly forward and frames the rear
-                # quarter pane. Align its base with the door seam.
+                # The short divider rakes aft into the roof. Interpolate
+                # along the glass so the bright edge has no stair steps.
                 c=[]
                 for j in range(13):
-                    q=points[n*8-j//5]
+                    u=n*8-2+5.4*j/12
+                    q=[mix(x,y,u-int(u)) for x,y in zip(points[int(u)],points[int(u)+1])]
                     lo,hi=sash(q)
                     c.append(rail(s,q,mix(lo,hi,j/12),.003))
                 tube(c,.018,C,12,aspect=1.14)
@@ -74,20 +75,22 @@ def gtCanopy():
                     disk(rows[j][0]+V((s*.005,0,.009)),.0032,.004,S,8)
             else:
                 grid(rows,L,reverse=s>0)
-        # A circular filling port and removable screws in the quarter window.
+        # The oval service cover follows the slope of the quarter window.
         def port(t,r,d):
-            a=1.011+.086*r*cos(t)
+            a=1.115+r*(.121*cos(t)+.023*sin(t))
+            h=1.006+r*(.061*sin(t)-.04*cos(t))
             q=points[62]
             for p,b in zip(points,points[1:]):
                 if p[2]>=-a>=b[2]:
                     q=[mix(x,y,remap(-a,p[2],b[2])) for x,y in zip(p,b)]
                     break
-            v=(1.005+.055*r*sin(t)-q[6]+.033)/(q[1]-q[4]-q[6]+.033)
+            v=(h-q[6]+.026)/(q[1]-q[4]-q[6]+.033)
             return rail(s,q,v,d)
         grid([[port(i*TAU/36,r,d) for i in range(36)] for r,d in
               [(1,.001),(.95,.005),(.8,.008),(.54,.009),(.01,.01)]],C,True)
-        tube([port(i*TAU/36,.58,.01) for i in range(37)],.0028,S,7)
-        for i in range(6):disk(port(i*TAU/6,.796,.009),.0035,.003,S,9)
+        tube([port(i*TAU/36,.95,.007) for i in range(37)],.003,B,7)
+        tube([port(i*TAU/36,.823,.01) for i in range(37)],.0019,S,7)
+        for i in range(10):disk(port(i*TAU/10,.729,.01),.0035,.004,S,9)
         # Folded cage and seat bulkhead are seen through both windows.
         tube([(s*.711,.259,.808),(s*.686,-.07,1.014),(s*.587,-.42,1.149),
               (s*.566,-.814,1.144),(s*.568,-1.019,1.105),
@@ -96,9 +99,22 @@ def gtCanopy():
         rod((s*.638,-.892,.693),(s*.572,-.904,1.106),.025,C,10)
         tube([(s*.684,.249,.824),(s*.445,.41,.831),(0,.467,.844)],.026,'Alcantara',12,6)
     rod((-.558,-.405,1.135),(.558,-.405,1.135),.027,S,12)
+    # The diagonal braces and gussets between the roof and forward
+    # tunnel are visible behind the windscreen from outside the car.
+    for s in both:
+        tube([(s*.595,-.976,1.118),(s*.445,-.905,1.06),
+              (s*.122,-.785,.868),(s*.04,-.721,.781)],.024,S,14,3)
+        tube([(s*.672,.24,.829),(s*.642,.08,.935),(s*.582,-.246,1.103),
+              (s*.505,-.413,1.12)],.021,S,12,5)
+        rod((s*.54,-.423,1.109),(s*.249,-.416,1.118),.033,'Alcantara',15)
+        rod((s*.643,-.647,.787),(s*.573,-.395,1.11),.015,S,12)
+    # A dark dash roll and low instrument hood mask the bare bulkhead.
+    tube([(x,.198-.08*x*x,.808-.065*x*x) for x in
+         [-.699,-.52,-.26,0,.26,.52,.699]],.055,'Alcantara',14,4,aspect=.61)
+    ell((eyex,.108,.84),(.232,.163,.068),C,power=.68)
     # Visor band and a fitted flexible single-arm wiper. Use the same
     # physical sweep as the windscreen so they remain flush on a high view.
-    first=n*4-3;last=n*5
+    first=n*3+1;last=n*5
     grid([[top(q,j/30,.005) for j in range(-30,31)] for q in points[first:last+1]],C,reverse=True)
     tube([top(points[first],j/30,.006) for j in range(-30,31)],.0043,Y,8)
     vv,_,_=parts.setdefault(('Exterior',P),([],[],[]))

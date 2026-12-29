@@ -5,7 +5,7 @@ sys.path.insert(0,str(Path(__file__).parent))
 from chassis import *
 ID=sys.argv[-1]; F=ID=='aeroFormula'; H=ID=='momentumFWD'
 w,wb,R,eyex,eyey,eyez,steery,steerz,number={
- 'aeroFormula':(2.000,3.600,.360,0,.225,.843,.727,.553,'27'),
+ 'aeroFormula':(2.000,3.600,.360,0,.225,.776,.727,.487,'27'),
  'touringRWD':(2.049,2.630,.340,-.342,-.516,1.042,.012,.741,'64'),
  'momentumFWD':(1.798,2.579,.305,-.311,-.197,1.134,.334,.838,'19')
 }[ID]
@@ -48,6 +48,7 @@ mat('Ceramic','a5adb3',.33,.36)
 mat('Sidewall','ccd0c9',.015,.66)
 mat('Forged','171c23' if H else '59626b',.34 if H else .83,.38 if H else .27)
 mat('RimLip','59626b' if H else 'd5dce1',.83 if H else .94,.27 if H else .19)
+if F:mat('RimCover','262a31',.45,.232,coat=.71)
 mat('RimMotion','343942' if H else '626a73',.52 if H else .76,.42 if H else .34)
 L='Lacquer';C='Carbon';B='Void';D='Tyre';Y='Flash';S='RaceSteel';P='Pin';M='Chrome'
 body=use('Frame')
@@ -110,7 +111,7 @@ def wheel(which,s):
     gt=not F and not H
     for f in both:
         ring((f*(t-.008),0,0),rim,.007,S,64,7)
-        ringR=R-(.032 if H else .046 if F else .041)
+        ringR=R-(.032 if H else .03 if F else .041)
         ring((f*(wall_x(ringR)-.0008),0,0),ringR,.0021,Y if F else 'Ceramic',112,6)
         ringR+=.008
         ring((f*(wall_x(ringR)-.0005),0,0),ringR,.0014,D,112,5)
@@ -187,18 +188,37 @@ def wheel(which,s):
             alpha=i*pi*.2
             disk((s*.122,.053*cos(alpha),.053*sin(alpha)),.005,.005,B,8)
     if F:
-        # The 18-inch wheel carries a dished carbon cover. Leave the
-        # center-lock socket exposed and form its recess with a rolled lip.
-        lathe((s*t,0,0),[(s*d,r) for d,r in [(-.046,.059),(-.032,.056),
-              (-.017,.055),(-.011,.059),(-.008,.074),(-.003,.167),(-.006,.214),
-              (-.008,.232),(-.016,.234),(-.019,.128),(-.046,.059)]],C,72)
-        ring((s*(t-.009),0,0),.062,.003,S,48,6)
-        ring((s*(t-.005),0,0),.207,.0032,Y,56,6)
-        ring((s*(t-.0004),0,0),.169,.0015,S,56,5)
-        for j in range(6):
-            u=TAU*j/6
-            lathe((s*(t-.0038),0,0),[(0,.177),(.0005*s,.197)],B,7,'x',False,.74,u)
-
+        # A dished 18-inch cover, recessed service ports and a rolled
+        # hub return. Wind the visible face from the rim towards the hub
+        # on +X, so the visibility bake sees the outside of the wheel.
+        dish=[(-.019,.231),(-.011,.233),(-.007,.23),(-.006,.219),
+              (-.008,.212),(-.01,.198),(-.009,.188),(-.006,.17),
+              (-.004,.146),(-.003,.108),(-.0035,.086),(-.006,.074),
+              (-.011,.067),(-.017,.064),(-.027,.062),(-.034,.057)]
+        lathe((s*t,0,0),[(s*d,r) for d,r in (dish if s>0 else dish[::-1])],'RimCover',88)
+        ring((s*(t-.009),0,0),.213,.0019,S,80,6)
+        ring((s*(t-.012),0,0),.065,.0034,Y,56,7)
+        ring((s*(t-.011),0,0),.052,.0023,S,48,6)
+        # Twelve-sided single nut with a captive inner safety collar.
+        disk((s*(t-.014),0,0),.042,.019,S,12)
+        disk((s*(t-.004),0,0),.033,.004,B,20)
+        ring((s*(t-.001),0,0),.026,.0028,M,24,7)
+        disk((s*(t-.001),0,0),.012,.004,'Brake',10)
+        for j in range(7):
+            u=TAU*j/7+.037
+            def polar(d,r,v=0):
+                return (s*(t-d),r*cos(u+v),r*sin(u+v))
+            disk(polar(.008,.188),.014,.004,B,14)
+            ring(polar(.006,.188),.013,.0018,S,16,5)
+            # Narrow radial index marks on the satin face. The machining
+            # bellies away from the index as it meets the outer depression.
+            strip=[(.157,.0035,.038),(.147,.0021,.033),
+                   (.121,.0014,.013),(.105,.0014,.002)]
+            grid([[polar(d,r,v) for v in [-a,a]] for r,d,a in strip],'Ceramic',reverse=s<0)
+        # A continuous compound band follows the crown at both viewing
+        # distances. It shares the driver's accent colour.
+        band=[(s*(wall_x(r)+.0011),r) for r in [.327,.325,.321,.317]]
+        lathe(pos,band if s>0 else band[::-1],Y,112)
         disk((-s*(t-.003),0,0),rim-.005,.012,C,40)
     # Angled valve, locking sleeve and a moulded bead at the wheel rim.
     ring((s*(t-.002),0,0),rim+.009,.0021,C,60,6)

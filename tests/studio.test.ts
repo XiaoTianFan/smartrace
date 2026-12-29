@@ -77,7 +77,7 @@ test('the studio loads one pair, preserves a split across choices and returns to
     await click('Rebuilt');assert.equal(split().props.value,35);
     await click('中文');await click('侧面');await click('方程式');
     assert.equal(document.documentElement.lang,'zh-CN');
-    assert.match(JSON.stringify(ui!.toJSON()),/5,562/);
+    assert.match(JSON.stringify(ui!.toJSON()),/5,616/);
     await act(async()=>page.findAllByType('img')[0].props.onError());
     assert.ok(page.findByProps({role:'alert'}));
     await click('尾部');assert.equal(page.findAllByType('img').length,2);

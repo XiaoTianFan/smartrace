@@ -17,7 +17,7 @@ I inspected the concept and the rendered proofs with `view_image`. The desktop r
 * The side photo spans the page. Previous is on the left, Rebuilt on the right. The white divider starts at 35%.
 * The ruler runs from 0 to 6 m under the side image, with even 1 m intervals. The shorter front and rear plates carry a 3 m ruler.
 * The figures follow Length, Width, Wheelbase and Height. Each pair reads from the former dimension to the rebuilt one, in millimetres.
-* The axle alignment sentence and Reference notes link end the comparison. Visible English text on the default view matches the reference. The car numbers and lettering are part of the custom paint.
+* The axle alignment sentence and Reference notes link end the comparison. The default English labels match the concept. The rebuilt Formula length now reads 5,616 mm following the front wing and tail revisions. The car numbers and lettering are part of the custom paint.
 
 The former nose and front axle sit farther back than the illustrative concept. This is intentional. Both images use the actual vehicle meshes, the same 5 mm per pixel scale and the same axle midpoint. In Chinese the labels are translated. On narrow screens the selectors wrap, the measurements use two columns and the controls sit above the image. This keeps the Cup's wing visible and leaves the divider's full travel available. The revised rules keep the Rear button in view and improve arrow contrast.
 

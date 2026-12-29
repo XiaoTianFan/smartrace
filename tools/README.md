@@ -98,3 +98,26 @@ Run `npm run bake:replays` after updating the optimized setups, solver, tracks o
 The solver worker uses the `SLAP` layout with aligned double-precision columns. For publication the [encoder](../scripts/encode-stock.ts) takes second differences modulo 2⁶⁴ on the raw bit patterns, groups bytes by significance and sets the `SLD2` signature. Both versions use the same section table and corner IDs. The [reader](../src/lib/replayCodec.ts) restores the data with pairs of 32-bit integers. Run `node --import tsx --test tests/replay-codec.test.ts tests/replay-assets.test.ts` to compare the two representations.
 
 To verify the website, run `npm test` and `npm run build` from the repository root. The page requires HTTP hosting. Vite adds content-based paths for all assets in production.
+
+## Tree captures
+
+The web scene needs one [WebP atlas](../public/drive/canopy) for the tree species on the selected circuit. [canopy.py](circuits/canopy.py) renders the individual trees in Cycles. [foliage.mjs](circuits/foliage.mjs) verifies the silhouettes and packs the 64 views. [The renderer](../src/three/canopy.ts) keeps the position and yaw of each tree as the car passes. The single-view textures in `public/drive` remain available for offline circuit editing and lighting.
+
+Download the 1k glTF files and their linked buffers and textures from Poly Haven for [fir](https://polyhaven.com/a/fir_tree_01), [pine](https://polyhaven.com/a/pine_tree_01), [island tree](https://polyhaven.com/a/island_tree_01) and [small tree](https://polyhaven.com/a/tree_small_02). Each directory under `TREE_SOURCE` uses the asset ID below. Name its main file `model.gltf`, preserving the relative paths to the binary and textures. The largest pack has over 17 million triangles, so the command imports one tree at a time. Use Blender 4.3.2 and the root npm dependencies.
+
+```sh
+set -e
+export TREE_SOURCE=/path/to/gltf-packs
+for tree in fir_tree_01 pine_tree_01 island_tree_01 tree_small_02
+do
+  case "$tree" in
+    fir*|pine*) individuals="0 1 2" ;;
+    *) individuals=0 ;;
+  esac
+  for index in $individuals
+  do
+    blender -b --threads 1 --python-exit-code 2 -P tools/circuits/canopy.py -- "$tree" "$index"
+  done
+  node tools/circuits/foliage.mjs "$tree"
+done
+```

@@ -1,3 +1,4 @@
+import {addTreeLines} from './canopy';
 import {groundLight} from './groundLight';
 import {attachExposure} from './roadExposure';
 import {landscapeFog,ridgeMaterial} from './relief';
@@ -165,37 +166,6 @@ function sceneryMaterial(key:string,texture:(key:string,linear?:boolean)=>T.Text
   return m;
 }
 
-function addTreeLines(scene:T.Group,meta:Record<string,any>,correct:ReturnType<typeof heightCorrection>,texture:(key:string)=>T.Texture){
-  const trees:number[]=meta.grove||[];
-  if(!trees.length)return;
-  const leaves=texture(meta.tree);
-  leaves.wrapS=leaves.wrapT=T.ClampToEdgeWrapping;
-  const material=new T.MeshBasicMaterial({map:leaves,alphaTest:.36,side:T.DoubleSide});
-  const geometry=new T.PlaneGeometry(1,1);
-  const matrix=new T.Matrix4(),tint=new T.Color();
-  const patches=new Map<number,number[]>();
-  for(let i=0;i<trees.length;i+=5){
-    const key=Math.floor(trees[i]/380)*8192+Math.floor(trees[i+1]/380);
-    const patch=patches.get(key);
-    if(patch)patch.push(i);else patches.set(key,[i]);
-  }
-  for(const patch of patches.values()){
-    const mesh=new T.InstancedMesh(geometry,material,patch.length*2);
-    mesh.name='tree-lines';
-    mesh.castShadow=true;
-    for(let j=0;j<patch.length;j++){
-      const i=patch[j],x=trees[i],y=trees[i+1],z=trees[i+2]+(correct?.(x,y)??0),h=trees[i+3],w=trees[i+4];
-      const shade=.75+.21*Math.sin(i*7.3);
-      tint.setRGB(shade,shade*1.05,shade*.85);
-      for(let k=0;k<2;k++){
-        matrix.makeRotationY(i*2.39+k*Math.PI/2).scale(new T.Vector3(w,h,1)).setPosition(x,z+h/2,-y);
-        mesh.setMatrixAt(2*j+k,matrix);mesh.setColorAt(2*j+k,tint);
-      }
-    }
-    scene.add(mesh);
-  }
-}
-
 export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?:ArrayBuffer){
   const scene=await loadModel(source??'/drive/circuits/'+track.id+'.glb');
   try{
@@ -297,7 +267,7 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
     });
     replaced.forEach(m=>m.dispose());
     if(!scene.getObjectByName('road'))throw new Error('Circuit road missing');
-    addTreeLines(scene,meta,correct,texture);
+    addTreeLines(scene,{tree:meta.tree,grove:meta.grove},correct,texture);
     scene.updateMatrixWorld(true);
     scene.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false});
     return scene;

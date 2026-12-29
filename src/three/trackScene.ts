@@ -108,6 +108,14 @@ function makeCornerBoard(label: string): Material {
   return new MeshBasicMaterial({ map: texture, side: DoubleSide });
 }
 
+// The overlays already clear the road in metres. Bias by a couple of depth
+// steps only. At a grazing angle, a slope bias can pull paint from a
+// distant part of the course through the intervening crash barrier.
+const roadPaint = {
+  transparent: true, depthWrite: false, forceSinglePass: true,
+  polygonOffset: true, polygonOffsetUnits: -2, polygonOffsetFactor: 0
+};
+
 /** Surface rings use the same calculated apex and local road pose as the map/car.
  * The frame already includes the line's banking-height offset; only a small normal
  * lift is added here so the paint does not fight the road or colored racing line. */
@@ -117,8 +125,8 @@ function addRacingApexes(group: Group, track: TrackDefinition, lap: LapResult): 
   if (!apexes.length) return;
   const outlineGeometry = new RingGeometry(1.10, 1.53, 48).rotateX(-Math.PI / 2);
   const ringGeometry = new RingGeometry(1.18, 1.45, 48).rotateX(-Math.PI / 2);
-  const outlineMaterial = new MeshBasicMaterial({ color: '#101719', side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const ringMaterial = new MeshBasicMaterial({ color: '#e4e7df', side: DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+  const outlineMaterial = new MeshBasicMaterial({ color: '#101719', side: DoubleSide, ...roadPaint });
+  const ringMaterial = new MeshBasicMaterial({ color: '#e4e7df', side: DoubleSide, ...roadPaint });
   for (const apex of apexes) {
     const pose = poseAtFrame(lap, apex), marker = new Group();
     marker.name = `racing-apex-${apex.cornerId}`;
@@ -247,7 +255,7 @@ export function createTrackScene(track: TrackDefinition, lap: LapResult, venue?:
     pavement=venue.getObjectByName('road') as Mesh;
   }else pavement=softwareRoad();
   const unlit=new MeshBasicMaterial({vertexColors:true,side:DoubleSide,toneMapped:false,
-    ...(venue?{transparent:true,opacity:.74,depthWrite:false,polygonOffset:true,polygonOffsetUnits:-2,polygonOffsetFactor:-1}:{})});
+    ...(venue?{...roadPaint,opacity:.74}:{})});
   const racingLine = addBatch(group, 'racing-line', line, unlit);
   racingLine.renderOrder = 2;
   const direction=lap.direction;

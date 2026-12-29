@@ -35,8 +35,12 @@ def forward_trim(ceiling,windshield,q,z):
         # Flocked door top, mirror adjustment wire and side-window seal.
         tube([(s*X*.829,windshield-.043,joint_z-.019),(s*X*.914,.202,joint_z-.016),
               (s*X*.945,eyey-.242,joint_z-.047)],.019,C,10,5)
-        tube([(s*X*.922,.265,.939),(s*X*.89,.294,.926),(s*X*.925,.256,.875),
-              (s*X*.919,.147,.836)],.005,B,7,4)
+        if H:
+            tube([(s*X*.922,.265,.939),(s*X*.89,.294,.926),(s*X*.925,.256,.875),
+                  (s*X*.919,.147,.836)],.005,B,7,4)
+        else:
+            tube([(s*.901,.012,.906),(s*.861,.046,.888),(s*.838,.063,.849),
+                  (s*.866,.037,.804)],.004,B,7,4)
         for t in [-.02,.07,.16]:
             disk((s*X*.893,t,.902),.006,.006,S,10,'z')
     # Curve the dashboard's top edge down to meet the cowl with a smooth

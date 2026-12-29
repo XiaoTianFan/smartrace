@@ -94,6 +94,16 @@ test('editing a racing line retains the environment and matches a fresh rebuild'
   const bytes=asset('circuits',track.id);
   const scene=await loadTrackScene(track,a,()=>{},bytes),fresh=await loadTrackScene(track,b,()=>{},bytes);
   const pavement=scene.group.getObjectByName('road'),line=scene.group.getObjectByName('racing-line') as Mesh;
+  scene.group.traverse(obj=>{
+    if(!(obj instanceof Mesh)||!/^racing-(line|apex-)/.test(obj.name))return;
+    // At Indy 435 m the previous slope bias showed the far line through
+    // the guardrail. The markers and line must follow the same depth rule.
+    const m=obj.material;
+    assert.ok(m.depthTest&&!m.depthWrite&&m.polygonOffset);
+    assert.equal(m.polygonOffsetFactor,0);
+    assert.ok(m.transparent&&m.forceSinglePass);
+    if(obj!==line)assert.ok(obj.renderOrder>line.renderOrder);
+  });
   const old=line.geometry.attributes.position.array.slice();
   scene.updateLap(b);
   assert.equal(scene.group.getObjectByName('road'),pavement);

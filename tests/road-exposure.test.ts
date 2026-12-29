@@ -11,8 +11,26 @@ import {exposureSeconds,exposureVector} from '../src/three/roadExposure';
 import {poseAtFrame} from '../src/three/driveMath';
 import {loadVehicle} from '../src/three/vehicleAsset';
 import {createGhost} from '../src/three/ghost';
+import {mountRimExposure} from '../src/three/rimExposure';
 
 const track=tracks.find(t=>t.id==='cota-gp')!;
+
+test('a fixed radiator sharing a spoke finish stays visible in motion',()=>{
+  const body=new T.Group(),wheel=new T.Group(),mat=new T.MeshStandardMaterial();
+  mat.name='Forged';
+  const spoke=new T.Mesh(new T.BoxGeometry(),mat),radiator=spoke.clone();
+  wheel.name='front-left-wheel';
+  wheel.add(spoke);
+  body.add(wheel,radiator);
+  const expose=mountRimExposure(body,.34,.3525)!;
+  for(const moving of [true,false,true]){
+    expose(false,moving ? .2 : 0);
+    assert.equal(spoke.visible,!moving);
+    assert.ok(radiator.visible);
+  }
+  spoke.geometry.dispose();
+  mat.dispose();
+});
 
 for(const profile of vehicleProfiles){
   test(profile.id+' exposure follows axle speed and disappears on pause, seek and camera changes',async()=>{

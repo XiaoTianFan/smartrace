@@ -1,6 +1,6 @@
 # Measuring the replay cars
 
-[Formula at Austin](https://smartrace.xiaotianfanx.com/?view=orbit&track=cota-gp&car=aeroFormula&at=680) · [GT at Austin](https://smartrace.xiaotianfanx.com/?view=orbit&track=cota-gp&car=touringRWD&at=680) · [Hatch at Silverstone](https://smartrace.xiaotianfanx.com/?view=orbit&track=silverstone-gp&car=momentumFWD&at=3463) · [Editable scenes](../../models)
+[Formula at Austin](https://smartrace.xiaotianfanx.com/?view=orbit&track=cota-gp&car=aeroFormula&at=680) · [GT at Austin](https://smartrace.xiaotianfanx.com/?view=orbit&track=cota-gp&car=touringRWD&at=680) · [Hatch at Silverstone](https://smartrace.xiaotianfanx.com/?view=orbit&track=silverstone-gp&car=momentumFWD&at=3463) · [Camera measurements](registration.md) · [Editable scenes](../../models)
 
 The first bodies took their wheelbase and width from the generic handling presets. The open car ended up short between the axles with a high airbox. The GT had large overhangs, an upright cabin and too much glass. A close, wide orbit lens exaggerated the nearest wheel. More surface detail made those proportions easier to see.
 
@@ -43,7 +43,7 @@ At full resolution one pixel equals 5 mm. Side and overhead views span 6.4 m, wi
 
 | Dimension in mm | Previous | Rebuilt |
 | --- | ---: | ---: |
-| Nose to rear wing | 4,648 | 5,562 |
+| Nose to rear wing | 4,648 | 5,616 |
 | Maximum span | 1,943 | 2,000 |
 | Axle separation | 3,100 | 3,600 |
 | Highest part above road | 1,321 | 1,142 |
@@ -52,6 +52,8 @@ At full resolution one pixel equals 5 mm. Side and overhead views span 6.4 m, wi
 | Eye longitudinal position from axle midpoint, positive forward | −428 | +225 |
 
 The [AMR23 technical sheet](https://www.astonmartinf1.com/en-GB/AMR23) sets the wheelbase and width. The [Pirelli 18-inch specifications](https://press.pirelli.com/a-look-into-the-future-of-formula-1-with-new-18-inch-tyres-for-2022-cars/) set the nominal tyre sizes. [Launch views](https://www.f1-fansite.com/f1-wallpaper/2023-aston-martin-amr23-f1-car-launch-photos/) and [overhead photography](https://www.gpfans.com/en/f1-news/109716/aston-martin-upgrades-red-bull-floor-f1-canadian-grand-prix/) informed the remaining estimates. The wing tips, camera pod, cockpit and eye point are authored dimensions.
+
+The upper halo rail now sits lower. The driver’s eyes moved from 843 to 776 mm above the road, with a corresponding change to the column, shins and hands. The machined wheel covers have a recessed centre and an outward-facing shoulder. The rear body ends in a hollow 112 mm exhaust. The six [camera studies](registration.md) show which features can be checked in the photographs.
 
 The [monocoque and sidepods](../../tools/blender/formula.py) taper in plan towards the gearbox. The [front wing](../../tools/blender/aero.py) rises from the central section into two rolled endplates. The [2023 FIA reference volumes, Appendix 1 §21](https://www.fia.com/sites/default/files/fia_2023_formula_1_technical_regulations_-_issue_4_-_2022-12-07.pdf#page=151) helped set the relative heights. This is a visual study without a legality check. The front fairings steer with the uprights while the tyres roll underneath. The mirrors use the live rear view in the cockpit and a reflective finish outside.
 

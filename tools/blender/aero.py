@@ -4,16 +4,18 @@ Positive Y is the leading edge. The short radial section at each tip rolls up
 into the endplate. This module uses the coachwork materials from cars.py.
 """
 
-def blade(material, section, span, res=18):
+def blade(material, section, span, res=18, throat=0):
     # Cosine-spaced chord samples concentrate points at the nose. The sharp
     # trailing edge has a small physical thickness, avoiding coplanar faces.
-    rows=[]
-    for i in range(-res,res+1):
-        t=i/res
-        rows.append([section(span*t,.5-.5*cos(pi*n/13),sign)
-                     for sign in [1,-1]
-                     for n in (range(14) if sign>0 else range(13,0,-1))])
-    grid(rows,material,True,True)
+    ranges=[(-span,-throat,res),(throat,span,res)] if throat else [(-span,span,res*2)]
+    for lo,hi,count in ranges:
+        rows=[]
+        for i in range(count+1):
+            x=mix(lo,hi,i/count)
+            rows.append([section(x,.5-.5*cos(pi*n/13),sign)
+                         for sign in [1,-1]
+                         for n in (range(14) if sign>0 else range(13,0,-1))])
+        grid(rows,material,True,True)
 
 def foil(x,lead,chord,base,rise,u,sign,thickness,camber):
     h=(.297*sqrt(u)-.126*u-.352*u*u+.284*u**3-.101*u**4)*10
@@ -27,6 +29,11 @@ def endplate(x,outline,thickness,material,rad=.003):
     faces.extend((i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n))
     mesh(verts,faces,material,False,rad,3,True)
 
+def wingFence(z):
+    # Half-span along the ruled rear surface. Rack the lower half inwards
+    # to meet the beam wing. The upper shoulder rolls into the moving flap.
+    return .487+.113*smooth(remap(z,.322,.761))-.058*smooth(remap(z,.77,.927))
+
 def aero():
     # The mainplane spans two metres. Sweep the nose and the outboard
     # portion independently to keep the wing clear of a steered tyre.
@@ -38,23 +45,36 @@ def aero():
             # FIA 2023 Appendix 1, section 21. The slotted region drops
             # towards the shoulder of the tyre and curls up at the tip.
             # The bottom of the central section is above the nose skid.
-            up=.019*peak-.059*tip+.027*t**11
+            up=.027*peak-.047*tip+.02*t**11
             offset,chord,start,lift,gauge,camber=[
                 (.0,.282,.159,.026,.011,.007),
                 (.226,.16,.196,.035,.0082,.009),
                 (.365,.155,.242,.036,.0065,.0065),
-                (.501,.145,.286,.027,.006,.006)
+                (.498,.158,.294,.031,.006,.006)
             ][which]
-            lead=2.997-.260*t**1.21-.021*sin(pi*t)**2
-            spread=.905-.207*t**4+.058*sin(pi*t)**2
+            # The centre section reaches further forward than the two
+            # endplates. Keep the leading edge under the diagonal defined
+            # by XF=-1350 at the centre and XF=-975 at 975 mm half-span.
+            lead=3.141-.377*t-.009*sin(pi*t)**2
+            spread=1.019-.319*t**3+.014*sin(pi*t)**2
             height=.848+.13*peak-.508*tip
             return foil(x,lead-offset*spread,spread*chord,.159+up+(start-.159)*height,
                         lift*height,u,sign,gauge,camber)
         return section
-    for i,m in enumerate([C,L,C,L]):
+    for i,m in enumerate([C,C,C,L]):
         section=front(i)
         blade(m,section,.974,40)
         for s in both:
+            if i==3:
+                # The lettering turns with the upper flap in plan and
+                # follows its camber, including the shoulder roll-off.
+                vertices=parts['Coachwork',P][0]
+                start=len(vertices)
+                label('A R C   L A B',(0,0,0),.108,P,(0,0,0),1.04)
+                for k in range(start,len(vertices)):
+                    x,y,z=vertices[k]
+                    p=V(section(.578*s-x,.48+y/.2,1))
+                    vertices[k]=tuple(p+V((0,.001,.003)))
             if i in [0,3]:
                 contour=[V(section(s*(.089+.876*j/32),.02 if i==0 else .982,1))+V((0,0,.0025))
                          for j in range(33)]
@@ -71,10 +91,10 @@ def aero():
                     tube([a,a+V((0,0,.037)),a+V((.018*s,-.021,.064))],.006,S,8,3)
     for s in both:
         # Narrow triangular foot, outwash slot and returning carbon lip.
-        plate=[(2.756,.144),(2.728,.223),(2.694,.297),(2.647,.356),
-               (2.536,.398),(2.385,.424),(2.282,.427),(2.279,.358),
-               (2.281,.299),(2.303,.266),(2.36,.221),(2.327,.177),
-               (2.297,.143),(2.336,.123),(2.614,.116),(2.722,.122)]
+        plate=[(2.767,.149),(2.742,.218),(2.705,.297),(2.648,.376),
+               (2.559,.425),(2.434,.449),(2.314,.468),(2.301,.397),
+               (2.306,.333),(2.311,.282),(2.333,.213),(2.321,.183),
+               (2.313,.16),(2.347,.137),(2.614,.133),(2.742,.132)]
         endplate(s*.976,plate,.017,L,.004)
         tube([(s*.977,y,z) for y,z in plate[1:7]],.006,Y,10,5,aspect=1.52)
         tube([(s*.982,y,z) for y,z in plate[11:]+plate[:1]],.011,C,11,4,aspect=1.41)
@@ -107,21 +127,30 @@ def aero():
             t=abs(x)/.597
             turn=1-sqrt(max(.003,1-t**8))
             y,chord,z,rise,gauge,bow=[
-              (-2.075,.338,.643,.139,.016,.022),
-              (-2.343,.206,.776,.155,.010,.018),
-              (-2.082,.277,.399,.093,.010,.009),
-              (-2.215,.172,.475,.065,.007,.008)
+              (-1.954,.249,.681,.125,.016,.019),
+              (-2.164,.179,.803,.119,.010,.016),
+              (-1.999,.264,.399,.093,.010,.009),
+              (-2.15,.165,.475,.065,.007,.008)
             ][which]
-            d=.046*t*t+.098*turn if which==0 else (.012*t*t+.008*turn)
-            return foil(x,y-.011*t*t,chord*(1-.126*turn),z+d,rise*(1-.32*turn),u,sign,gauge,bow)
+            d=.021*t*t+.061*turn if which==0 else (.007*t*t+.005*turn)
+            _,p,h=foil(x,y-.011*t*t,chord*(1-.126*turn),z+d,rise*(1-.32*turn),u,sign,gauge,bow)
+            bound=[.597,.597,.538,.527][which]
+            edge=wingFence(h)-(.034 if which==1 else .003)
+            return (x+(edge-bound)*(x/bound)**7,p,h)
         return section
     main,flap,beam,small=[rear(q) for q in range(4)]
-    for surface,m,half in [(main,L,.597),(flap,C,.597),(beam,C,.538),(small,C,.527)]:
-        blade(m,surface,half,28)
+    for surface,m,half in [(main,C,.597),(flap,L,.597),(beam,C,.538),(small,C,.527)]:
+        # Split both beam planes at the exhaust. The 112 mm bore must
+        # remain unobstructed all the way to its separate titanium lip.
+        blade(m,surface,half,28,.077 if surface in (beam,small) else 0)
     tube([flap(k*.591/38,.992,1) for k in range(-38,39)],.0064,Y,8,1,aspect=1.28)
     for s in both:
         # The beam wing consists of two separate elements. Bridge the
         # slot at four pickup points, leaving the rest of the gap open.
+        endplate(s*.081,[(-1.993,.384),(-1.997,.422),(-2.143,.499),
+                         (-2.313,.551),(-2.321,.525),(-2.253,.462),
+                         (-2.124,.377)],.009,C,.0025)
+        tube([(s*.08,-2.114,.357),(s*.081,-2.133,.402),(s*.084,-2.21,.455)],.011,C,10,3)
         for x in [.164,.451]:
             root=V(beam(x*s,.775,1))
             tip=V(small(x*s,.316,-1))
@@ -129,36 +158,60 @@ def aero():
             tube([root-tunnel,root.lerp(tip,.54),tip+tunnel],.006,C,10,2,aspect=1.62)
             disk(tip+tunnel,.007,.004,S,10,'z')
         # A swan-neck carries the wing clear of the upper engine fairing.
-        tube([(s*.082,-1.842,.281,.029),(s*.082,-2.041,.464,.034),
-              (s*.078,-2.09,.686,.039),(s*.066,-2.154,.727,.035),
-              (s*.061,-2.248,.683,.026)],0,C,14,6,aspect=.447)
-        edge=[(-2.053,.456),(-2.056,.64),(-2.087,.762),(-2.137,.812),
-              (-2.291,.912),(-2.407,.952),(-2.534,.965),(-2.548,.954),
-              (-2.548,.615),(-2.53,.515),(-2.478,.456),(-2.373,.391),
-              (-2.318,.384),(-2.188,.389),(-2.094,.412)]
-        endplate(s*.599,edge,.018,L,.004)
-        tube([(s*.599,y,z) for y,z in edge[2:8]],.0064,P,8,4,aspect=1.22)
-        tube([(s*.594,y,z) for y,z in edge[8:]+edge[:1]],.017,C,9,4)
-        # Vertical rain lights, endplate louvres and external fasteners.
-        block((s*.599,-2.554,.686),(.021,.011,.154),B,b=.005,k=3)
-        for j in range(7):
-            block((s*.599,-2.561,.629+.019*j),(.013,.004,.009),'Ruby',b=.001)
-        for j in range(3):
-            endplate(s*.611,[(-2.124-.059*j,.467),(-2.18-.059*j,.475),
-                             (-2.207-.059*j,.545),(-2.177-.059*j,.542)],.005,B,.0015)
-        for y,z in [(-2.159,.726),(-2.472,.886),(-2.455,.604),(-2.122,.454)]:
-            disk((s*.611,y,z),.006,.003,S,10)
+        tube([(s*.082,-1.84,.281,.029),(s*.082,-1.903,.464,.034),
+              (s*.078,-1.923,.669,.039),(s*.066,-1.969,.747,.035),
+              (s*.061,-2.066,.712,.026)],0,C,14,6,aspect=.447)
+        # Each section of the end fence has a rounded leading edge and
+        # a narrow return to the rear light. Two disjoint top edges keep
+        # the through-slot between the DRS flap and the mainplane open.
+        def panel(z,lead,tail):
+            x=wingFence(z)
+            return [V((s*(x+dx),mix(lead,tail,u),z)) for u,dx in [
+               (.0,.0),(.008,.005),(.026,.009),(.068,.01),(.84,.01),
+               (.965,.009),(.992,.006),(1,.0),(.989,-.006),(.948,-.009),
+               (.204,-.009),(.045,-.008),(.011,-.005)]]
+        edge=spline([(.35,-2.142,-2.279),(.356,-2.109,-2.357),
+                     (.394,-2.053,-2.434),(.446,-2.025,-2.459),
+                     (.541,-1.996,-2.46),(.664,-1.955,-2.46),
+                     (.751,-1.933,-2.454),(.785,-1.951,-2.398),
+                     (.799,-1.994,-2.348)],5)
+        grid([panel(*q) for q in edge],C,True,True,s>0)
+        # The inboard return only touches the end of the flap. Its trailing
+        # corner flows up from the fence without capping the slot.
+        upper=spline([(.787,-2.241,-2.375),(.802,-2.272,-2.344),
+                      (.831,-2.304,-2.343),(.873,-2.302,-2.347),
+                      (.896,-2.295,-2.351),(.913,-2.311,-2.35)],5)
+        grid([panel(*q) for q in upper],C,True,True,s>0)
+        tube([(s*wingFence(z),y+.001,z) for z,y,_ in edge],.0046,Y,9)
+        tube([(s*wingFence(z),y-.001,z) for z,_,y in upper],.0044,P,9)
+        for t in [.56,.94]:
+            p=V(flap(s*.597,t,1))
+            tube([p,(s*wingFence(p.z),p.y,p.z),(s*wingFence(p.z),-2.334,p.z)],.009,C,10,4)
+        # Discrete lamps sit in a curved carbon housing, normal to the
+        # surface behind each tyre rather than floating on a flat strip.
+        tube([(s*wingFence(z),-2.458,z) for z in [.53,.602,.68,.715]],.014,B,10,4)
+        for j in range(8):
+            z=.548+.022*j
+            block((s*wingFence(z),-2.473,z),(.013,.004,.01),'Ruby',b=.001)
+        for y,z in [(-2.061,.743),(-2.299,.746),(-2.428,.557),(-2.154,.421)]:
+            disk((s*(wingFence(z)+.011),y,z),.006,.003,S,10)
+        for y,z in [(-2.178,.777),(-2.316,.859)]:
+            disk((s*(wingFence(z)+.011),y,z),.015,.006,C,24)
+            disk((s*(wingFence(z)+.016),y,z),.008,.003,S,12)
         for x in [.14,.447]:
             rod(main(x*s,.941,1),flap(x*s,.331,1),.006,C,9)
-        # Rounded returns at the wing tips leave the slot open.
-        for u in [.185,.76]:
-            a=V(main(.552*s,u,-1))
-            b=V(main(.596*s,u,-1))
-            tube([a,b,b+V((0,0,-.077))],.014,L,9,4)
-    skin([(-2.49,0,.862,.011,.012),(-2.397,0,.855,.026,.022),
-          (-2.237,0,.834,.021,.019),(-2.159,0,.801,.013,.011)],C,20,4,.62)
-    tube([(0,-2.16,.651),(0,-2.154,.767),(0,-2.191,.821)],.014,C,10,3)
-    rod((0,-2.431,.867),(0,-2.482,.887),.007,M,10)
+        # A continuous fillet along the underside carries light around
+        # the corner of the upper plane.
+        roll=[]
+        for i in range(27):
+            p=V(main(.596*s,i/26,-1))
+            roll.append([p+V((s*.055*(cos(t)-1),0,.062*(sin(t)-1)))
+                         for t in (j*pi/18 for j in range(10))])
+        grid(roll,C,reverse=s<0)
+    skin([(-2.308,0,.871,.011,.012),(-2.243,0,.86,.026,.022),
+          (-2.121,0,.841,.021,.019),(-2.017,0,.801,.013,.011)],C,20,4,.62)
+    tube([(0,-2.026,.703),(0,-2.034,.784),(0,-2.121,.843)],.014,C,10,3)
+    rod((0,-2.248,.866),(0,-2.321,.895),.007,M,10)
     # Wrap lettering around both faces of the moving plane.
     for sign in [1,-1]:
         v,_,_=parts['Coachwork',P]
@@ -166,5 +219,5 @@ def aero():
         label('S M A R T P L A Y',(0,0,0),.154,P,(0,0,0),1.04)
         for i in range(start,len(v)):
             x,y,z=v[i]
-            face=V(flap(-x*sign,.57+y/.264,sign))
+            face=V(flap(-x*sign,.56+y/.246,sign))
             v[i]=tuple(face+V((0,.002*sign,.004*sign)))
