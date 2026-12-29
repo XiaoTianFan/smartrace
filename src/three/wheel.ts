@@ -1,15 +1,21 @@
 import * as T from 'three';
 import type {LapFrame} from '../model';
 
-/** A single lit LED strip with a live speed, steering and pedal display. Values
+/** Live pedal lights on the wheel and the optional fixed dashboard. Values
  * come from the lap sampler. There is no inferred gear or engine-speed channel. */
-export function mountDisplay(lcd:T.Object3D,steering:T.Object3D){
+export function mountDisplay(lcd:T.Object3D,steering:T.Object3D,dash?:T.Object3D){
   const leds=new T.InstancedMesh(new T.CircleGeometry(.00345,12),
     new T.MeshBasicMaterial({toneMapped:false}),15);
   leds.name='pedal-feedback';
   const m=new T.Matrix4();
   for(let i=0;i<15;i++)leds.setMatrixAt(i,m.makeTranslation((i-7)*.0091,.066,.030));
   steering.add(leds);
+  const second=dash?new T.InstancedMesh(new T.BoxGeometry(.011,.007,.004),leds.material,15):undefined;
+  if(second&&dash){
+    second.name='console-feedback';
+    for(let i=0;i<15;i++)second.setMatrixAt(i,m.makeTranslation((i-7)*.016,0,0));
+    dash.add(second);
+  }
   const canvas=typeof document!=='undefined'?document.createElement('canvas'):null;
   if(canvas){canvas.width=320;canvas.height=194}
   const ctx=canvas?.getContext('2d');
@@ -36,6 +42,8 @@ export function mountDisplay(lcd:T.Object3D,steering:T.Object3D){
         leds.setColorAt(i,color);
       }
       leds.instanceColor!.needsUpdate=true;
+      // Both bars share the instance attribute and use the same upload.
+      if(second)second.instanceColor=leds.instanceColor;
     }
     lastSpeed=speed;lastSteer=angle;lastGas=gas;lastBrake=brake;
     if(!ctx||!map)return;

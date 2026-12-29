@@ -4,6 +4,8 @@ import type { LapFrame, VehicleProfile } from '../model';
 /** Local forward −Z, right +X, up +Y for both the glTF and SVG renderers. */
 export interface CarModel {
   group: THREE.Group;
+  /** Local hull extent in metres. Excludes the contact shadow. */
+  bounds?: THREE.Box3;
   wheelRadiusM: number;
   /** Driver camera and look-at point in the car's local coordinates. */
   driverEye: THREE.Vector3;
@@ -12,7 +14,7 @@ export interface CarModel {
   setPose(roadWheelRad: number, steeringWheelRad: number, wheelRotationRad: number, driverView: boolean): void;
   updateInstruments?: (frame:LapFrame)=>void;
   mirrors?: import('./mirrors').Mirrors;
-  setPaint?: (paint:readonly string[])=>void;
+  setPaint?: (paint:readonly string[],pattern?:import('./livery').Pattern)=>void;
   setHalo?: (visible:boolean)=>void;
   dispose(): void;
 }

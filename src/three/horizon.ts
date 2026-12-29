@@ -28,7 +28,12 @@ export function horizon(scene:T.Scene) {
         vec3 dir = normalize(ray);
         vec2 uv = equirectUv(dir);
         uv.y -= 0.048 * twilight;
-        vec3 light = texture2D(sky, uv).rgb * gain;
+        // Adjacent rays at the panorama seam are 1 texture period apart.
+        // Explicitly wrap the horizontal differential before mip selection.
+        vec2 dx = dFdx(uv), dy = dFdy(uv);
+        dx.x -= floor(dx.x + 0.5);
+        dy.x -= floor(dy.x + 0.5);
+        vec3 light = textureGrad(sky, uv, dx, dy).rgb * gain;
         float mu = max(0.0, dot(dir, sunAxis));
         vec3 solar = mix(vec3(1.0,.958,.878), vec3(1.,.59,.24), twilight);
         light += solar * (pow(mu, 28.) * .21 + pow(mu, 750.) * 1.1 + pow(mu, 9900.) * 11.);

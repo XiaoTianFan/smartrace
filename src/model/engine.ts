@@ -125,11 +125,18 @@ function sourceAt(points: CenterlineSample[], u: number): CenterlineSample {
 }
 
 function smoothPeriodic(values: number[], passes: number): number[] {
-  let current = values.slice();
-  const n = current.length;
+  // Swap two buffers for every pass, preserving the exact five-tap order at
+  // the wrap. The 1 m study grid uses dozens of passes on thousands of points.
+  const n = values.length;
+  let current = values.slice(), next = values.slice();
   for (let pass = 0; pass < passes; pass++) {
-    current = current.map((_, i) => (current[(i + n - 2) % n] + 4 * current[(i + n - 1) % n]
-      + 6 * current[i] + 4 * current[(i + 1) % n] + current[(i + 2) % n]) / 16);
+    let back2 = current[n - 2], back1 = current[n - 1], center = current[0], ahead = current[1];
+    for (let i = 0; i < n; i++) {
+      const far = current[i + 2 < n ? i + 2 : i + 2 - n];
+      next[i] = (back2 + 4 * back1 + 6 * center + 4 * ahead + far) / 16;
+      back2 = back1; back1 = center; center = ahead; ahead = far;
+    }
+    const swap = current; current = next; next = swap;
   }
   return current;
 }
@@ -152,7 +159,8 @@ export function buildTrackGeometry(track: TrackDefinition, direction: TravelDire
   const reverse = direction === 'reverse';
   const raw = Array.from({ length: n }, (_, i) => {
     const sample = sourceAt(track.centerline, reverse ? wrap(1 - i / n, 1) : i / n);
-    return track.elevationProfile ? { ...sample, elevationM: elevationAt(track.elevationProfile, sample.u) } : sample;
+    if (track.elevationProfile) sample.elevationM = elevationAt(track.elevationProfile, sample.u);
+    return sample;
   });
   // Smooth over a physical distance, so increasing display/solver density does not
   // reintroduce tracing noise or change the road's effective smoothing width.
@@ -628,12 +636,13 @@ export function solvedSample(p: SolvedPoint, vehicle: VehicleProfile, mu: number
   const brakePct = tireAccel < 0 ? clamp(-tireAccel / vehicle.maxBrakeDecelMps2 * 100, 0, 100) : 0;
   const friction = vehicleFrictionSnapshot(tireAccel, f, vehicle, mu);
   const gripUsage = friction.utilization;
+  const { roadWheelDeg, steeringWheelDeg } = estimateSteering(p.curvature, steeringModel);
   const segmentTimeS = 2 * p.ds / Math.max(.2, speed + nextSpeed);
   return {
     index: p.index, trackSM: p.trackSM, canonicalSM: p.canonicalSM, progress: p.progress, sM,
     x: p.x, y: p.y, elevationM: p.elevationM, lineOffsetM: p.offset,
     curvature1pm: p.curvature, gradeRad: p.grade, bankRad: p.bankRad,
-    ...estimateSteering(p.curvature, steeringModel),
+    roadWheelDeg, steeringWheelDeg,
     speedMps: speed, speedKph: speed * 3.6, timeS, segmentLengthM: p.ds, segmentTimeS,
     longitudinalAccelMps2: accel, lateralAccelMps2: speed * speed * Math.cos(p.grade) ** 2 * p.curvature,
     availableGripMps2: f.grip, gripUsage, throttlePct, brakePct, physicalCornerId: p.cornerId, friction,

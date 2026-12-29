@@ -112,8 +112,8 @@ function circleDemand(longitudinal: number, lateral: number, capacity: number): 
  */
 export function vehicleFrictionSnapshot(tireAccel: number, state: ForceState, car: VehicleProfile, mu: number): FrictionSnapshot {
   const total = circleDemand(tireAccel, state.lateral, state.grip);
-  const shared = {total, tireLongitudinalMps2:tireAccel, tireLateralMps2:state.lateral, availableGripMps2:state.grip};
-  if (!state.usesAxleModel) return {...shared, model:'aggregate', limitingAxle:'total', utilization:total.utilization};
+  const tireLateralMps2 = state.lateral, availableGripMps2 = state.grip;
+  if (!state.usesAxleModel) return {total, tireLongitudinalMps2:tireAccel, tireLateralMps2, availableGripMps2, model:'aggregate', limitingAxle:'total', utilization:total.utilization};
   const frontGrip = mu * Math.max(0, state.frontNormal - state.transferRatio * tireAccel);
   const rearGrip = mu * Math.max(0, state.rearNormal + state.transferRatio * tireAccel);
   const frontAvailable = Math.sqrt(Math.max(0, frontGrip ** 2 - state.frontLateral ** 2));
@@ -122,7 +122,7 @@ export function vehicleFrictionSnapshot(tireAccel: number, state: ForceState, ca
     ? (car.drivetrain === 'FWD' ? 1 : 0) : frontAvailable / Math.max(1e-9, frontAvailable + rearAvailable);
   const front = circleDemand(tireAccel * allocation, state.frontLateral, frontGrip);
   const rear = circleDemand(tireAccel * (1 - allocation), state.rearLateral, rearGrip);
-  return {...shared, model:'axle', front, rear, limitingAxle:front.utilization >= rear.utilization ? 'front' : 'rear',
+  return {total, tireLongitudinalMps2:tireAccel, tireLateralMps2, availableGripMps2, model:'axle', front, rear, limitingAxle:front.utilization >= rear.utilization ? 'front' : 'rear',
     utilization:Math.max(front.utilization, rear.utilization)};
 }
 

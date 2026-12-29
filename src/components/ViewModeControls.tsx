@@ -2,15 +2,15 @@ import { useI18n } from '../i18n';
 import { Component, type ReactNode } from 'react';
 
 export type MainView='map'|'drive';
-export type DrivingCamera='driver'|'chase';
+export type DrivingCamera='driver'|'chase'|'orbit';
 
 export function readViewPreference():{view:MainView;camera:DrivingCamera} {
   try {
     const requested=typeof window!=='undefined' ? new URLSearchParams(window.location?.search).get('view'):null;
-    if(requested==='driver'||requested==='chase')return {view:'drive',camera:requested};
+    if(requested==='driver'||requested==='chase'||requested==='orbit')return {view:'drive',camera:requested};
     if(requested==='map')return {view:'map',camera:'driver'};
     const saved=JSON.parse(localStorage.getItem('smartplay.view.v1')||'null');
-    return {view:saved?.view==='drive'?'drive':'map',camera:saved?.camera==='chase'?'chase':'driver'};
+    return {view:saved?.view==='drive'?'drive':'map',camera:saved?.camera==='orbit'?'orbit':saved?.camera==='chase'?'chase':'driver'};
   } catch {return {view:'map',camera:'driver'};}
 }
 
@@ -24,6 +24,7 @@ export function ViewModeControls({view,camera,onView,onCamera}:{view:MainView;ca
     {view==='drive'&&<div className="scene-mode-switch camera-mode-switch" role="group" aria-label={t("Driving camera")}>
       <button type="button" aria-label={t("Driver camera, first person")} aria-pressed={camera==='driver'} title={t("First-person driver camera")} onClick={()=>onCamera('driver')}>{t("Driver")}</button>
       <button type="button" aria-label={t("Chase camera, third person")} aria-pressed={camera==='chase'} title={t("Third-person chase camera")} onClick={()=>onCamera('chase')}>{t("Chase")}</button>
+      <button type="button" aria-label={t("Orbit camera")} aria-pressed={camera==='orbit'} title={t("Inspect the car from any angle")} onClick={()=>onCamera('orbit')}>{t("Orbit")}</button>
     </div>}
   </nav>;
 }

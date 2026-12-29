@@ -15,6 +15,17 @@ export default defineConfig(({ command }) => {
       const url = path.slice('public'.length);
       files[url] = '/assets/' + digest + url;
     }
+    // A deployment ignore rule can remove one class of asset before Vite
+    // starts. Fail the build rather than publishing a broken driving view.
+    const catalog = JSON.parse(readFileSync('src/data/optimized-setups.json', 'utf8'));
+    const required = new Set<string>();
+    for (const {trackId, vehicleId, direction} of catalog.records) {
+      required.add('/drive/models/' + vehicleId + '.glb');
+      required.add('/drive/circuits/' + trackId + '.glb');
+      required.add('/drive/laps/' + [trackId, vehicleId, direction].join('.') + '.slp');
+    }
+    const missing = [...required].filter(url => !files[url]);
+    if (missing.length) throw new Error('Missing production replay assets: ' + missing.join(', '));
   }
   return {
     server: { host: '0.0.0.0', allowedHosts: true },

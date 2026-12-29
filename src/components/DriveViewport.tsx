@@ -1,3 +1,5 @@
+import { attachInspection, inspectionView, zoomView } from '../three/inspection';
+import type { DrivingCamera } from './ViewModeControls';
 import { circuitVisibility } from '../three/visibility';
 import { driveCamera } from '../three/camera';
 import {DriveOptions,loadViewSettings} from './DriveOptions';
@@ -15,7 +17,7 @@ import { poseAtFrame } from '../three/driveMath';
 import { createDriveRenderer, prepareSoftwareCar, prepareSoftwareTrack, updateSoftwareBoardOrder, type DriveRenderer } from '../three/softwareRenderer';
 import { DriveMinimap } from './DriveMinimap';
 
-export type DriveCameraMode = 'driver' | 'chase';
+export type DriveCameraMode = DrivingCamera;
 
 interface Props {
   baseline:LapResult;
@@ -61,6 +63,7 @@ const chaseViewName = 'Car-following chase perspective';
 export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVisibility,track, lap, frame, vehicle, cameraMode, playing, onMapView }: Props) {
   const {t} = useI18n();
   const canvasHost = useRef<HTMLDivElement>(null);
+  const orbit = useRef(inspectionView());
   const runtime = useRef<SceneRuntime | null>(null);
   const [settings,changeSettings]=useState(loadViewSettings);
   const [retry,setRetry]=useState(0);
@@ -107,7 +110,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       waiting:true,
       applySettings(){
         const opts=latest.current.settings;
-        if(this.vehicle)this.car?.setPaint?.(opts.paint[this.vehicle.id]??stockPaint[this.vehicle.id]);
+        if(this.vehicle)this.car?.setPaint?.(opts.paint[this.vehicle.id]??stockPaint[this.vehicle.id],opts.patterns[this.vehicle.id]);
         this.car?.setHalo?.(opts.pillar);
         this.road?.setGuides(opts.guides);
       },
@@ -141,7 +144,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
         wheelDistance / car.wheelRadiusM, isDriver);
       if (renderer.kind === 'svg' && car.group.userData.softwareDriverView !== isDriver) prepareSoftwareCar(car.group, isDriver);
       car.updateInstruments?.(input.frame);
-      updateCamera(pose, car, input.frame, isDriver, input.settings.fov, input.settings.motion && !reduced.matches, renderer.kind === 'svg');
+      updateCamera(pose, car, input.frame, isDriver, input.settings.fov, input.settings.motion && !reduced.matches, renderer.kind === 'svg', input.cameraMode==='orbit'?orbit.current:undefined);
       if (renderer.kind === 'svg') updateSoftwareBoardOrder(current.road.group, camera);
       const renderStarted = performance.now();
       renderer.render(scene, camera,input.playing,isDriver?car.mirrors:undefined);
@@ -254,11 +257,31 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
     runtime.current?.renderer.domElement.setAttribute('aria-label',t('{track}: three-dimensional driving view',{track:t(track.shortName)}));
   },[t,track.shortName]);
 
+  useLayoutEffect(()=>{
+    if(cameraMode!=='orbit'||!canvasHost.current||!runtime.current)return;
+    return attachInspection(canvasHost.current,orbit.current,runtime.current.refresh);
+  },[cameraMode,retry]);
+  function inspect(factor:number) {
+    if (factor) zoomView(orbit.current,factor);
+    else Object.assign(orbit.current,inspectionView());
+    runtime.current?.refresh();
+  }
+
   const wheel = frame.steeringWheelDeg;
   const steeringDirection = Math.abs(wheel) < .5 ? '·' : t(wheel > 0 ? 'L' : 'R');
   return <div className="drive-viewport" data-camera={cameraMode} data-render-status={status} data-instruments={settings.instruments} data-renderer={rendererKind ?? 'initializing'} data-progress={frame.progress.toFixed(6)}
-    aria-label={t(cameraMode === 'driver' ? driverViewName : chaseViewName)}>
-    <div className="drive-canvas-host" ref={canvasHost} />
+    aria-label={t(cameraMode === 'orbit'?'Orbit camera':cameraMode === 'driver' ? driverViewName : chaseViewName)}>
+    <div className="drive-canvas-host" ref={canvasHost} tabIndex={cameraMode==='orbit'?0:undefined}
+      aria-label={cameraMode==='orbit'?t("Drag or use the arrow keys to rotate the camera"):undefined}/>
+    {status==='ready'&&cameraMode==='orbit'&&<div className="orbit-lens">
+      <button type="button" aria-label={t("Zoom out")} onClick={()=>inspect(1/1.15)}>−</button>
+      <button type="button" aria-label={t("Reset orbit camera")} title={t("Reset orbit camera")} onClick={()=>inspect(0)}>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/><circle cx="12" cy="12" r="2"/>
+        </svg>
+      </button>
+      <button type="button" aria-label={t("Zoom in")} onClick={()=>inspect(1.15)}>+</button>
+    </div>}
     {rendererKind==='webgl'&&status==='ready'&&<DriveOptions settings={settings} model={vehicle.id} change={changeSettings} driver={cameraMode==='driver'}/>}
     {status === 'ready' && settings.instruments && <DriveMinimap track={track} lap={lap} frame={frame} />}
     {status !== 'ready' && <div className="drive-status" role="status">

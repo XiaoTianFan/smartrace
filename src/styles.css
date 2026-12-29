@@ -361,3 +361,17 @@
  .drive-viewport .drive-minimap{width:74px}
 }
 .study-loading {position:fixed;inset:0;display:grid;place-content:center;background:#0c0e10;color:#d8f266;font:italic 700 2rem 'Barlow Condensed',sans-serif;letter-spacing:-.015em}
+.drive-viewport[data-camera=orbit] .drive-canvas-host{cursor:grab;touch-action:none}
+.drive-viewport[data-camera=orbit] .drive-canvas-host:active{cursor:grabbing}
+.orbit-lens{position:absolute;left:50%;bottom:calc(14px + var(--transport,0px));transform:translateX(-50%);display:flex;align-items:center;border:1px solid #ffffff40;background:#0c1214e8;color:white;z-index:4}
+.orbit-lens button{width:34px;height:32px;font:500 20px var(--condensed);display:grid;place-items:center}
+.orbit-lens button:hover,.orbit-lens button:focus-visible{color:var(--candidate);background:#17232d}
+@container(max-width:464px){
+  .orbit-lens{bottom:calc(96px + var(--transport,0px))}
+  .scene-viewport[data-view=drive] .view-mode-bar{left:7px;gap:4px}
+  .scene-viewport[data-view=drive] .scene-mode-switch button{min-width:30px;padding-inline:5px;font-size:12px}
+}
+.paint-patterns{display:flex;gap:2px;margin-bottom:12px;background:#060c10;padding:2px}
+.paint-patterns button{font:600 13px var(--condensed);color:#bacbd1;flex:1;min-height:29px}
+.paint-patterns button[aria-pressed=true]{background:#304149;color:#fff}
+.paint-patterns button:hover{color:var(--candidate)}

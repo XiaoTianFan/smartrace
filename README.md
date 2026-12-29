@@ -1,8 +1,14 @@
-# smartrace
-
 # Smartplay · Circuit study lab
 
+[Open the track map](https://smartrace.xiaotianfanx.com/?view=map) · [Ride through Austin](https://smartrace.xiaotianfanx.com/?view=driver&track=cota-gp&car=aeroFormula&at=680) · [Inspect the GT](https://smartrace.xiaotianfanx.com/?view=orbit&track=yas-marina-gp&car=touringRWD&at=4180)
+
 Smartplay is a persistent, bidirectional circuit study app. It combines reconstructed track geometry and elevation, editable racing lines, a deterministic vehicle model, synchronized map/3D playback and distance-aligned pedal traces.
+
+[![Austin from the Formula cockpit](docs/screenshots/replay/austin-cockpit.jpg)](https://smartrace.xiaotianfanx.com/?view=driver&track=cota-gp&car=aeroFormula&at=680)
+
+This native Three.js render shows the optimized study at 680 m with the virtual line hidden. The web app adds a minimap, pedal meters, timing and playback controls. Try **3D → Driver** to follow the lap or **Orbit** to inspect the car. Use the sliders button for paint, patterns and camera options. The expand button keeps playback controls with the scene in fullscreen.
+
+The repository contains [three editable cars and 17 circuit layouts](models), the [Blender build and review tools](tools/README.md), and versioned [web assets](public/drive). See the [replay guide](docs/drive-3d.md) for track sources, model limits, screenshots and measured preparation times.
 
 ## Run and build
 
@@ -13,7 +19,7 @@ npm test
 npm run build
 ```
 
-The production bundle is `dist`. Fonts are bundled locally; the app has no external runtime requests, analytics or account database. Study state and named presets persist in the browser. JSON export/import and URL-fragment study links carry setups between browsers; links do not change the site's access audience.
+Vercel deploys the `master` branch to [smartrace.xiaotianfanx.com](https://smartrace.xiaotianfanx.com/). The build writes `dist`. Fonts and textures are served locally. Study data and named presets stay in the browser. Import or export JSON to move a setup to another device or use a URL-fragment study link. Each domain has its own local storage.
 
 ## Architecture
 

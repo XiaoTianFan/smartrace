@@ -1,12 +1,24 @@
 # Smartplay driving replay
 
-[Open the driver camera](https://smartrace.xiaotianfanx.com/?view=driver) · [Chase camera](https://smartrace.xiaotianfanx.com/?view=chase) · [Track map](https://smartrace.xiaotianfanx.com/?view=map)
+[Open the driver camera](https://smartrace.xiaotianfanx.com/?view=driver) · [Chase camera](https://smartrace.xiaotianfanx.com/?view=chase) · [Orbit](https://smartrace.xiaotianfanx.com/?view=orbit) · [Track map](https://smartrace.xiaotianfanx.com/?view=map)
 
-Choose **3D**, then **Driver** or **Chase**. Use the sliders button in the top right to change the lens, reduce camera movement, hide the virtual line, change the telemetry overlay, or adjust the center halo post. To compare setups, show the baseline and edit the candidate. The two cars separate according to elapsed model time. The ghost fades at overlap and at long range.
+Choose **3D**, then **Driver**, **Chase** or **Orbit**. In Orbit, drag to rotate, pinch or use the zoom buttons to move closer. Use the arrow keys and plus or minus with the viewport focused. Home resets the camera. Use the sliders button in the top right to change the lens, reduce camera movement, hide the virtual line, change the telemetry overlay, or adjust the center halo post. To compare setups, show the baseline and edit the candidate. The two cars separate according to elapsed model time. The ghost fades at overlap and at long range.
 
 The expand button keeps the playback controls inside the scene. Where native fullscreen is unavailable the same button expands the viewport within the page. The same control or Escape returns to the studio. The lens responds to modeled speed, acceleration and steering. Seeking uses the same camera calculations as uninterrupted playback. System reduced-motion settings override motion effects.
 
-On the wheel, green LEDs indicate throttle and orange-red LEDs indicate braking. The screen reports modeled speed, steering and both pedals. The simulator does not supply a gearbox or engine-speed channel. Each car has six starting color schemes and three individually editable paint channels. Paint preferences are saved separately from study data on the current browser origin.
+On the wheel, green LEDs indicate throttle and orange-red LEDs indicate braking. The screen reports modeled speed, steering and both pedals. The simulator does not supply a gearbox or engine-speed channel. Each car has six starting color schemes and three editable paint channels. Choose Sweep, Twin stripes or Two-tone. The two additional patterns use coordinates fixed to the bodywork and preserve the original sculpted trim. Paint preferences are saved separately from study data on the current browser origin.
+
+## See a particular corner
+
+Links accept `view`, `track`, `car`, `dir` and `at`. The last value is a distance in metres along the selected direction. Without `dir=reverse`, the link opens the forward lap. Simply following a corner link leaves the last saved study intact. An explicit shared study hash takes precedence. A camera link does not change paint or instrument settings.
+
+[![GT approaching Eau Rouge at Spa](screenshots/replay/spa-cockpit.jpg)](https://smartrace.xiaotianfanx.com/?view=driver&track=spa-francorchamps-gp&car=touringRWD&at=819)
+
+| [Austin · Formula](https://smartrace.xiaotianfanx.com/?view=orbit&track=cota-gp&car=aeroFormula&at=680) | [Yas Marina · GT](https://smartrace.xiaotianfanx.com/?view=orbit&track=yas-marina-gp&car=touringRWD&at=4180) | [Silverstone · Hatch](https://smartrace.xiaotianfanx.com/?view=orbit&track=silverstone-gp&car=momentumFWD&at=3463) |
+| --- | --- | --- |
+| ![Formula in teal and gold](screenshots/replay/austin-orbit.jpg) | ![GT with twin stripes](screenshots/replay/yas-orbit.jpg) | ![Hatch with two-tone paint](screenshots/replay/silverstone-orbit.jpg) |
+
+These are [native Three.js renders](../scripts/review) from the shipped meshes and replay files, supersampled at 2560 × 1440. They show examples of paint choices. HTML controls, the CSS overlay and virtual guides are omitted.
 
 ## What is reconstructed
 
@@ -36,3 +48,18 @@ The Vite production build needs Node and the root lockfile. No Blender, native g
 ## Verification
 
 Run `npm test`, `npm run audit:assets` and `npm run benchmark:replay`. The benchmark compares the original two live solves with loading a local stock file through the first interpolated frame, including the section table and apexes. It measures CPU work on the host, excluding network latency, DOM layout, GPU execution and presentation. Mesh counts are independent of browser frame rates.
+
+### Local preparation measurements
+
+One five-trial run using Node 24.22.3 on Linux produced these per-case medians. The new path includes the file read, gzip decode, sample hydration, baseline comparison, apex retrieval and first interpolated frame. The comparison path solves baseline and candidate from two identical stock setups as the original page did. The benchmark checks equal results. The final column covers a subsequent request that can reuse the in-memory solution.
+
+| Layout and profile | Two live solves | Stock file | Speedup | In memory |
+| --- | ---: | ---: | ---: | ---: |
+| Indianapolis Sport Historic · Formula | 1,674.65 ms | 32.02 ms | 52.3× | 0.081 ms |
+| Austin · GT | 3,902.76 ms | 23.52 ms | 165.9× | 0.059 ms |
+| Spa, reverse · Formula | 3,555.78 ms | 25.25 ms | 140.8× | 0.079 ms |
+| Yas Marina · Hatch | 2,841.21 ms | 19.63 ms | 144.8× | 0.085 ms |
+
+The four speedup ratios have a median of 142.8× in this run. Results vary with CPU load, runtime warmup, layouts and vehicle settings. This does not establish a 100× improvement across the website. Edited configurations still use the live vehicle model.
+
+Run `python3 scripts/verify-deployment.py` from the repository root to check the public build, 3D chunk and every published asset against the checked-out files. Run it after Vercel has finished deploying that revision.

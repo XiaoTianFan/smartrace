@@ -1,3 +1,4 @@
+import {livery,paintCoordinates} from './livery';
 import * as T from 'three';
 import type {VehicleProfile} from '../model';
 import type {CarModel} from './carModel';
@@ -51,6 +52,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer):Pr
     const driverEye=baseEye.clone().multiply(frame.scale);
     const driverLook=new T.Vector3(driverEye.x,driverEye.y,driverEye.z-18);
     const column=node('Column'),wheel=node('Steering'),exterior=node('Exterior'),interior=node('Interior');
+    const outsideRim=group.getObjectByName('RimOutside');
     const halo=group.getObjectByName('HaloPost');
     const pivots=[node('front-left-steering'),node('front-right-steering')];
     const tires=['front-left','front-right','rear-left','rear-right'].map(key=>node(key+'-wheel'));
@@ -59,10 +61,13 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer):Pr
     const direction=new T.Vector3(),axis=new T.Vector3(0,0,-1);
     const finishes=new Map<string,T.MeshStandardMaterial>();
     const carbon=weave(),leather=weave(true);
+    group.updateMatrixWorld(true);
+    const inverse=new T.Matrix4().copy(frame.matrixWorld).invert();
     group.traverse(o=>{
       if(!(o instanceof T.Mesh))return;
       const m:T.MeshStandardMaterial=o.material;
       const finish=m.name;
+      if(finish==='Lacquer')paintCoordinates(o,inverse);
       if(!finishes.has(finish)){
         finishes.set(finish,m);
         if(finish==='Carbon'){
@@ -70,6 +75,17 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer):Pr
         }else if(finish==='Leather'||finish==='Alcantara'||finish==='Tyre'){
           m.color.multiplyScalar(finish==='Tyre'?1.58:1.88);m.map=leather;m.roughnessMap=leather;
           m.roughness=1;
+        }else if(finish==='Window'){
+          // Render each side in turn, with extra reflection at grazing incidence.
+          // The driver view uses its own open sight line inside the roll cage.
+          m.transparent=true;m.depthWrite=false;m.side=T.DoubleSide;
+          m.opacity=.52;m.metalness=.19;m.roughness=.14;m.envMapIntensity=1.37;
+          m.onBeforeCompile=shader=>{
+            shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+              float grazing = 1.0 - abs(dot(normalize(vViewPosition),normal));
+              diffuseColor.a = min(.97,diffuseColor.a + .42 * grazing*grazing);
+              #include <opaque_fragment>`);
+          };
         }else if(finish==='Mirror'){
           m.roughness=.21;
         }else if(finish==='Pin'||finish==='Flash'){
@@ -77,21 +93,23 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer):Pr
         }
       }
       o.castShadow=/^(Coachwork|Exterior|front-|rear-|HaloPost)/.test(o.parent?.name??'') &&
-        !['Pin','Flash','Chrome','Ceramic','Lamp','Mirror','Ruby'].includes(finish);
+        !['Pin','Flash','Chrome','Ceramic','Lamp','Mirror','Ruby','Window'].includes(finish);
       o.receiveShadow=finish!=='Mirror'&&finish!=='Lamp';
     });
     const mirrors=mountMirrors(group);
-    const lcd=mountDisplay(node('LCD'),wheel);
+    const lcd=mountDisplay(node('LCD'),wheel,group.getObjectByName('DashLeds'));
     const light=finishes.get('Ruby');
     const colors=['Lacquer','Flash','Pin'].map(k=>finishes.get(k));
     if(colors.some(m=>!m))throw new Error('Missing livery channel');
+    const layout=livery(colors[0]!,vehicle.id==='aeroFormula');
+    const bounds=new T.Box3().setFromObject(group,true);
     const ghostShadow=contact(data.width,data.wheelbase);
     frame.add(ghostShadow);
     column.updateMatrix();
     let showHalo=true;
     const car:CarModel={
-      group,mirrors,driverEye,driverLook,wheelRadiusM:data.radius,
-      setPaint(paint){colors.forEach((m,i)=>m!.color.set(paint[i]))},
+      group,bounds,mirrors,driverEye,driverLook,wheelRadiusM:data.radius,
+      setPaint(paint,pattern){colors.forEach((m,i)=>m!.color.set(paint[i]));layout(paint,pattern)},
       setHalo(visible){showHalo=visible;if(halo)halo.visible=visible||exterior.visible},
       setPose(road,steer,roll,driver){
         for(const pivot of pivots)pivot.rotation.y=road;
@@ -100,6 +118,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer):Pr
         column.visible=interior.visible=driver;
         if(halo)halo.visible=showHalo||!driver;
         wheel.rotation.z=steer;
+        if(outsideRim)outsideRim.rotation.z=steer;
         wheel.updateMatrix();
         for(let i=0;i<2;i++){
           const arm=arms[i];arm.visible=driver;

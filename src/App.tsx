@@ -1,3 +1,4 @@
+import { readReplayLink } from './lib/replayLink';
 import { stockLap, replayLaps } from './lib/replayLaps';
 import { memo, lazy, Suspense, use, startTransition, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { tracks, TURN_GUIDES } from './data';
@@ -64,13 +65,15 @@ export default function App() {
   const {t}=useI18n();
   const [elevationProfiles,setElevationProfiles]=useState(()=>loadElevationProfiles(tracks));
   const activeTracks=useMemo(()=>tracksWithElevation(tracks,elevationProfiles),[elevationProfiles]);
-  const [session,setSession]=useState<CircuitStudySession>(()=>initialSession(activeTracks));
-  const [elapsed,setElapsed]=useState(0);
+  const [link]=useState(()=>readReplayLink(activeTracks,typeof window!=='undefined'?window.location:undefined));
+  const [session,setSession]=useState<CircuitStudySession>(()=>link?.session??initialSession(activeTracks));
   const [playbackEpoch,setPlaybackEpoch]=useState(0);
   const [playing,setPlaying]=useState(false);
   const [rate,setRate]=useState(1);
   const [showBaseline,setShowBaseline]=useState(true);
   const [mainView,setMainView]=useState<MainView>(()=>readViewPreference().view);
+  const [mapVisited,setMapVisited]=useState(mainView==='map');
+  useEffect(()=>{if(mainView==='map')setMapVisited(true)},[mainView]);
   const [drivingCamera,setDrivingCamera]=useState<DrivingCamera>(()=>readViewPreference().camera);
   const [lens,setLens]=useState<TrackLens>(FULL_LENS);
   const [drawer,setDrawer]=useState<'presets'|'model'|'vehicle'|null>(null);
@@ -89,6 +92,8 @@ export default function App() {
   const candidateLap=useMemo(()=>solve(candidateSetup),[solve,candidateSetup]);
   const candidateApexes=useMemo(()=>computeRacingApexes(track,candidateLap),[track,candidateLap]);
   const comparison=useMemo(()=>compareLapResults(baseLap,candidateLap),[baseLap,candidateLap]);
+  const [initialTime]=useState(()=>link?.progress?sampleLapAtProgress(candidateLap,link.progress).timeS:0);
+  const [elapsed,setElapsed]=useState(initialTime);
   const candidateFrame=useMemo(()=>sampleLapAtTime(comparison.candidate,elapsed),[comparison,elapsed]);
   const baselineFrame=useMemo(()=>baseLap===candidateLap?candidateFrame:sampleLapAtTime(baseLap,elapsed),[baseLap,candidateLap,candidateFrame,elapsed]);
   const selected=focusedCornerId(comparison.candidate,candidateFrame,track.lengthM);
@@ -103,9 +108,9 @@ export default function App() {
     previous.empty===next.empty&&previous.fullLap===next.fullLap&&previous.carVisible===next.carVisible&&
     Math.abs(previous.startProgress-next.startProgress)<1e-6&&Math.abs(previous.endProgress-next.endProgress)<1e-6
       ?previous:next),[]);
-  useEffect(()=>{const timer=setTimeout(()=>{try{saveSession(session);}catch{/* Preset export remains available if browser storage is full. */}},250);return()=>clearTimeout(timer);},[session]);
+  useEffect(()=>{if(link?.session===session)return;const timer=setTimeout(()=>{try{saveSession(session);}catch{/* Preset export remains available if browser storage is full. */}},250);return()=>clearTimeout(timer);},[session]);
   useEffect(()=>{try{localStorage.setItem('smartplay.view.v1',JSON.stringify({view:mainView,camera:drivingCamera}));}catch{/* View selection works without storage. */}},[mainView,drivingCamera]);
-  useEffect(()=>{setElapsed(0);setPlaying(false);setPlaybackEpoch(value=>value+1);},[track.id,vehicle.id,session.activeDirection]);
+  useEffect(()=>{setElapsed(link?.session===session?initialTime:0);setPlaying(false);setPlaybackEpoch(value=>value+1);},[track.id,vehicle.id,session.activeDirection]);
   useEffect(()=>{if(!playing)return;let id=0,last=performance.now();function tick(now:number){const dt=Math.min(.1,(now-last)/1000);last=now;setElapsed(value=>(value+dt*rate)%comparison.candidate.lapTimeS);id=requestAnimationFrame(tick);}id=requestAnimationFrame(tick);return()=>cancelAnimationFrame(id);},[playing,rate,comparison.candidate.lapTimeS]);
   useEffect(()=>{if(!notice)return;const id=setTimeout(()=>setNotice(''),2500);return()=>clearTimeout(id);},[notice]);
   function updateCandidate(fn:(setup:LineSetup)=>LineSetup){setSession(current=>{const direction=current.activeDirection;return {...current,setupsByDirection:{...current.setupsByDirection,[direction]:{...current.setupsByDirection[direction],candidate:fn(current.setupsByDirection[direction].candidate)}}};});}
@@ -152,7 +157,7 @@ export default function App() {
       <section className="scene-viewport" aria-label={t('Circuit viewing area')} data-view={mainView}>
         <ViewModeControls view={mainView} camera={drivingCamera} onView={setMainView} onCamera={setDrivingCamera}/>
         <div className={`view-surface map-surface ${mainView==='map'?'is-active':''}`} aria-hidden={mainView!=='map'} inert={mainView!=='map'}>
-          <RetainedMap hidden={mainView==='drive'} track={track} candidate={comparison.candidate} baseline={comparison.base} candidateFrame={candidateFrame} baselineFrame={baselineFrame} selectedId={selected} showBaseline={showBaseline} playing={playing&&mainView==='map'} onLensChange={updateLens} onBaselineVisibility={()=>setShowBaseline(value=>!value)} onSelect={selectSection} onSeek={seek}/>
+          {(mainView==='map'||mapVisited)&&<RetainedMap hidden={mainView==='drive'} track={track} candidate={comparison.candidate} baseline={comparison.base} candidateFrame={candidateFrame} baselineFrame={baselineFrame} selectedId={selected} showBaseline={showBaseline} playing={playing&&mainView==='map'} onLensChange={updateLens} onBaselineVisibility={()=>setShowBaseline(value=>!value)} onSelect={selectSection} onSeek={seek}/>}
         </div>
         {mainView==='drive'&&<div className="view-surface is-active drive-surface">
           <DriveErrorBoundary onMapView={()=>setMainView('map')}>

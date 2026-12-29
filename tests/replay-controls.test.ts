@@ -54,6 +54,8 @@ test('camera preference links and paint changes are retained independently per c
   const {doc,node}=mockDocument();
   window.location.search='?view=driver';
   assert.deepEqual(readViewPreference(),{view:'drive',camera:'driver'});
+  window.location.search='?view=orbit';
+  assert.deepEqual(readViewPreference(),{view:'drive',camera:'orbit'});
   window.location.search='?view=chase';
   assert.equal(readViewPreference().camera,'chase');
   localStorage.setItem('smartplay.cockpit.v2','{"paint":{"aeroFormula":["stray","#101010","#fff"]},"fov":250}');
@@ -67,6 +69,11 @@ test('camera preference links and paint changes are retained independently per c
   await act(async()=>{app=create(createElement(Panel,{model:'aeroFormula'}),{createNodeMock:()=>node})});
   const click=async(name:string)=>act(async()=>{app.root.findByProps({'aria-label':name}).props.onClick()});
   await click('View and livery');await click('Palette 4');
+  const pattern=async(label:string)=>act(async()=>{
+    app.root.findByProps({'aria-label':'Paint pattern'}).findByProps({children:label}).props.onClick();
+  });
+  await pattern('Twin stripes');
+  assert.equal(loadViewSettings().patterns.aeroFormula,'Twin stripes');
   assert.equal(loadViewSettings().paint.aeroFormula[0],'#c1c7ca');
   await act(async()=>{app.root.findAllByProps({type:'color'})[1].props.onChange({target:{value:'#f9714d'}})});
   assert.equal(loadViewSettings().paint.aeroFormula[1],'#f9714d');
@@ -79,6 +86,12 @@ test('camera preference links and paint changes are retained independently per c
   assert.equal(app.root.findAllByProps({type:'checkbox'}).length,3);
   assert.equal(app.root.findAllByProps({type:'color'})[0].props.value,stockPaint.touringRWD[0]);
   await click('Palette 3');
+  await pattern('Two-tone');
+  assert.equal(loadViewSettings().patterns.touringRWD,'Two-tone');
+  await act(async()=>{app.root.findByProps({children:'Factory colors'}).props.onClick()});
+  assert.equal(loadViewSettings().patterns.touringRWD,'Sweep');
+  assert.deepEqual(loadViewSettings().paint.touringRWD,stockPaint.touringRWD);
+  assert.equal(loadViewSettings().patterns.aeroFormula,'Twin stripes');
   assert.equal(loadViewSettings().paint.aeroFormula[1],'#f9714d');
   await act(async()=>{doc.dispatchEvent(Object.assign(new Event('keydown'),{key:'Escape'}))});
   assert.equal(app.root.findAllByProps({type:'color'}).length,0);
