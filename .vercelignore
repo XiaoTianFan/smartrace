@@ -5,4 +5,8 @@
 /artifacts/
 *.blend
 *.blend[0-9]
-/scripts/review/
+# Production prebuild imports review/registration.ts and review/poses.json.
+/scripts/review/*.mts
+/scripts/review/*.mjs
+/scripts/review/package*.json
+/scripts/review/README.md
