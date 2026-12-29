@@ -14,7 +14,7 @@ export function lightFor(id:string) {
 
 const extent=34, resolution=1024;
 export function daylight(scene:T.Scene,sun:T.DirectionalLight,refresh:()=>void){
-  let current='',track='',sky:T.Texture|undefined,env:T.Texture|undefined;
+  let current='',track='',sky:T.Texture|undefined,env:T.Texture|undefined,band:T.Texture|undefined;
   const direction=new T.Vector3(),u=new T.Vector3(),v=new T.Vector3();
   const vertical=new T.Vector3(0,1,0);
   const dome=horizon(scene);
@@ -46,9 +46,14 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,refresh:()=>void){
     scene.background=null;scene.environment=env;
   }
   return {
+    get band(){return band},
     setTrack(id:string){
       if(track===id)return;
       track=id;
+      band?.dispose();
+      band=imageMap('radiance/'+id,refresh);
+      band.flipY=false;band.generateMipmaps=false;
+      band.minFilter=T.LinearFilter;
       const evening=id.startsWith('yas-marina');
       loadSky(evening?'evening':'sky',evening);
       const style=lightFor(id);
@@ -85,7 +90,7 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,refresh:()=>void){
       sun.position.copy(center).add(direction);
     },
     dispose(){
-      current=track='';dome.dispose();sky?.dispose();env?.dispose();
+      current=track='';dome.dispose();sky?.dispose();env?.dispose();band?.dispose();band=undefined;
       sky=env=undefined;scene.environment=null;sun.target.removeFromParent();sun.shadow.dispose();
     }
   }

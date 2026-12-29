@@ -43,6 +43,21 @@ def alpha(name):
     values=np.ascontiguousarray(rgba.reshape(-1,4)[:,3])
     return values,Alpha(values.ctypes.data,w,h)
 
+def opacity_uv(ob,faces,cutout):
+    key=ob.active_material.name
+    uv=np.zeros((len(faces),7),np.float32)
+    if key in cutout:
+        mesh=ob.data
+        loops=np.empty(len(faces)*3,np.int32)
+        mesh.loop_triangles.foreach_get('loops',loops)
+        tex=np.empty((len(mesh.loops),2),np.float32)
+        mesh.uv_layers[0].data.foreach_get('uv',tex.ravel())
+        if not np.isfinite(tex).all() or np.ptp(tex,axis=0).min()<=.01:
+            raise ValueError('Invalid foliage UVs in '+ob.name)
+        uv[:,:6]=tex[loops].reshape(-1,6)
+        uv[:,6]=cutout[key]
+    return uv
+
 def mask(path,values):
     h,w=values.shape
     assert np.isfinite(values).all() and values.max()>.5
@@ -91,18 +106,7 @@ def bake(layout):
         if key in receivers:surfaces.append(faces+n)
         if key in casting:
             blockers.append(faces+n)
-            uv=np.zeros((len(faces),7),np.float32)
-            if key in cutout:
-                mesh=ob.data
-                loops=np.empty(len(faces)*3,np.int32)
-                mesh.loop_triangles.foreach_get('loops',loops)
-                tex=np.empty((len(mesh.loops),2),np.float32)
-                mesh.uv_layers[0].data.foreach_get('uv',tex.ravel())
-                if not np.isfinite(tex).all() or np.ptp(tex,axis=0).min()<=.01:
-                    raise ValueError('Invalid foliage UVs in '+ob.name)
-                uv[:,:6]=tex[loops].reshape(-1,6)
-                uv[:,6]=cutout[key]
-            coords.append(uv)
+            coords.append(opacity_uv(ob,faces,cutout))
         n+=len(xyz)
     assert np.isfinite(lo).all() and (hi>lo).all()
     verts=np.ascontiguousarray(np.concatenate(vertices+[np.zeros((1,3),np.float32)]),dtype=np.float32)
@@ -132,6 +136,7 @@ def bake(layout):
     catalog.write_text(json.dumps(maps,sort_keys=True,indent=2)+'\n')
     print('Sunlight',out.name,out.stat().st_size,round(image.mean(),4),flush=True)
 
-requested=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
-for layout in requested or sorted(f.stem for f in (root/'models'/'circuits').glob('*.blend')):
-    bake(layout)
+if __name__=='__main__':
+    requested=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+    for layout in requested or sorted(f.stem for f in (root/'models'/'circuits').glob('*.blend')):
+        bake(layout)

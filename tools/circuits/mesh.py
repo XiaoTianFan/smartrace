@@ -1,6 +1,7 @@
 """Blender mesh authoring for large static batches. Metres, east / north / up.
 In the GLB, COLOR_0 stores the separate paint and weathering of each face.
-UV0 is reserved for PBR textures. UV1 indexes rubber relative to a dry line.
+In Blender, UV0 is for PBR textures. UV1 indexes rubber relative to a dry line
+or the local kerb panel. pack.mjs validates and removes derivable planar UV0s.
 """
 from pathlib import Path
 import numpy as np
@@ -77,23 +78,37 @@ class Builder:
                 down=(np.cross(xyz[:,2]-xyz[:,0],xyz[:,3]-xyz[:,1])[:,2]<0)
             else:down=np.zeros(len(xyz),dtype=bool)
             xyz[down]=xyz[down,::-1]
-            n=len(xyz);self.total+=n*2
+            # The shoulders fan out to shared asphalt stations. Collapse
+            # coincident edge endpoints before normal and AO evaluation so
+            # each wedge has one valid triangle instead of a collapsed quad.
+            n=len(xyz)
+            if key=='Paint':
+                corners=(xyz!=np.roll(xyz,1,axis=1)).any(axis=2)
+                lengths=corners.sum(1)
+                if lengths.min()<3:raise ValueError('Invalid kerb on '+self.name)
+                starts=np.cumsum(lengths,dtype=np.int32)-lengths.astype(np.int32)
+                size=int(lengths.sum())
+            else:
+                corners=slice(None)
+                starts=np.arange(0,4*n,4,dtype=np.int32)
+                size=4*n
+            self.total+=size-2*n
             # Bulk assignment is much faster than bpy operators per polygon.
-            mesh.vertices.add(4*n)
-            mesh.vertices.foreach_set('co',xyz.ravel())
-            mesh.loops.add(4*n)
-            mesh.loops.foreach_set('vertex_index',np.arange(4*n,dtype=np.int32))
+            mesh.vertices.add(size)
+            mesh.vertices.foreach_set('co',xyz[corners].ravel())
+            mesh.loops.add(size)
+            mesh.loops.foreach_set('vertex_index',np.arange(size,dtype=np.int32))
             mesh.polygons.add(n)
-            mesh.polygons.foreach_set('loop_start',np.arange(0,4*n,4,dtype=np.int32))
+            mesh.polygons.foreach_set('loop_start',starts)
             mesh.update(calc_edges=True)
             colors=np.clip(np.concatenate([x[1] for x in chunks])[keep],0,1)
             colors[down]=colors[down,::-1]
-            mesh.color_attributes.new(name='Tint',type='BYTE_COLOR',domain='POINT').data.foreach_set('color_srgb',colors.ravel())
+            mesh.color_attributes.new(name='Tint',type='BYTE_COLOR',domain='POINT').data.foreach_set('color_srgb',colors[corners].ravel())
             for i,active in enumerate([uv,uv1]):
                 if active:
                     texels=np.concatenate([x[i+2] for x in chunks])[keep]
                     texels[down]=texels[down,::-1]
-                    mesh.uv_layers.new(name='UV'+str(i)).data.foreach_set('uv',texels.ravel())
+                    mesh.uv_layers.new(name='UV'+str(i)).data.foreach_set('uv',texels[corners].ravel())
             material=bpy.data.materials.get(key)
             if material is None:
                 material=bpy.data.materials.new(key)

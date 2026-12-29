@@ -44,10 +44,13 @@ The reference notes cover [Europe](reference/europe.md), [the Americas](referenc
 
 The [clearance report](reference/clearance.json) checks the shipped, compressed road mesh against the one-metre display grid at five lateral positions within the solver's width. It also tests the space above the road for obstructions. The two entries with a visual banking correction have a `displayBankDeg` field. The result measures internal alignment and says nothing about real-world survey accuracy.
 
+The [kerb profiles](../tools/README.md#kerb-profiles) vary across the lap. Of 1,566 section readings, 226 have raised kerbs, 375 are recessed, 54 have a low bevel and 911 have no distinct kerb at that station. The widths, base paint colours and runoff bands are unchanged by the new profiles. All 411,815 clearance probes passed. The largest difference in height between the road and the display grid was 7.1 mm.
+
 ## Runtime
 
 The Vite production build needs Node and the root lockfile. No Blender, native geometry tools, database or third-party asset requests are required on Vercel. Content hashes in the output paths let unchanged cars, layouts, replays, probes and textures stay cached across deployments. The app requests the selected car and circuit only in the 3D view. It can render a simplified SVG scene without WebGL 2.
 
+* The circuit GLBs occupy 53,556,512 bytes across the full catalogue, down from 54,499,964 before the kerb update. [Local reflections](../src/three/reflections.ts) use one additional map for the selected layout. The median map is 197,044 bytes. The 17 maps contain 10,464 locations altogether. Only two horizon samples contribute to a paint or glass highlight at a given time. The sky remains available while the local map downloads. No extra camera pass is needed.
 * The [offline tools](../tools/README.md) construct editable Blender files, bake contact shading, export glTF and compress geometry using Meshopt. The browser binds named wheel, sleeve, hand, steering and body nodes. Paired hands and wheels can share geometry while keeping their own animation controls. A shared rear-facing camera feeds the mirrors.
 * The [wheel display](../src/three/instrument.ts) uses a single 1024 × 256 glyph sheet. A change in speed, steering or pedal travel updates four numbers in the material, avoiding a redraw and upload of a 320 × 194 RGBA image (248,320 bytes). The physical LEDs remain separate. In fullscreen the hidden section list, setup inspector and charts pause their frame updates and catch up when you return.
 * The circuit's distant shadows use [precomputed sunlight](../tools/circuits/sun.py) from the Blender scene. The selected layout needs one field, typically 118 kB. The renderer blends the direct sunlight on the ground with a higher resolution, moving shadow near the car. Sky lighting and reflections are independent. User-imported elevations skip this field because its surface would no longer line up.
@@ -77,21 +80,21 @@ The Vite production build needs Node and the root lockfile. No Blender, native g
 
 The [suit clearance test](../tests/blender-car.test.ts) checks the exported vertices in four-degree increments from −180° to +180° with both grip modes. The closest vertical separation from the wheel, hands and sleeves was 16.3 mm for Formula and 29.8 mm for the GT and hatch. During a grip change, the [hand test](../tests/hand-motion.test.ts) projects the moving fingers and palms onto the axis between the two grips, in one-degree increments from 82° to 151° in both directions. The smallest measured gap was 10.0 mm. These are sampled model checks.
 
-The [visibility comparison](reference/visibility.json) used 68 native 512 × 288 images across all 17 layouts. With the same shadows and guides, drawing the visible ranges produced identical RGBA output to drawing complete meshes. The main camera, shadow and mirror passes submitted 25,766,631 triangles in total, down from 39,139,358 (34.2%). The 34 driver views alone dropped from 21,787,606 to 12,830,014 (41.1%). The counts compare the same set of cameras and shading. They measure submitted geometry, separate from frame rate or loading time. [Repeat the check](../scripts/review).
+The [visibility comparison](reference/visibility.json) used 68 native 512 × 288 images across all 17 layouts. With the same shadows and guides, drawing the visible ranges produced identical RGBA output to drawing complete meshes. The main camera, shadow and mirror passes submitted 26,197,394 triangles in total, down from 40,970,516 (36.1%). The 34 driver views alone dropped from 23,008,378 to 13,125,689 (43.0%). The counts compare the same set of cameras and shading. They measure submitted geometry, separate from frame rate or loading time. [Repeat the check](../scripts/review).
 
 Run `npm test`, `npm run audit:assets` and `npm run benchmark:replay`. The benchmark compares the original two live solves with loading a local stock file through the first interpolated frame, including the section table and apexes. It measures CPU work on the host, excluding network latency, DOM layout, GPU execution and presentation. Mesh counts are independent of browser frame rates.
 
 ### Local preparation measurements
 
-One five-trial run using Node 24.22.3 on Linux produced these per-case medians. The new path includes the file read, gzip decode, sample hydration, baseline comparison, apex retrieval and first interpolated frame. The comparison path solves baseline and candidate from two identical stock setups as the original page did. The benchmark checks equal results. The final column covers a subsequent request that can reuse the in-memory solution.
+One five-trial run of [f618836](https://github.com/XiaoTianFan/smartrace/commit/f618836fe8355b48b7632da2e2c0c52c2ad9b28a) using Node 24.22.3 on Linux produced these per-case medians. The process ran on one pinned logical CPU in a shared build environment. The new path includes the file read, gzip decode, sample hydration, baseline comparison, apex retrieval and first interpolated frame. The comparison path solves baseline and candidate from two identical stock setups as the original page did. The benchmark checks equal results. The final column covers a subsequent request that can reuse the in-memory solution.
 
 | Layout and profile | Two live solves | Stock file | Speedup | In memory |
 | --- | ---: | ---: | ---: | ---: |
-| Indianapolis Sport Historic · Formula | 2,908.92 ms | 65.62 ms | 44.3× | 0.138 ms |
-| Austin · GT | 5,351.50 ms | 33.29 ms | 160.7× | 0.183 ms |
-| Spa, reverse · Formula | 4,736.06 ms | 40.27 ms | 117.6× | 0.126 ms |
-| Yas Marina · Hatch | 4,184.93 ms | 29.09 ms | 143.9× | 0.146 ms |
+| Indianapolis Sport Historic · Formula | 12,002.68 ms | 189.17 ms | 63.5× | 0.399 ms |
+| Austin · GT | 21,330.29 ms | 173.40 ms | 123.0× | 0.409 ms |
+| Spa, reverse · Formula | 20,940.50 ms | 129.74 ms | 161.4× | 1.345 ms |
+| Yas Marina · Hatch | 11,185.70 ms | 81.04 ms | 138.0× | 0.442 ms |
 
-The four speedup ratios have a median of 130.8× in this run. Results vary with CPU load, runtime warmup, layouts and vehicle settings. This does not establish a 100× improvement across the website. Edited configurations still use the live vehicle model.
+The four speedup ratios have a median of 130.5× in this run. Results vary with CPU load, runtime warmup, layouts and vehicle settings. This does not establish a 100× improvement across the website. Edited configurations still use the live vehicle model.
 
 Run `python3 scripts/verify-deployment.py` from the repository root to check the public build, 3D chunk and every published asset against the checked-out files. Run it after Vercel has finished deploying that revision.

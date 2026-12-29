@@ -70,10 +70,10 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
   const runtime = useRef<SceneRuntime | null>(null);
   const [settings,changeSettings]=useState(loadViewSettings);
   const [retry,setRetry]=useState(0);
-  const latest = useRef({ lap, frame, cameraMode, playing,baseline,baselineFrame,showBaseline,settings });
+  const latest = useRef({ lap, frame, cameraMode, playing,baseline,baselineFrame,showBaseline,settings,trackLengthM:track.lengthM });
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [rendererKind, setRendererKind] = useState<DriveRenderer['kind'] | null>(null);
-  latest.current = { lap, frame, cameraMode, playing,baseline,baselineFrame,showBaseline,settings };
+  latest.current = { lap, frame, cameraMode, playing,baseline,baselineFrame,showBaseline,settings,trackLengthM:track.lengthM };
 
   // Keep the WebGL canvas alive across seeks, camera switches and setup edits.
   useLayoutEffect(() => {
@@ -125,6 +125,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       const pose = poseAtFrame(input.lap, input.frame);
       const car = current.car;
       current.lighting?.follow(pose.position,pose.forward,input.cameraMode);
+      car.setReflections?.(current.lighting?.band,input.frame.canonicalSM/input.trackLengthM);
       car.group.position.copy(pose.position);
       car.group.quaternion.copy(pose.quaternion);
       // Keep tire phase continuous over a playing lap seam. Explicit seeks use

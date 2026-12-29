@@ -66,6 +66,7 @@ for(const spec of specs){
  car.setPose(f.roadWheelDeg*Math.PI/180,f.steeringWheelDeg*Math.PI/180,f.sM/car.wheelRadiusM,isDriver,
    isDriver&&regripFor(lap,f));
  car.updateInstruments?.(f);
+ car.setReflections?.(process.env.NO_BAND?undefined:sky.band,f.canonicalSM/track.lengthM);
  sky.follow(pose.position,pose.forward,isDriver?'driver':mode==='chase'?'chase':'orbit');
  if(mode && !isDriver && mode!=='chase' && !Object.hasOwn(lenses,mode))throw new Error('Unknown camera '+mode);
  const orbit = mode in lenses?{...inspectionView(),...lenses[mode]}:undefined;

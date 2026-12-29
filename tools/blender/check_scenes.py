@@ -4,6 +4,7 @@ Run at repository root with blender -b --python-exit-code 2 -P tools/blender/che
 from pathlib import Path
 import bpy as b
 import json, math
+import numpy as np
 root=Path(__file__).resolve().parents[2]
 catalog=json.loads((root/'src'/'data'/'optimized-setups.json').read_text())['records']
 def files(folder,field,webfolder):
@@ -59,6 +60,19 @@ for name in files(root/'models'/'circuits','trackId','circuits'):
         else:
             assert 0<=cam['station_m']<b.data.objects['Circuit']['lengthM']
     assert b.data.objects['Drive'].data.uv_layers.get('UV1')
+    # One ribbon joins the road and apron. Check the separate panel
+    # coordinates and the triangular ends introduced at each saw cut.
+    paint=b.data.objects['Paint'].data
+    uv=np.empty(2*len(paint.loops),dtype=np.float32)
+    paint.uv_layers['UV1'].data.foreach_get('uv',uv)
+    assert np.isfinite(uv).all() and uv.min()>=0 and uv.max()<=1,name
+    assert np.count_nonzero(uv[::2]>.1)>200,name
+    areas=np.empty(len(paint.polygons),dtype=np.float32)
+    counts=np.empty(len(areas),dtype=np.int32)
+    paint.polygons.foreach_get('area',areas)
+    paint.polygons.foreach_get('loop_total',counts)
+    assert counts.min()==3 and counts.max()==4 and areas.min()>0,(name,areas.min())
+    print('Kerb faces',name,len(areas),int((counts==3).sum()),'triangular ends',flush=True)
     assert b.data.objects['Tree lines'].data.uv_layers.get('UV0')
     images=[tex for tex in b.data.images if tex.source=='FILE' and tex.filepath]
     assert len(images)>=10

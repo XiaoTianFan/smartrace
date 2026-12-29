@@ -1,5 +1,6 @@
 import {cockpitBounds,driverRange} from './cockpitCull';
 import {livery,paintCoordinates} from './livery';
+import {reflectedTrack} from './reflections';
 import * as T from 'three';
 import type {VehicleProfile} from '../model';
 import type {CarModel} from './carModel';
@@ -174,13 +175,14 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     const colors=['Lacquer','Flash','Pin'].map(k=>finishes.get(k));
     if(colors.some(m=>!m))throw new Error('Missing livery channel');
     const layout=livery(colors[0]!,vehicle.id==='aeroFormula');
+    const setReflections=reflectedTrack([...colors,finishes.get('Window')]);
     const bounds=new T.Box3().setFromObject(group,true);
     const ghostShadow=contact(data.width,data.wheelbase);
     frame.add(ghostShadow);
     column.updateMatrix();
     let showHalo=true;
     const car:CarModel={
-      group,bounds,mirrors,driverEye,driverLook,wheelRadiusM:data.radius,rearRadiusM:rearRadius,
+      group,bounds,mirrors,driverEye,driverLook,wheelRadiusM:data.radius,rearRadiusM:rearRadius,setReflections,
       setPaint(paint,pattern){
         colors.forEach((m,i)=>m!.color.set(paint[i]));
         finishes.get('Cuff')!.color.set(paint[1]);

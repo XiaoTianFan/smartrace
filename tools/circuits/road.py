@@ -78,6 +78,10 @@ class Circuit:
             ua=gridxy((self.v(a)-rubber)/12+.5,s)
             ub=gridxy((self.v(b)-rubber)/12+.5,s)
             detail=quads(ua,ub);detail[-1,2:,1]=round(self.L/83)
+        elif mat=='Paint':
+            # All unprofiled runoff has a zero lateral coordinate. The
+            # shaped concrete panels below share this material and draw.
+            detail=(0.,repeat/10)
         elif mat in ('Wire','Concrete','Guard','Cushion','TyreWall'):
             repeats=round(self.L/{'Wire':4.05,'Concrete':3.8}.get(mat,4.08))
             s=self.s[::step]/self.L*repeats
@@ -86,6 +90,79 @@ class Circuit:
             uv=uv[use]
         else:detail=None
         self.builder.add(mat,spans[use],tint,uv,detail)
+    def panels(self,mask,inside,mid,outside,height,rib,innerPaint,outerPaint):
+        """Saw cuts on the concrete shoulder, in track metres.
+
+        Retain each original loft section and interpolate along the shared
+        boundaries. Insert only the ramp and eased drop of each raised or
+        recessed wedge. The painted apron joins at a constant +2 mm.
+        """
+        count=round(self.L/.80)
+        axis=np.append(self.s,self.L)*count/self.L
+        idx=np.where(mask)[0]
+        if not len(idx):return
+        intervals=[]
+        for i in idx:
+            lo,hi=axis[i:i+2]
+            cuts=[lo]
+            if abs(rib[i])+abs(rib[(i+1)%self.n])>.0001:
+                for j in range(int(lo),int(hi)+1):
+                    for phase in (j,j+.915):
+                        if lo+.008<phase<hi-.008:cuts.append(phase)
+            cuts.append(hi)
+            intervals.extend((i,a,b) for a,b in zip(cuts,cuts[1:]))
+        src,p,q=np.array(intervals).T
+        src=src.astype(int)
+        forward=(src+1)%self.n
+        a=self.coord(inside,0)
+        m=self.coord(mid,height)
+        b=self.coord(outside,.002)
+        def cross(phase):
+            t=(phase-axis[src])/(axis[src+1]-axis[src])
+            def at(v):return v[src]+(v[forward]-v[src])*t[:,None]
+            ramp=np.minimum(phase%1/.915,(1-phase%1)/.085)
+            dz=(rib[src]+(rib[forward]-rib[src])*t)*(1-ramp)
+            # A negative exit profile falls away from the track and recovers
+            # before the apron. At the road edge all wedges stay flush.
+            # The two boundary rails share the existing road/apron vertices.
+            # Fanning the crease out to these exact endpoints removes both
+            # T-junctions and duplicate samples along the outer rails.
+            anchor=np.where(t<.5,src,forward)
+            end=np.where(t<.5,axis[src],axis[src+1])
+            return a[anchor],at(m)-up*dz[:,None],b[anchor],end
+        x0,x1,x2,e0=cross(p);y0,y1,y2,e1=cross(q)
+        # Keep the local phase continuous across the entire span, including
+        # the two shared rails. Use a much shorter UV block than the lap.
+        base=np.floor(axis[src]/32)*32
+        v0,v1,r0,r1=[(v-base)/36 for v in (p,q,e0,e1)]
+        assert max(v1.max(),r1.max())<=1
+        for verts,u0,u1,phase,colour in [((x0,x1,y1,y0),.125,.665,(r0,v0,v1,r1),innerPaint),
+                                         ((x1,x2,y2,y1),.665,.875,(v0,r0,r1,v1),outerPaint)]:
+            spans=np.stack(verts,1)
+            second=np.stack([gridxy(u,t) for u,t in zip([u0,u1,u1,u0],phase)],1)
+            self.builder.add('Paint',spans,colour[src],spans[:,:,:2]/3.1,second)
+    def boundary(self,sign,edge):
+        # Evaluate the white boundary at the original one-metre model
+        # stations in bends. The flatter straights retain the coarser spacing.
+        # The asphalt vertices and the solver's width samples stay unchanged.
+        left=sign*(edge-.255)
+        right=sign*(edge-.105)
+        spans=quads(self.coord(left,.009),self.coord(right,.009))
+        change=np.linalg.norm(roll(self.normal)-self.normal,axis=1)
+        ids=np.where((change>.015)&(np.arange(self.n)*2+1<len(self.all)))[0]
+        raw=self.all[2*ids+1]
+        normal=np.column_stack((raw[:,3:5],-raw[:,5]))
+        def point(x):
+            avg=.5*(x[ids]+roll(x)[ids])
+            p=raw[:,:3]+normal*avg[:,None]
+            p[:,2]=.5*(self.coord(x)[ids,2]+roll(self.coord(x))[ids,2])+.009
+            return p
+        a,b=point(left),point(right)
+        second=spans[ids].copy()
+        second[:,0]=a;second[:,1]=b
+        spans[ids,2]=b;spans[ids,3]=a
+        both=np.concatenate([spans,second])
+        self.builder.add('Paint',both,'fffef7',both[:,:,:2]/3.7,(0.,.37))
     def limit(self,side):
         # Intersect outward rays with the Voronoi bisectors of nearby track
         # samples. Smooth measurements locally whilst respecting the upper bound.
@@ -107,7 +184,8 @@ class Circuit:
         oval=self.name in ['indy-f1-2000','indy-gp-historic']
         kn,ka,kb=cfg.kerb
         apron=np.zeros(n);tarmac=apron.copy();stones=apron.copy()
-        kerb=apron.copy();crest=apron.copy();grass=self.v(cfg.verge).copy().astype(float)
+        kerb=apron.copy();crest=apron.copy();rib=apron.copy()
+        grass=self.v(cfg.verge).copy().astype(float)
         corner=np.zeros(n,dtype=np.int32);weight=apron.copy()
         rim=many(cfg.lip,n).copy()
         for tag,hand,start,apex,end in self.turns:
@@ -138,8 +216,18 @@ class Circuit:
             width=kn if inner else kn*1.17
             if not inner and ((name=='red-bull-ring' and turn in [9,10]) or (name=='istanbul' and turn in [1,5,14]) or (name=='hockenheim' and turn==17)):width=2.
             if name=='red-bull-ring' and not inner and turn in [1,3,4,6]:width=1.36
-            kerb=np.maximum(kerb,width*f)
-            crest=np.maximum(crest,f*(.027 if turn in cfg.low or not inner else .071))
+            take=width*f>kerb
+            kerb[take]=width*f[take]
+            # Profile families use the FIA drawing standard. Select them
+            # from the modelled inside/exit and low-kerb annotations.
+            if turn in cfg.low or width>1.7:
+                relief,step=.025,0.
+            elif inner:
+                relief,step=.050,.025
+            else:
+                relief,step=-.025,-.024
+            crest[take]=f[take]*relief
+            rib[take]=f[take]*step
         if name=='cota':
             if sign==-1:
                 tarmac=np.maximum(tarmac,23*between(s,1195,1565,81))
@@ -198,27 +286,26 @@ class Circuit:
         t=tarmac*factor;g=stones*factor
         o=sign*edge;end=sign*(width+edge);clamped=kerb>.01
         self.away[sign]=dict(width=width,limit=cap,end=end,pit=pitZone)
-        # Three-piece, subtly corrugated kerbs. Red Bull's twin strip and
-        # Istanbul's doubled exit treatment have a separate low outer profile.
+        # Red Bull's twin strip and Istanbul's doubled exit treatment
+        # have a separate low outer profile.
         paint=many(ka,n).copy()
         off=(np.floor(s/2.05)%2)==1
         paint[off]=rgb(kb)
         if name=='mont-tremblant':
             ix=np.isin(abs(corner),[6,9]);paint[ix&off]=rgb('e0bb4e');paint[ix&~off]=rgb('343434')
         tooth=(k>1.7)
-        crest*=np.where(off,.84,1)
         h=.002+np.minimum(1,k)*crest
         col=paint*np.where(off[:,None],.99,.93)
-        middle=o+sign*k*.55;last=o+sign*k
+        middle=o+sign*k*np.where(tooth,.55,.79);last=o+sign*k
         mask=clamped|roll(clamped)
-        self.stripe(o,middle,.001,h,'Paint',col,3.1,mask)
         outside=col.copy()
         if name=='red-bull-ring':outside[tooth]=rgb('223968')
         # Keep the final cross sections available to the offline measurement
         # report. Nominal layout widths omit pit blending and local clipping.
         self.away[sign]['bands']=dict(kerb=k,apron=a,paving=t,gravel=g,
-            margin=width-k-a-t-g,crest=h,paint=paint,rim=rim)
-        self.stripe(middle,last,h,.002,'Paint',outside,3.1,mask)
+            margin=width-k-a-t-g,crest=h,paint=paint,rim=rim,
+            profile=np.where(rib>0,'raised',np.where(rib<0,'recessed','low')))
+        self.panels(mask,o,middle,last,h,np.minimum(1,k)*rib,col,outside)
         if name=='red-bull-ring' and tooth.any():
             m1=self.coord(middle,h+.004);m2=self.coord(last,.007)
             # Individually painted triangular outer teeth.
@@ -380,7 +467,7 @@ class Circuit:
         for j in range(4):self.stripe(offsets[j],offsets[j+1],0,0,'Drive','ffffff',5.81)
         for sign in [-1,1]:
             edge=self.edges[sign]
-            self.stripe(sign*(edge-.255),sign*(edge-.105),.009,.009,'Enamel','f5f5ef')
+            self.boundary(sign,edge)
             self.side(sign)
         def line(start,length,x,w,col):
             # Interpolate BOTH ends against the same crowned road triangles.

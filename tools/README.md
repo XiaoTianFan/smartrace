@@ -32,6 +32,7 @@ python3 tools/circuits/texture_fields.py
 SAVE_BLEND=1 tools/circuits/build.sh
 OPENBLAS_NUM_THREADS=1 blender -t 1 -b --python-exit-code 2 -P tools/circuits/sections.py
 OPENBLAS_NUM_THREADS=1 blender -t 2 -b --python-exit-code 2 -P tools/circuits/sun.py
+OPENBLAS_NUM_THREADS=1 blender -t 2 -b --python-exit-code 2 -P tools/circuits/probes.py
 blender -b --python-exit-code 2 -P tools/blender/check_scenes.py
 npm run audit:assets
 npm run audit:clearance
@@ -41,7 +42,7 @@ The two GDAL steps require network access on the first run and cache the rasters
 
 [sections.py](circuits/sections.py) rebuilds the [cross sections](../docs/reference/sections.csv) and [per-layout tables](../docs/reference/sections) without exporting new assets. To run it separately, create the station guides first with `mkdir -p qa/guides && node --import tsx tools/circuits/guides.ts`. The script checks that every band is nonnegative and the five bands sum to the edge distance over each full layout.
 
-The CSV covers the left and right sides in the forward direction. Each record has a target station and the nearest mesh sample. Band widths use lateral coordinates in metres before vertex quantization. `edge_to_end_m` measures from the edge of the driving surface to the outside of the verge. `pit_blend` goes from 0 on normal sections to 1 across the pit area. `crest_mm` gives the height of the raised kerb ridge above the local pavement plane. Hex values describe the sampled base paints before weathering, outer teeth and lighting. The mesh and solver have different purposes. Changes to surface bands alone have no effect on lap time.
+The CSV covers the left and right sides in the forward direction. Each record has a target station and the nearest mesh sample. Band widths use lateral coordinates in metres before vertex quantization. `edge_to_end_m` measures from the edge of the driving surface to the outside of the verge. `pit_blend` goes from 0 on normal sections to 1 across the pit area. `crest_mm` is the signed height of the kerb ridge or trough relative to the local pavement plane. It includes the 2 mm apron offset. Hex values describe the sampled base paints before weathering, outer teeth and lighting. The mesh and solver have different purposes. Changes to surface bands alone have no effect on lap time.
 
 To edit one item, pass its ID, for example `tools/blender/build.sh aeroFormula` or `SAVE_BLEND=1 tools/circuits/build.sh spa-francorchamps-gp`. The first run refreshes the station guides for all layouts. Use `GUIDES=keep` only when those guides and the underlying geometry and dynamics have not changed. Set `DRAFT=1` to skip the offline ray bake during modeling. Rebuild the final files without that flag. Set `PROOF=1` for optional car angles in `qa/render`.
 
@@ -58,6 +59,18 @@ To edit one item, pass its ID, for example `tools/blender/build.sh aeroFormula` 
 
 The [car stage](blender/studio.py) and [track stage](circuits/studio.py) run after exporting the geometry. Regeneration overwrites the selected generated sources. Save hand edits on a separate branch or copy before rebuilding. Run [the native review tool](../scripts/review) for images from the web geometry and shaders.
 
+## Kerb profiles
+
+The visual model uses three cross sections. The [FIA circuit drawing requirements, page 6](https://www.fia.com/sites/default/files/list_of_requirements_for_the_circuit_drawing_06_10_2017.pdf#page=6) distinguish raised and recessed kerbs. The [FIM circuit standards, page 22](https://www.fim-moto.com/fileadmin/user_upload/Documents/2023/Circuit_Standards_2023.pdf?t=1739823017#page=22) illustrate a panel for shared-use circuits. These references inform the shapes. They cannot establish the installed profile at any particular corner.
+
+| CSV value | Nominal relief relative to the apron | Visual treatment |
+| --- | ---: | --- |
+| raised | +50 mm | A 25 mm ramp repeats at about 0.8 m along the apex. |
+| low | +25 mm | A continuous bevel covers low sections and wide double strips. |
+| recessed | −25 mm | A shallow trough with a 24 mm return follows the exit. |
+
+[road.py](circuits/road.py) tapers the relief as the kerb narrows and clips each section against the available verge. The inner rail meets the original road vertices. A fan of triangles connects each ridge to its rails without moving the driving surface. The ridges are part of the editable mesh. The shader adds wear and filters the seams as the car moves away. The [exporter](circuits/pack.mjs) verifies the planar texture mapping before removing derived UVs, then packs the panel coordinates at 16 bits per component. Blender keeps both UV layers.
+
 ## Lighting and telemetry
 
 [safety.py](blender/safety.py) produces [Safety.blend](../models/scenery/Safety.blend) with three orthographic cameras. Its 4.08 m modules tile along the length of the barriers. [paddock.py](circuits/paddock.py) defines the pit terraces, projecting balconies, gallery roofs and other site-specific details. See [reference photographs](../docs/reference/paddocks.md).
@@ -65,6 +78,8 @@ The [car stage](blender/studio.py) and [track stage](circuits/studio.py) run aft
 The [lighting profiles](../src/three/lighting.json) use degrees of azimuth east toward south and degrees of elevation above the horizon. They set direct sunlight, sky balance and fog. The Blender stage shares the sun direction, color, power and environment strength. The web renderer snaps the moving shadow in the light's local coordinates. When changing only the lighting of a layout, reopen its clean `qa/<layout>.blend` and rerun [studio.py](circuits/studio.py).
 
 When geometry, sun azimuth or elevation changes, run [sun.py](circuits/sun.py) after saving the edited circuit. Append `-- cota-gp` to the command above to bake just Austin. [sun.cpp](blender/sun.cpp) traces rays toward the sun from the ground in each saved Blender scene, including cutouts in the tree canopy. The build scripts compile this helper via [bake.sh](blender/bake.sh). Keep the resulting [WebP fields](../public/drive/light) and their [coordinates and light directions](../src/three/sunlight.json) together. The production build checks them against the lighting profiles.
+
+[probes.py](circuits/probes.py) and [probes.cpp](blender/probes.cpp) bake local reflections after a circuit edit, using the same world coordinates, sun, alpha cutouts and editable Blender geometry. Rebuild the guide first if the dry line changes. Append `-- cota-gp` to the probe command for Austin alone. The [browser shader](../src/three/reflections.ts) blends neighbouring samples by the canonical station, including when driving backwards. The rough lighting field follows the reference line. It approximates the reflected colour of the nearby landscape, buildings and kerbs. It cannot reproduce the exact parallax of a wet surface or the reflection of a moving car.
 
 The converted texture assets are included. To regenerate the two reflection probes, download the 1K HDR files named in [probes.mjs](circuits/probes.mjs) to `qa/ibl` and run the converter.
 

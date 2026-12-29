@@ -45,7 +45,24 @@ function heightCorrection(track:TrackDefinition){
   };
 }
 
-function sceneryMaterial(key:string,texture:(key:string,linear?:boolean)=>T.Texture,desert:boolean){
+// The UVs of horizontal surfaces are functions of their authored position.
+// Reconstruct them in the vertex stage. The racing-line dust and panel
+// joints have independent UVs, so their own texture coordinates stay intact.
+function planarSurface(mat:T.MeshStandardMaterial,metres:number,paint:boolean){
+  const key=mat.customProgramCacheKey();
+  const previous=mat.onBeforeCompile.bind(mat);
+  mat.customProgramCacheKey=()=>key+'-projection-'+metres+(paint?'-mix':'');
+  mat.onBeforeCompile=(shader,renderer)=>{
+    previous(shader,renderer);
+    const scale=paint?'(panelUV.x<.1 ? floor((1.-panelUV.y)*100.+.5)*.1 : 3.1)':metres.toFixed(3);
+    shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+      vec2 projectedUV = vec2(0.,1.) + position.xz / ${scale};
+      ${T.ShaderChunk.uv_vertex.replace(/\b(?:MAP_UV|NORMALMAP_UV)\b/g,'projectedUV')}
+    `);
+  };
+}
+
+function sceneryMaterial(key:string,texture:(key:string,linear?:boolean)=>T.Texture,desert:boolean,panels=false){
   if(key==='Crowd'||key==='Fronds'){
     const leaves=key==='Fronds';
     const map=texture(leaves?'fronds':'terrace');map.flipY=false;
@@ -86,12 +103,36 @@ function sceneryMaterial(key:string,texture:(key:string,linear?:boolean)=>T.Text
     case 'Paint':
       m.map=texture('clean_asphalt');m.color.setScalar(10.9);
       m.normalMap=texture('clean_asphalt_normal',true);m.normalScale.set(.41,.41);m.roughness=.68;
+      m.customProgramCacheKey=()=>panels?'kerb-panels-v1':'flat-paint';
       m.onBeforeCompile=shader=>{
         shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
           // Worn asphalt flecks break up the uniformly colored paint.
           float chip = 1.-smoothstep(.019,.052,sampledDiffuseColor.g);
           diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.049,.054,.057),.88*chip);
         `);
+        if(!panels)return;
+        shader.vertexShader='attribute vec2 panelUV; varying vec2 panel;\n'+shader.vertexShader
+          .replace('#include <begin_vertex>','#include <begin_vertex>\npanel = panelUV;');
+        shader.fragmentShader='varying vec2 panel;\n'+shader.fragmentShader
+          .replace('#include <map_fragment>',`#include <map_fragment>
+            // The kerb follows the real geometry. Fine seams and wear
+            // fade when a pixel covers more than a fraction of a wedge.
+            float row = (1. - panel.y) * 36.;
+            float footprint = max(.001, fwidth(row));
+            float kerb = step(.1, panel.x);
+            float across = clamp((panel.x-.125)/.75, 0., 1.);
+            float joint = .5 - abs(fract(row)-.5);
+            float seam = kerb * (1.-smoothstep(.006,.018+footprint*.45,joint))
+                         * min(1.,.025/footprint) * (1.-smoothstep(.08,.36,footprint));
+            float edge = 1.-smoothstep(.01,.092,min(across,1.-across));
+            // The inner shoulder collects tyre rubber, while the outside
+            // has exposed aggregate at the joint with the runoff.
+            float rake = 1.-smoothstep(.02,.46,across);
+            float grain = clamp((.067-sampledDiffuseColor.g)*14.,-.2,.58);
+            float wear = kerb * clamp(.19*rake + .14*edge + grain*(.26+edge),0.,.67);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05,.054,.056), wear) * (1.-.52*seam);`)
+          .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+            roughnessFactor = clamp(roughnessFactor+.19*seam+.13*wear-.14*kerb*rake,.43,.87);`);
       };
       break;
     case 'Concrete':
@@ -177,16 +218,28 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
     scene.traverse(o=>{
       if(!(o instanceof T.Mesh))return;
       const key=o.name.split('-')[0];
+      const metres=Number(o.userData.surfaceMetres);
+      if(metres>0&&o.geometry.getAttribute('uv')){
+        o.geometry.setAttribute('uv1',o.geometry.getAttribute('uv'));
+        o.geometry.deleteAttribute('uv');
+      }
       let mat=materials.get(key);
       if(!mat){
         if(key==='Relief'){
           const cover=texture('terrain/'+track.id);
           cover.flipY=false;cover.wrapS=cover.wrapT=T.ClampToEdgeWrapping;cover.anisotropy=1;
           mat=ridgeMaterial(cover,meta.compositeExtentM);
-        }else mat=sceneryMaterial(key,texture,meta.landscape==='desert');
+        }else mat=sceneryMaterial(key,texture,meta.landscape==='desert',!!o.geometry.getAttribute('uv1'));
+        if(metres>0&&mat instanceof T.MeshStandardMaterial){
+          if(key==='Paint'&&!o.geometry.getAttribute('normal'))mat.flatShading=true;
+          planarSurface(mat,metres,key==='Paint');
+        }
         if(key==='Ground'&&meta.reliefStepM&&mat instanceof T.MeshStandardMaterial)landscapeFog(mat);
         if(mat instanceof T.MeshStandardMaterial&&['Drive','Ground','Pasture','Stones','Runoff','Paint'].includes(key))sun?.(mat);
         materials.set(key,mat);
+      }
+      if(key==='Paint'&&o.geometry.getAttribute('uv1')){
+        o.geometry.setAttribute('panelUV',o.geometry.getAttribute('uv1'));
       }
       replaced.add(o.material);o.material=mat;
       if(key==='Relief'){

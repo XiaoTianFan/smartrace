@@ -6,6 +6,8 @@ Select a turn to open its forward apex in the Formula cockpit. All distances bel
 
 The nominal inside kerb is 1.12 m wide. The base colours alternate between #2490D0 and #EEEADD. Widths taper near the ends of kerbs, at adjoining corners and alongside the pits.
 
+In the CSV, `kerb_profile` identifies raised, low or recessed sections. `crest_mm` is the signed height of the modelled ridge or trough relative to the road cross slope, including the 2 mm apron offset. It describes the full relief at that station before the rib tapers along the lap. The [profile notes](../../../tools/README.md#kerb-profiles) explain how the shapes were chosen.
+
 **Road** includes local widening. **Exit kerb** is the outside kerb at the mapped end of the bend. All other widths use the road mesh sample nearest the mapped apex. The last four columns describe the outside of the bend, measured outwards after any kerb. Paving includes painted runoff and any pit pavement. Margin is the remaining verge to the edge of the modeled band. The solver uses its own track limits.
 
 | Turn | Hand | Apex | Road | Inside kerb | Exit kerb | Apron | Paving | Gravel | Margin |

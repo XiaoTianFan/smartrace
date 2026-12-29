@@ -49,6 +49,7 @@ def measure(circuit, track):
                     sampled_m=f'{circuit.s[i]:.3f}', hand=SIDE[hand], side=SIDE[sign],
                     role=role, road_width_m=f'{road:.3f}',
                     kerb_m=f'{widths["kerb"]:.3f}',
+                    kerb_profile=bands['profile'][i] if kerb else '',
                     crest_mm=f'{bands["crest"][i] * 1000:.1f}' if kerb else '0.0',
                     kerb_base_srgb=color(bands['paint'][i]) if kerb else '',
                     apron_m=f'{widths["apron"]:.3f}',
@@ -84,6 +85,10 @@ def page(circuit, track, table):
         'These values describe the visual model. See the [source notes](../../../tools/README.md) for the limits of the reconstruction.', '',
         f'The nominal inside kerb is {width:.2f} m wide. The base colours alternate between #{a.upper()} and #{b.upper()}.'
         + extra + ' Widths taper near the ends of kerbs, at adjoining corners and alongside the pits.', '',
+        'In the CSV, `kerb_profile` identifies raised, low or recessed sections. '
+        '`crest_mm` is the signed height of the modelled ridge or trough relative to the road cross slope, '
+        'including the 2 mm apron offset. It describes the full relief at that station before the rib tapers along the lap. '
+        'The [profile notes](../../../tools/README.md#kerb-profiles) explain how the shapes were chosen.', '',
         '**Road** includes local widening. **Exit kerb** is the outside kerb at the mapped end of the bend. '
         'All other widths use the road mesh sample nearest the mapped apex. '
         'The last four columns describe the outside of the bend, measured outwards after any kerb. '
