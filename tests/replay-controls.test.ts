@@ -1,0 +1,86 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {act,createElement,useState} from 'react';
+import {create,type ReactTestRenderer} from 'react-test-renderer';
+import {DriveOptions, loadViewSettings} from '../src/components/DriveOptions';
+import {ReplayControls} from '../src/components/ReplayControls';
+import {readViewPreference} from '../src/components/ViewModeControls';
+import {stockPaint} from '../src/three/vehicleAsset';
+
+function mockDocument(){
+  const states=new Set<string>();
+  const doc=Object.assign(new EventTarget(),{
+    fullscreenElement:null as unknown,
+    body:{style:{overflow:''}},
+    async exitFullscreen(){this.fullscreenElement=null;doc.dispatchEvent(new Event('fullscreenchange'))}
+  });
+  const scene={
+    classList:{add:(c:string)=>states.add(c),remove:(c:string)=>states.delete(c)},
+    async requestFullscreen(){doc.fullscreenElement=scene;doc.dispatchEvent(new Event('fullscreenchange'))}
+  };
+  const node={closest:()=>scene,focus(){},contains:()=>false};
+  const values=new Map<string,string>();
+  Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true,document:doc,window:{location:{search:''}}});
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+    getItem:(key:string)=>values.get(key)??null,
+    setItem:(key:string,value:string)=>values.set(key,value),
+  }});
+  return {doc,scene,states,node};
+}
+
+test('fullscreen transport and expanded fallback support seeking, restart, speed, exit and Escape',async()=>{
+  const {doc,scene,states,node}=mockDocument();
+  let app!:ReactTestRenderer;
+  let playing=false,rate=1,time=15;
+  await act(async()=>{app=create(createElement(ReplayControls,{playing,rate,time,duration:90,
+    onPlay:()=>{playing=!playing},onScrub:v=>{time=v},onRestart:()=>{time=0},onRate:v=>{rate=v}}),
+    {createNodeMock:()=>node})});
+  const click=async(name:string)=>act(async()=>{await app.root.findByProps({'aria-label':name}).props.onClick()});
+  await click('Fullscreen');
+  assert.equal(doc.fullscreenElement,scene);
+  await click('Play lap');assert.equal(playing,true);
+  app.root.findByType('input').props.onChange({target:{value:56.37}});assert.equal(time,56.37);
+  app.root.findByType('select').props.onChange({target:{value:'0.5'}});assert.equal(rate,.5);
+  await click('Restart lap');assert.equal(time,0);
+  await click('Exit fullscreen');assert.equal(doc.fullscreenElement,null);
+  scene.requestFullscreen=()=>Promise.reject(new Error('unsupported'));
+  await click('Fullscreen');assert.ok(states.has('expanded-drive'));
+  await act(async()=>{doc.dispatchEvent(Object.assign(new Event('keydown'),{key:'Escape'}))});
+  assert.ok(!states.size);assert.equal(doc.body.style.overflow,'');
+  await act(async()=>app.unmount());
+});
+
+test('camera preference links and paint changes are retained independently per car',async()=>{
+  const {doc,node}=mockDocument();
+  window.location.search='?view=driver';
+  assert.deepEqual(readViewPreference(),{view:'drive',camera:'driver'});
+  window.location.search='?view=chase';
+  assert.equal(readViewPreference().camera,'chase');
+  localStorage.setItem('smartplay.cockpit.v2','{"paint":{"aeroFormula":["stray","#101010","#fff"]},"fov":250}');
+  assert.deepEqual(loadViewSettings().paint,{});
+  assert.equal(loadViewSettings().fov,59);
+  let app!:ReactTestRenderer;
+  function Panel({model}:{model:string}){
+    const [settings,change]=useState(loadViewSettings);
+    return createElement(DriveOptions,{model,change,settings,driver:true});
+  }
+  await act(async()=>{app=create(createElement(Panel,{model:'aeroFormula'}),{createNodeMock:()=>node})});
+  const click=async(name:string)=>act(async()=>{app.root.findByProps({'aria-label':name}).props.onClick()});
+  await click('View and livery');await click('Palette 4');
+  assert.equal(loadViewSettings().paint.aeroFormula[0],'#c1c7ca');
+  await act(async()=>{app.root.findAllByProps({type:'color'})[1].props.onChange({target:{value:'#f9714d'}})});
+  assert.equal(loadViewSettings().paint.aeroFormula[1],'#f9714d');
+  await act(async()=>{app.root.findByProps({type:'range'}).props.onChange({target:{value:'66'}})});
+  assert.equal(loadViewSettings().fov,66);
+  assert.equal(app.root.findAllByProps({type:'checkbox'}).length,4);
+  await act(async()=>{app.root.findAllByProps({type:'checkbox'})[3].props.onChange({target:{checked:false}})});
+  assert.equal(loadViewSettings().pillar,false);
+  await act(async()=>app.update(createElement(Panel,{model:'touringRWD'})));
+  assert.equal(app.root.findAllByProps({type:'checkbox'}).length,3);
+  assert.equal(app.root.findAllByProps({type:'color'})[0].props.value,stockPaint.touringRWD[0]);
+  await click('Palette 3');
+  assert.equal(loadViewSettings().paint.aeroFormula[1],'#f9714d');
+  await act(async()=>{doc.dispatchEvent(Object.assign(new Event('keydown'),{key:'Escape'}))});
+  assert.equal(app.root.findAllByProps({type:'color'}).length,0);
+  await act(async()=>app.unmount());
+});

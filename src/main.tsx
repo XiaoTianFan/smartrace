@@ -10,4 +10,6 @@ import App from './App';
 import { I18nProvider } from './i18n';
 import './styles.css';
 
-ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><I18nProvider><App/></I18nProvider></React.StrictMode>);
+ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><I18nProvider>
+    <React.Suspense fallback={<div className="study-loading" role="status">Smartplay</div>}><App/></React.Suspense>
+  </I18nProvider></React.StrictMode>);

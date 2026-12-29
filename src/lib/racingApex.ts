@@ -94,3 +94,12 @@ export function computeRacingApexes(track: TrackDefinition, lap: LapResult): Rac
   trackCache.set(lap, apexes);
   return apexes;
 }
+
+/** Only use positions computed for the same validated stock replay. */
+export function retainRacingApexes(track: TrackDefinition, lap: LapResult, apexes: RacingApex[]) {
+  if (apexes.length !== lap.corners.length || apexes.some((a,i) =>
+    a.cornerId !== lap.corners[i].physicalId || !Number.isFinite(a.progress) || !Number.isFinite(a.insideClearanceM))) return;
+  let cached = cache.get(track);
+  if (!cached) { cached = new WeakMap(); cache.set(track, cached); }
+  cached.set(lap, apexes);
+}

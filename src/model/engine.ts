@@ -617,7 +617,31 @@ function fitVehicleLine(track: TrackDefinition, vehicle: VehicleProfile, directi
   return result;
 }
 
-export function simulateLap(track: TrackDefinition, vehicle: VehicleProfile, setup: LineSetup, options: SimulationOptions = {}): LapResult {
+/** The live solver and offline replay decoder share all telemetry arithmetic. */
+type SolvedPoint = Pick<PathPoint, 'index' | 'trackSM' | 'canonicalSM' | 'progress' | 'x' | 'y' | 'elevationM' |
+  'offset' | 'curvature' | 'grade' | 'bankRad' | 'ds' | 'cornerId'>;
+export function solvedSample(p: SolvedPoint, vehicle: VehicleProfile, mu: number, steeringModel: SteeringModel, f: ForceState,
+    speed: number, nextSpeed: number, timeS: number, sM: number): LapSample {
+  const accel = (nextSpeed * nextSpeed - speed * speed) / (2 * p.ds);
+  const tireAccel = accel + f.resistance + f.gravity;
+  const throttlePct = tireAccel > 0 ? clamp(tireAccel / Math.max(1e-9, f.engineAccel) * 100, 0, 100) : 0;
+  const brakePct = tireAccel < 0 ? clamp(-tireAccel / vehicle.maxBrakeDecelMps2 * 100, 0, 100) : 0;
+  const friction = vehicleFrictionSnapshot(tireAccel, f, vehicle, mu);
+  const gripUsage = friction.utilization;
+  const segmentTimeS = 2 * p.ds / Math.max(.2, speed + nextSpeed);
+  return {
+    index: p.index, trackSM: p.trackSM, canonicalSM: p.canonicalSM, progress: p.progress, sM,
+    x: p.x, y: p.y, elevationM: p.elevationM, lineOffsetM: p.offset,
+    curvature1pm: p.curvature, gradeRad: p.grade, bankRad: p.bankRad,
+    ...estimateSteering(p.curvature, steeringModel),
+    speedMps: speed, speedKph: speed * 3.6, timeS, segmentLengthM: p.ds, segmentTimeS,
+    longitudinalAccelMps2: accel, lateralAccelMps2: speed * speed * Math.cos(p.grade) ** 2 * p.curvature,
+    availableGripMps2: f.grip, gripUsage, throttlePct, brakePct, physicalCornerId: p.cornerId, friction,
+  };
+}
+
+export function simulateLap(track: TrackDefinition, vehicle: VehicleProfile, setup: LineSetup, options: SimulationOptions = {},
+    captureSegments?: (segments: readonly SegmentGeometry[]) => void): LapResult {
   validateVehicle(vehicle);
   const steeringModel = resolveSteeringParameters(vehicle);
   const mu = vehicle.frictionCoefficient * clamp(setup.gripScale ?? 1, .75, 1.15);
@@ -625,30 +649,17 @@ export function simulateLap(track: TrackDefinition, vehicle: VehicleProfile, set
   const geometry = buildTrackGeometry(track, setup.direction, options);
   const { points, clearance } = buildPath(geometry, vehicle, setup, options, vehicleLineFit);
   const solution = solveSpeeds(points, vehicle, mu, options), n = points.length;
+  captureSegments?.(solution.geometries);
   let timeS = 0, sM = 0, maximumViolation = 0, maximumGripUsage = 0;
   const samples: LapSample[] = points.map((p, i) => {
     const speed = solution.speeds[i], nextSpeed = solution.speeds[(i + 1) % n];
     const v2 = (speed * speed + nextSpeed * nextSpeed) / 2;
     const f = forceState(v2, solution.geometries[i], vehicle, mu, options.includeVerticalCurvature ?? false);
-    const accel = (nextSpeed * nextSpeed - speed * speed) / (2 * p.ds);
-    const tireAccel = accel + f.resistance + f.gravity;
-    const throttlePct = tireAccel > 0 ? clamp(tireAccel / Math.max(1e-9, f.engineAccel) * 100, 0, 100) : 0;
-    const brakePct = tireAccel < 0 ? clamp(-tireAccel / vehicle.maxBrakeDecelMps2 * 100, 0, 100) : 0;
-    const friction = vehicleFrictionSnapshot(tireAccel, f, vehicle, mu);
-    const gripUsage = friction.utilization;
+    const sample = solvedSample(p, vehicle, mu, steeringModel, f, speed, nextSpeed, timeS, sM);
+    const accel = sample.longitudinalAccelMps2;
     maximumViolation = Math.max(maximumViolation, accel - f.maxAccel, -accel - f.maxDecel, Math.abs(f.lateral) - f.lateralLimit, 0);
-    maximumGripUsage = Math.max(maximumGripUsage, gripUsage);
-    const segmentTimeS = 2 * p.ds / Math.max(.2, speed + nextSpeed);
-    const sample: LapSample = {
-      index: i, trackSM: p.trackSM, canonicalSM: p.canonicalSM, progress: p.progress, sM,
-      x: p.x, y: p.y, elevationM: p.elevationM, lineOffsetM: p.offset,
-      curvature1pm: p.curvature, gradeRad: p.grade, bankRad: p.bankRad,
-      ...estimateSteering(p.curvature, steeringModel),
-      speedMps: speed, speedKph: speed * 3.6, timeS, segmentLengthM: p.ds, segmentTimeS,
-      longitudinalAccelMps2: accel, lateralAccelMps2: speed * speed * Math.cos(p.grade) ** 2 * p.curvature,
-      availableGripMps2: f.grip, gripUsage, throttlePct, brakePct, physicalCornerId: p.cornerId, friction,
-    };
-    timeS += segmentTimeS;
+    maximumGripUsage = Math.max(maximumGripUsage, sample.gripUsage);
+    timeS += sample.segmentTimeS;
     sM += p.ds;
     return sample;
   });

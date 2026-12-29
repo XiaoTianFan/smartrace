@@ -1,0 +1,82 @@
+import {memo,useEffect,useRef,useState} from 'react';
+import {useI18n} from '../i18n';
+import {type Paint,stockPaint} from '../three/vehicleAsset';
+
+export interface ViewSettings {
+  paint:Record<string,Paint>;
+  guides:boolean;
+  instruments:boolean;
+  pillar:boolean;
+  motion:boolean;
+  fov:number;
+}
+const defaults:ViewSettings={paint:{},guides:true,instruments:true,pillar:true,motion:true,fov:59};
+const key='smartplay.cockpit.v2';
+export function loadViewSettings():ViewSettings{
+  const settings:ViewSettings={...defaults,paint:{}};
+  try{
+    const saved=JSON.parse(localStorage.getItem(key)||'null');
+    for(const x of ['guides','instruments','pillar','motion'] as const)
+      if(typeof saved?.[x]==='boolean')settings[x]=saved[x];
+    if(Number.isFinite(saved?.fov)&&saved.fov>=51&&saved.fov<=73)settings.fov=saved.fov;
+    for(const id of Object.keys(stockPaint)){
+      const p=saved?.paint?.[id];
+      if(Array.isArray(p)&&p.length===3&&p.every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)))settings.paint[id]=p as Paint;
+    }
+  }catch{/* In-memory preferences remain available. */}
+  return settings;
+}
+
+type Props={model:string;settings:ViewSettings;change:(s:ViewSettings)=>void;driver:boolean};
+const choices:Paint[]=[
+  ['#072b48','#fa5342','#e2f0ec'],['#006352','#e1fa24','#cdfcf0'],
+  ['#c1c7ca','#00c8b3','#212936'],['#871d32','#ffd065','#fff4dc'],
+  ['#272331','#aa95fd','#e7fdff']
+];
+export const DriveOptions=memo(function DriveOptions({model,settings,change,driver}:Props){
+  const {t}=useI18n();
+  const [open,setOpen]=useState(false);
+  const ref=useRef<HTMLDivElement>(null);
+  const toggle=useRef<HTMLButtonElement>(null);
+  useEffect(()=>{
+    if(!open)return;
+    const click=(e:PointerEvent)=>{if(!ref.current?.contains(e.target as Node))setOpen(false)};
+    const escape=(e:KeyboardEvent)=>{if(e.key==='Escape'){setOpen(false);toggle.current?.focus()}};
+    document.addEventListener('pointerdown',click);
+    document.addEventListener('keydown',escape);
+    return ()=>{document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',click)};
+  },[open]);
+  function set(partial:Partial<ViewSettings>){
+    const next={...settings,...partial};
+    change(next);
+    try{localStorage.setItem(key,JSON.stringify(next))}catch{/* Private mode. */}
+  }
+  const value=settings.paint[model]??stockPaint[model];
+  const apply=(colors:Paint)=>set({paint:{...settings.paint,[model]:colors}});
+  return <div className="drive-options" ref={ref}>
+    <button type="button" className="options-toggle" aria-expanded={open} title={t('View and livery')} aria-label={t('View and livery')} ref={toggle} onClick={()=>setOpen(!open)}>
+      <svg width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.65" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M2 6h5m4 0h11M2 12h12m4 0h4M2 18h4m4 0h12"/>
+        <circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>
+      </svg>
+    </button>
+    {open&&<section className="options-sheet" aria-label={t('View and livery')}>
+      <header><strong>{t('Livery')}</strong><button type="button" onClick={()=>apply(stockPaint[model])}>{t('Factory colors')}</button></header>
+      <div className="paint-palette">{[stockPaint[model],...choices].map((p,i)=>
+        <button type="button" key={i} aria-label={t('Palette {number}',{number:i+1})} onClick={()=>apply(p)} aria-pressed={value.every((c,j)=>c===p[j])}
+          style={{background:'linear-gradient(115deg,'+p[0]+' 50%,'+p[1]+' 50% 82%,'+p[2]+' 82%)'}}/>)}</div>
+      <div className="paint-channels">
+        {['Body','Stripe','Trim'].map((label,i)=><label key={label}>
+          <input type="color" value={value[i]} onChange={e=>{const p:Paint=[...value];p[i]=e.target.value;apply(p)}}/>{t(label)}
+        </label>)}
+      </div>
+      <header><strong>{t('Camera')}</strong>
+        <button type="button" onClick={()=>set({...defaults,paint:settings.paint})}>{t('Reset camera')}</button>
+      </header>
+      {driver&&<label className="lens-range">{t('Lens')}<input type="range" min="51" max="73" step="1" value={settings.fov} onChange={e=>set({fov:+e.target.value})}/><output>{settings.fov}°</output></label>}
+      {([['guides','Line and apexes',true],['instruments','Telemetry overlay',true],['motion','Camera motion',driver],['pillar','Center halo post',driver&&model==='aeroFormula']] as const)
+        .map(([k,label,visible])=>visible&&<label className="view-check" key={k}>{t(label)}
+          <input type="checkbox" checked={settings[k]} onChange={e=>set({[k]:e.target.checked})}/></label>)}
+    </section>}
+  </div>;
+});

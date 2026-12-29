@@ -1,0 +1,77 @@
+/** Inspect shipped WebGL assets on a one-metre grid. No browser, no re-export.
+ * `indirect` preserves each input triangle range for diagnostics. */
+import {readFileSync,existsSync,writeFileSync} from 'node:fs';
+import {MeshBVH} from 'three-mesh-bvh';
+import * as T from 'three';
+import {loadModel} from '../../src/three/assets.ts';
+import {tracks} from '../../src/data/index.ts';
+import {buildTrackGeometry} from '../../src/model/index.ts';
+
+const subset=process.argv.slice(2);
+const results=[];
+let failed=0;
+for(const track of tracks){
+  if(subset.length&&!subset.includes(track.id))continue;
+  const src='public/drive/circuits/'+track.id+'.glb';
+  if(!existsSync(src)){console.error('Missing',src);failed++;continue}
+  const file=readFileSync(src);
+  const venue=await loadModel(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength));
+  const {samples}=buildTrackGeometry(track,'forward');
+  let drive:T.BufferGeometry;
+  const pieces:{name:string,geometry:T.BufferGeometry}[]=[];
+  let vertices=0,indices=0;
+  venue.updateMatrixWorld(true);
+  venue.traverse((o:any)=>{
+    if(!o.isMesh)return;
+    const g=o.geometry;
+    if(!g.attributes.position.array.every(Number.isFinite))throw new Error('NaN in '+track.id+'/'+o.name);
+    if(o.name==='Drive'){drive=g;return}
+    pieces.push({geometry:g,name:o.name});vertices+=g.attributes.position.count;indices+=g.index.count;
+  });
+  const roadway=new MeshBVH(drive!,{indirect:true});
+  const geometry=new T.BufferGeometry(),positions=new Float32Array(vertices*3),triangles=new Uint32Array(indices);
+  const ids=new Uint16Array(indices/3);
+  let a=0,b=0;
+  for(const [id,{geometry:g}] of pieces.entries()){
+    const p=g.attributes.position;positions.set(p.array,a*3);
+    const idx=g.index!.array;
+    for(let j=0;j<idx.length;j++)triangles[b+j]=a+idx[j];
+    ids.fill(id,b/3,(b+idx.length)/3);
+    a+=p.count;b+=idx.length;
+  }
+  geometry.setAttribute('position',new T.BufferAttribute(positions,3));
+  geometry.setIndex(new T.BufferAttribute(triangles,1));
+  const world=new MeshBVH(geometry,{indirect:true});
+  const ray=new T.Ray(new T.Vector3(),new T.Vector3(0,-1,0));
+  const issues:Record<string,number[]>={};
+  let maxHeightDelta=0,missed=0;
+  const hit=(name:string,s:number)=>{
+    const x=issues[name]??=[];
+    if(!x.length||x.at(-1)!==s)x.push(s);
+  };
+  const closest={point:new T.Vector3(),distance:0,faceIndex:0};
+  for(const p of samples){
+    for(const f of [-1,-.5,0,.5,1]){
+      const off=f*((f>0?p.widthLeftM:p.widthRightM)-.24);
+      ray.origin.set(p.x+off*p.normalX,p.elevationM-off*Math.sin(p.bankRad)+3.75,-p.y-off*p.normalY);
+      const road=roadway.raycastFirst(ray,T.DoubleSide,3.4,4.1);
+      if(!road){missed++;hit('missing road',p.index);continue}
+      const delta=Math.abs(road.distance-3.75);
+      if(delta>.075)hit('road step',p.index);
+      maxHeightDelta=Math.max(delta,maxHeightDelta);
+      const block=world.raycastFirst(ray,T.DoubleSide,.0,road.distance-.045);
+      if(block)hit(pieces[ids[block.faceIndex!]].name,p.index);
+      if(Math.abs(f)===1||f===0){
+        ray.origin.y-=2.72;
+        if(world.closestPointToPoint(ray.origin,closest,0,.22)&&closest.distance<.22)hit(pieces[ids[closest.faceIndex]].name,p.index);
+      }
+    }
+  }
+  const result={layout:track.id,stations:samples.length,triangles:(indices+drive!.index!.count)/3,tests:samples.length*5,
+    maxHeightDeltaMm:+(maxHeightDelta*1000).toFixed(2),missed,issues};
+  if(Object.keys(issues).length)failed++;
+  console.log(track.id,result.maxHeightDeltaMm+' mm',Object.entries(issues).map(([k,x])=>[k,x.length,x[0],x.at(-1)]));
+  results.push(result);
+}
+writeFileSync('qa/clearance-report.json',JSON.stringify(results,null,2)+'\n');
+if(failed)process.exitCode=1;

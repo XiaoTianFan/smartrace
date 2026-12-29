@@ -6,7 +6,7 @@ export interface DriveRenderer {
   kind: 'webgl' | 'svg';
   domElement: HTMLCanvasElement | SVGElement;
   setSize: (width: number, height: number) => void;
-  render: (scene: THREE.Scene, camera: THREE.Camera, playing?:boolean) => void;
+  render: (scene: THREE.Scene, camera: THREE.Camera, playing?:boolean,mirrors?:import('./mirrors').Mirrors) => void;
   dispose: () => void;
 }
 
@@ -20,8 +20,8 @@ export function createDriveRenderer(): DriveRenderer {
     let last=0,over=0,under=0,ratio=1,limit=1;
     const setRatio=(value:number)=>{ratio=value;renderer.setPixelRatio(value)};
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMapping = THREE.AgXToneMapping;
+    renderer.toneMappingExposure = 1.29;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type=THREE.PCFShadowMap;
     return {
@@ -30,7 +30,7 @@ export function createDriveRenderer(): DriveRenderer {
         limit=Math.max(.55,Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(2500000/(width*height))));
         setRatio(limit);renderer.setSize(width,height,false);
       },
-      render: (scene, camera,playing) => {
+      render: (scene, camera,playing,mirrors) => {
         const now=performance.now(),dt=now-last;
         last=now;
         if(!playing){over=under=0;if(ratio!==limit)setRatio(limit)}
@@ -40,6 +40,7 @@ export function createDriveRenderer(): DriveRenderer {
           if(over>=14&&ratio>limit*.65){setRatio(Math.max(limit*.65,ratio*.84));over=0}
           if(under>=120&&ratio<limit){setRatio(Math.min(limit,ratio*1.09));under=0}
         }
+        mirrors?.render(renderer,scene,!!playing);
         renderer.render(scene,camera);
       },
       dispose: () => { renderer.dispose(); renderer.forceContextLoss(); },

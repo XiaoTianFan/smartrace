@@ -322,3 +322,42 @@
 .ghost-toggle[aria-pressed=true]{color:#99d8ff;border-color:#6194b2}
 @container(max-width:670px){.ghost-toggle{top:80px;right:auto;left:10px;font-size:12px}}
 @media(max-height:480px){.ghost-toggle{top:51px;left:auto;right:108px}}
+
+/* Per-car paint and driver lens. Keep the right edge free for fullscreen. */
+.drive-options{position:absolute;inset:0;z-index:6;pointer-events:none}
+.options-toggle{pointer-events:auto;position:absolute;top:9px;right:50px;display:grid;place-items:center;width:36px;height:36px;color:white;background:#0c1214de;border:1px solid #ffffff52}
+.options-toggle[aria-expanded=true],.options-toggle:hover{background:var(--candidate);color:var(--chrome)}
+.options-sheet{pointer-events:auto;position:absolute;top:51px;right:9px;width:min(264px,calc(100% - 18px));max-height:calc(100% - 64px - var(--transport,0px));overflow:auto;overscroll-behavior:contain;background:#0d1318f7;color:#f2f5f2;border:1px solid #ffffff47;box-shadow:0 12px 32px #0006;padding:13px 14px;font:500 15px var(--condensed)}
+.options-sheet header,.view-check,.lens-range,.paint-channels{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.options-sheet header strong{text-transform:uppercase;letter-spacing:.09em;font-weight:600;color:var(--candidate)}
+.options-sheet header button{color:#c5cfd0;font:500 13px var(--condensed);padding:3px 0}
+.options-sheet header button:hover,.options-sheet label:hover{color:var(--candidate)}
+.paint-palette{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin:11px 0 10px}
+.paint-palette button{height:27px;border:1px solid #ffffff39}
+.paint-palette button[aria-pressed=true]{outline:2px solid white;outline-offset:1px}
+.paint-channels{border-bottom:1px solid #ffffff32;margin-bottom:10px;padding-bottom:10px}
+.paint-channels label{font-size:14px;display:flex;align-items:center;gap:4px;cursor:pointer}
+.paint-channels input{width:24px;height:24px;background:none;padding:0;border:1px solid #ffffff3d;cursor:pointer}
+.view-check,.lens-range{min-height:31px;cursor:pointer}
+.view-check input,.lens-range input{accent-color:var(--candidate);cursor:pointer}
+.view-check input{width:16px;height:16px;margin:0}
+.lens-range input{flex:1;min-width:0}
+.lens-range output{font:500 13px 'IBM Plex Mono',monospace}
+.scene-viewport:has(.drive-viewport[data-instruments=false]) .sector-timing-overlay{display:none}
+.drive-viewport[data-instruments=false] .ghost-toggle{right:9px;left:auto;top:51px}
+.drive-viewport[data-render-status=loading] .drive-canvas-host{visibility:hidden}
+@container(max-width:480px){
+ .drive-pedals{width:93px;padding:5px}
+ .drive-viewport .map-live-hud{flex-direction:column;align-items:flex-end;gap:0}
+ .drive-viewport .map-speed{font-size:25px}
+ .drive-viewport .map-steering svg{width:23px;height:23px}
+ .options-toggle,.expand-drive{height:29px;width:32px}
+ .options-toggle{right:44px}
+ .drive-viewport .drive-minimap{width:83px;top:43px}
+}
+@container(max-width:320px){
+ .view-mode-bar{gap:3px}
+ .view-mode-bar button{min-width:27px;padding:0 5px;font-size:11px}
+ .drive-viewport .drive-minimap{width:74px}
+}
+.study-loading {position:fixed;inset:0;display:grid;place-content:center;background:#0c0e10;color:#d8f266;font:italic 700 2rem 'Barlow Condensed',sans-serif;letter-spacing:-.015em}

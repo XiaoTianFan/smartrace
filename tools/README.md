@@ -1,0 +1,42 @@
+# Offline asset pipeline
+
+The web build consumes the files in [public/drive](../public/drive). Run these tools only when changing an asset or its physical inputs. Do not run Blender as part of the Vercel build.
+
+## Reproduce the editable geometry
+
+The reference environment uses Linux, Node 24, Blender 4.3.2, a C++17 compiler with OpenMP, Embree 4 headers and runtime, Liberation Sans Bold Italic, NumPy and SciPy. The system Blender must be able to import both Python packages. On Debian with a matching Blender package, install `blender python3-numpy python3-scipy fonts-liberation libembree-dev g++`. If you use another Blender distribution, supply the Python dependencies in that distribution's Python environment. The bake helper links to the Linux Embree 4 soname.
+
+```sh
+npm ci
+npm ci --prefix tools
+tools/blender/build.sh
+blender -t 3 -b --python-exit-code 2 -P tools/blender/terrace.py
+python3 tools/circuits/texture_fields.py
+SAVE_BLEND=1 tools/circuits/build.sh
+npm run audit:assets
+npm run audit:clearance
+```
+
+To edit one item, pass its ID, for example `tools/blender/build.sh aeroFormula` or `SAVE_BLEND=1 tools/circuits/build.sh spa-francorchamps-gp`. The first run refreshes the station guides for all layouts. Use `GUIDES=keep` only when those guides and the underlying geometry and dynamics have not changed. Set `DRAFT=1` to skip the offline ray bake during modeling. Rebuild the final files without that flag. Set `PROOF=1` for optional car angles in `qa/render`.
+
+* [cars.py](blender/cars.py), [saloon.py](blender/saloon.py), [chassis.py](blender/chassis.py) and [livery.py](blender/livery.py) define the surfaces, functional pivots, labels and projected livery. The driver camera reads the eye point from the `Frame` empty. Keep the named transforms and paint materials intact when editing the Blender files.
+* [layouts.py](circuits/layouts.py) contains estimated kerb widths, colors, pit and stand stations and corner-by-corner runoff parameters. [road.py](circuits/road.py) lofts the surface and limits overlapping aprons at tight corners. [structures.py](circuits/structures.py), [landmarks.py](circuits/landmarks.py) and [landscape.py](circuits/landscape.py) build the architecture, terrain and tree placements. See the [reference notes](../docs/reference).
+* [bake.cpp](blender/bake.cpp) and [occlusion.py](blender/occlusion.py) trace contact occlusion into vertex tint. [pack.mjs](circuits/pack.mjs) uses a common millimetre grid for adjacent meshes, then welds and reorders the geometry. [tiles.mjs](circuits/tiles.mjs) indexes it for camera culling. The first UV layer is material space. The second road UV layer follows the dry racing line.
+* [clearance.ts](circuits/clearance.ts) reads the final compressed files, tests five positions per metre and writes `qa/clearance-report.json`. Review the report and update [the published snapshot](../docs/reference/clearance.json) after track changes. The asset audit also tests that every indexed triangle stays inside its culling volume.
+
+## Lighting and telemetry
+
+The converted texture assets are included. To regenerate the two reflection probes, download the 1K HDR files named in [probes.mjs](circuits/probes.mjs) to `qa/ibl` and run the converter.
+
+```sh
+mkdir -p qa/ibl
+for name in zwartkops_start_afternoon zwartkops_straight_sunset
+do
+    curl --fail --location "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/${name}_1k.hdr" -o "qa/ibl/${name}.hdr"
+done
+node tools/circuits/probes.mjs
+```
+
+Run `npm run bake:replays` after updating the optimized setups, solver, tracks or vehicle definitions. Each gzip-compressed `.slp` stores a versioned header, a corner table and ten double-precision columns per station. The bake script decodes each output and checks every sample against the solver before writing it. A stale stock replay falls back to the live solver. To regenerate one layout use `npm run bake:replays -- cota-gp`.
+
+To verify the website, run `npm test` and `npm run build` from the repository root. The page requires HTTP hosting. Vite adds content-based paths for all assets in production.

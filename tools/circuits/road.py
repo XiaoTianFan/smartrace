@@ -1,0 +1,361 @@
+"""Loft cross sections in physical track coordinates. Unrelated straights and
+the two legs of a hairpin must never be joined by a folded apron or a rail.
+"""
+import json
+import numpy as np
+from scipy.spatial import cKDTree
+from scipy.ndimage import gaussian_filter1d
+from mesh import Builder,ROOT,rgb,many,gridxy,up
+import layouts as art
+
+def smooth(x):
+    t=np.clip(x,0,1);return t*t*(3-2*t)
+def between(x,a,b,r):
+    return smooth((x-a+r)/r)*smooth((b+r-x)/r)
+def roll(p):return np.roll(p,-1,axis=0)
+def quads(a,b):return np.stack([a,b,roll(b),roll(a)],axis=1)
+def blurred(x,s):return gaussian_filter1d(x,s,mode='wrap')
+
+class Circuit:
+    def __init__(self,name):
+        d=json.loads((ROOT/'qa'/'guides'/(name+'.json')).read_text())
+        self.name=name;self.id=name.split('-gp')[0]
+        self.L=d['length'];self.a=art.data(name,self.L)
+        self.builder=Builder(name)
+        self.turns=d['turns'];self.rng=np.random.default_rng(sum(ord(c)*(i+1) for i,c in enumerate(name)))
+        self.all=np.array(d['stations']);self.raw=self.all[::2];self.n=len(self.raw)
+        self.s=np.arange(self.n)*(self.L/len(self.all)*2)
+        self.start=(self.s+self.L/2)%self.L-self.L/2
+        self.path=self.raw[:,:3]
+        self.normal=np.column_stack((self.raw[:,3:5],-self.raw[:,5]))
+        self.tangent=np.column_stack((self.raw[:,4],-self.raw[:,3],np.zeros(self.n)))
+        self.xy=self.raw[:,:2]
+        self.tree=cKDTree(self.xy)
+        self.away={};self.obstacles=[]
+        self.triangles=[]
+        self.count=0
+        self.meta=self.builder.master
+        self.meta['lengthM']=self.L;self.meta['tree']=self.a.tree
+        self.meta['landscape']=self.a.turf;self.meta['pitSide']=self.a.pit[0]
+        self.edges={1:self.raw[:,6].copy(),-1:self.raw[:,7].copy()}
+        self.extend_edges()
+    def extend_edges(self):
+        # Visible widening is outside the solver boundary. Do not move a timing
+        # line, a telemetry sample or any of the user's racing-line constraints.
+        if self.id=='yas-marina' and '2009' not in self.name:
+            self.edges[-1]+=7*between(self.s,1302,1341,83)
+        if self.id=='sepang':
+            self.edges[1]+=3*between(self.s,630,669,110)
+            self.edges[-1]+=2.3*between(self.s,5108,5161,140)
+        if self.id=='cota':
+            self.edges[-1]+=.665*between(self.s,582,665,100)
+        if self.id=='istanbul':
+            self.edges[-1]+=2.75*between(self.s,449,497,90)
+        if self.name.startswith('indy-'):
+            for side in [-1,1]:
+                self.edges[side]=np.maximum(self.edges[side],7.62*between(self.start,-221,245,180))
+    def pt(self,station):
+        return int(round((station%self.L)/self.L*len(self.all)/2))%self.n
+    def v(self,x):return np.broadcast_to(np.asarray(x),(self.n,))
+    def coord(self,x,h=0):
+        return self.path+self.normal*self.v(x)[:,None]+up*self.v(h)[:,None]
+    def stripe(self,a,b,z1,z2,mat,c,repeat=0,mask=None,step=1):
+        v=self.coord(a,z1)[::step];w=self.coord(b,z2)[::step]
+        spans=quads(v,w)
+        use=np.ones(len(spans),dtype=bool) if mask is None else mask[::step].copy()
+        tint=c if isinstance(c,str) or np.ndim(c)==1 else c[::step][use]
+        uv=spans[use,:,:2]/repeat if repeat else None
+        if mat=='Drive':
+            # The second UV set is a pair of unwrapped metre coordinates.
+            # Both edges close at a whole number of rubber-map repeats.
+            rubber=blurred(self.raw[:,8],5)
+            s=self.s/self.L*round(self.L/83)
+            ua=gridxy((self.v(a)-rubber)/12+.5,s)
+            ub=gridxy((self.v(b)-rubber)/12+.5,s)
+            detail=quads(ua,ub);detail[-1,2:,1]=round(self.L/83)
+        elif mat in ['Wire','Concrete']:
+            s=self.s[::step]/(4.05 if mat=='Wire' else 3.8)
+            detail=None
+            uv=quads(gridxy(s,0),gridxy(s,1));uv[-1,2:,0]=s[-1]+step*.5
+            uv=uv[use]
+        else:detail=None
+        self.builder.add(mat,spans[use],tint,uv,detail)
+    def limit(self,side):
+        # Intersect outward rays with the Voronoi bisectors of nearby track
+        # samples. Smooth measurements locally whilst respecting the upper bound.
+        n=self.n;limits=np.empty(n)
+        for i in range(0,n,192):
+            p=self.xy[i:i+192];q=self.normal[i:i+192,:2]*side
+            dif=self.xy[None,:,:]-p[:,None,:]
+            d2=np.einsum('ijk,ijk->ij',dif,dif)
+            project=np.einsum('ijk,ik->ij',dif,q)
+            lim=d2/(2*np.maximum(project,.000001))
+            lim[(project<.002)|(d2<45)]=999.
+            limits[i:i+len(p)]=lim.min(1)
+        hard=np.minimum(112,limits*.93)
+        # A low smooth envelope avoids zigzags when the limiting bend changes.
+        for _ in range(3):hard=np.minimum(hard,blurred(hard,3.3))
+        return np.maximum(self.edges[side]+.62,hard)
+    def side(self,sign):
+        name=self.id;cfg=self.a;L=self.L;s=self.s;n=self.n
+        oval=self.name in ['indy-f1-2000','indy-gp-historic']
+        kn,ka,kb=cfg.kerb
+        apron=np.zeros(n);tarmac=apron.copy();stones=apron.copy()
+        kerb=apron.copy();crest=apron.copy();grass=self.v(cfg.verge).copy().astype(float)
+        corner=np.zeros(n,dtype=np.int32);weight=apron.copy()
+        rim=many(cfg.lip,n).copy()
+        for tag,hand,start,apex,end in self.turns:
+            if tag.startswith('B'):continue
+            turn=int(tag[1:].rstrip('a'))
+            if turn==13 and oval:continue
+            inner=sign==hand
+            run=max(8,apex-start);leave=max(8,end-apex)
+            # Each apex gets a separate inside and track-out profile.
+            if inner:
+                f=between(s,apex-run*.67,apex+leave*.68,5)
+                if name=='istanbul' and turn==8:
+                    f=np.maximum.reduce([between(s,x-28,x+28,7) for x in (2518,2638,2780,2905)])
+                depth=(.4,0,0,cfg.verge)
+                if name=='cota' and turn not in (6,13,14,15):depth=(3.8 if turn in (1,11,20) else 1.8,0,0,7)
+                if name=='yas-marina':depth=(2.2,1.4,0,3)
+                if name=='spa-francorchamps' and turn in (18,19):depth=(2,4,0,3)
+                g=between(s,apex-run*.65,apex+leave*.7,25)
+            else:
+                f=between(s,apex+leave*.25,apex+leave+40,9)
+                if turn in cfg.exit_skip:f*=0
+                g=between(s,apex-min(45,run*.45),apex+leave*.76,max(44,run*.95,leave*.96))
+                depth=cfg.traps.get(turn,(1,5,0,cfg.verge))
+            m=g>weight
+            a,b,c,d=depth
+            apron[m]=a*g[m];tarmac[m]=b*g[m];stones[m]=c*g[m];grass[m]=cfg.verge+(d-cfg.verge)*g[m]
+            corner[m]=turn if not inner else -turn;weight[m]=g[m]
+            width=kn if inner else kn*1.17
+            if not inner and ((name=='red-bull-ring' and turn in [9,10]) or (name=='istanbul' and turn in [1,5,14]) or (name=='hockenheim' and turn==17)):width=2.
+            if name=='red-bull-ring' and not inner and turn in [1,3,4,6]:width=1.36
+            kerb=np.maximum(kerb,width*f)
+            crest=np.maximum(crest,f*(.027 if turn in cfg.low or not inner else .071))
+        if name=='cota':
+            if sign==-1:
+                tarmac=np.maximum(tarmac,23*between(s,1195,1565,81))
+                apron=np.maximum(apron,2.9*between(self.start,-175,177,45))
+            if sign==1:
+                apron=np.maximum(apron,2.1*between(s,1150,1643,41))
+        if name=='yas-marina':
+            apron=np.maximum(apron,1.12);tarmac=np.maximum(tarmac,2.45)
+        if name=='spa-francorchamps':
+            if sign==1:
+                tarmac=np.maximum(tarmac,38*between(s,968,1081,80))
+            else:tarmac=np.maximum(tarmac,6*between(s,610,1007,55))
+        if name=='red-bull-ring':
+            rim[corner<0]=rgb('243d71')
+        if name=='silverstone':
+            tarmac[(corner==16)]=np.minimum(tarmac[corner==16],1.1)
+            if sign==-1:
+                tarmac=np.maximum(tarmac,7*between(s,2410,2780,70))
+        if name=='jarama':rim[np.isin(abs(corner),[4,8,10,12])]=rgb('38a468')
+        if name=='hockenheim' and sign==1:rim[(s>4050)&(s<4210)]=rgb('cc3632')
+        pitSide,p0,p1=cfg.pit;st0,st1,_=cfg.seating;pit=sign==pitSide
+        if oval and sign==1:
+            apron=np.maximum(apron,2.1*between(s,3360,3760,134))
+            rim[(s>3310)&(s<3790)]=rgb('5d6266')
+            grass*=1-.90*between(s,3325,L,72)
+        # Pit exit and entry are open where the low pit wall terminates.
+        pitZone=between(self.start,p0-29,p1+21,83 if name not in ('brands-hatch','mont-tremblant') else 47) if pit else np.zeros(n)
+        main=between(self.start,st0,st1,62)
+        if pit:
+            pitSize=17 if name not in ('brands-hatch','mont-tremblant','jarama') else 11
+            kerb*=1-pitZone;crest*=1-pitZone;apron*=1-pitZone;stones*=1-pitZone
+            tarmac=tarmac*(1-pitZone)+pitSize*pitZone;grass=grass*(1-pitZone)+.28*pitZone
+        else:
+            grass=grass*(1-main)+main*(1.15 if self.name.startswith('indy') else 4.2)
+            if name=='yas-marina':grass*=.13
+        for v in [apron,tarmac,stones,grass]:v[:]=blurred(v,2.)
+        if name=='red-bull-ring' and sign==1:
+            active=np.isin(corner,[9,10])&(weight>.9)
+            stones[active]=2.5
+        if name=='yas-marina':grass*=.21
+        edge=self.edges[sign];cap=self.limit(sign)
+        required=kerb+apron+tarmac+stones+grass
+        # Keep a gentle barrier envelope across rapidly appearing inner kerbs.
+        reach=np.maximum(blurred(required,4),required*.91)
+        width=np.minimum(cap-edge,reach)
+        width=np.minimum(cap-edge,blurred(width,1.6))
+        k=np.minimum(kerb,np.maximum(.1,width-.28))
+        factor=(width-k)/np.maximum(.001,required-kerb)
+        a=np.minimum(apron,np.maximum(0,width-k-.08))
+        factor=(width-k-a)/np.maximum(.001,required-kerb-apron)
+        t=tarmac*factor;g=stones*factor
+        o=sign*edge;end=sign*(width+edge);clamped=kerb>.01
+        self.away[sign]=dict(width=width,limit=cap,end=end,pit=pitZone)
+        # Three-piece, subtly corrugated kerbs. Red Bull's twin strip and
+        # Istanbul's doubled exit treatment have a separate low outer profile.
+        paint=many(ka,n).copy()
+        off=(np.floor(s/2.05)%2)==1
+        paint[off]=rgb(kb)
+        if name=='mont-tremblant':
+            ix=np.isin(abs(corner),[6,9]);paint[ix&off]=rgb('e0bb4e');paint[ix&~off]=rgb('343434')
+        tooth=(k>1.7)
+        crest*=np.where(off,.84,1)
+        h=.002+np.minimum(1,k)*crest
+        col=paint*np.where(off[:,None],.99,.93)
+        middle=o+sign*k*.55;last=o+sign*k
+        mask=clamped|roll(clamped)
+        self.stripe(o,middle,.001,h,'Paint',col,3.1,mask)
+        outside=col.copy()
+        if name=='red-bull-ring':outside[tooth]=rgb('223968')
+        self.stripe(middle,last,h,.002,'Paint',outside,3.1,mask)
+        if name=='red-bull-ring' and tooth.any():
+            m1=self.coord(middle,h+.004);m2=self.coord(last,.007)
+            # Individually painted triangular outer teeth.
+            tick=np.stack([m1*.83+m2*.17,m2*.87+m1*.13,roll(m1)*.9+roll(m2)*.1,m1*.83+m2*.17],1)
+            self.builder.add('Enamel',tick[tooth&roll(tooth)],'f9fbfc')
+        apronEnd=last+sign*a
+        self.stripe(last,apronEnd,.002,0,'Paint',rim,4.7)
+        paved=apronEnd+sign*t;gravel=paved+sign*g
+        self.runoff(sign,apronEnd,paved,corner,pitZone)
+        self.stripe(paved,gravel,0,-.028,'Stones','f9edda',4.6)
+        self.turf(sign,gravel,end,corner)
+        self.barrier(sign,end,pitZone,corner)
+        if pit:self.pitwall(sign,edge,pitZone)
+    def runoff(self,side,a,b,corner,pit):
+        name=self.id;s=self.s
+        # The painted fans are part of the paving, not coplanar decals.
+        style=np.zeros(self.n,dtype=np.uint8)
+        if name=='cota' and side==-1:
+            style[(s>1108)&(s<1665)]=1
+            style[(s>2450)&(s<2690)]=2
+            style[(s>3660)&(s<3975)]=3
+        if name=='yas-marina':style[pit<.2]=4
+        if name=='spa-francorchamps' and side==1:style[(s>910)&(s<1147)]=5
+        if name=='hockenheim':
+            style[np.isin(corner,[1,8,9,12])]=6
+            if side==1:style[(s>4020)&(s<4210)]=7
+        if name=='portimao':style[np.isin(corner,[1,8,10])]=8
+        col=many('b4b9bc',self.n).copy()
+        col[pit>.3]=rgb('f1f2f3')
+        self.stripe(a,b,0,0,'Runoff',col,4,style==0)
+        palettes={
+          1:['cc222e','f3efec','1a3672','fcfcf5','c92930','f3f0ee','1a3672','f4f2ed','bd2431'],
+          2:['1fa4a2','398d90','43b1b5'],
+          3:['d02c31','f3efe8','153873','153873','153873','153873','eeeade','bf2730'],
+          4:['f4f6f2','1b98ba','41c7d0','40c0cf','4db5d1','258eb7','349fbe','1e7fa1','2f9db7','64c9d1'],
+          5:['b2252c','edbf32','c73126','efbe34','c33529','585b5d','595b5c'],
+          6:['2584c0','348acc','34917e','45b5a5','579d90'],
+          7:['292e32','37383c','2b3036'],
+          8:['1477c1','ebecec','3285b3','ebedee','697d8b','858889']}
+        for key,colors in palettes.items():
+            active=style==key
+            if not active.any():continue
+            for i,tint in enumerate(colors):
+                def limit(j):
+                    x=j/len(colors)
+                    if j in [0,len(colors)]:return a+(b-a)*x
+                    if key==4:x+=.027*np.sin(s*.29+j*.3)
+                    elif key in [1,3,5,8]:x+=.09*np.sin(s*.041+x*1.5)*np.sin(x*np.pi)
+                    return a+(b-a)*x
+                self.stripe(limit(i),limit(i+1),0,0,'Paint',tint,5.,active)
+        if name=='cota' and side==-1:
+            i=self.pt(3787);w=abs(b[i]-a[i]);center=self.coord((a+b)*.5,.018)[i]
+            for j in range(10):
+                p,q=[center+(np.cos(k*np.pi/5)*self.normal[i]+np.sin(k*np.pi/5)*self.tangent[i])*w*(.117 if k%2 else .265) for k in [j,j+1]]
+                self.builder.quad('Austin','Enamel','f7f5e9',center,p,q,center)
+
+    def turf(self,side,a,b,corner):
+        name=self.id;n=self.n
+        shade={'cool':'8df69a','meadow':'a9ff8b','parched':'f1d5a8','desert':'f5eddd'}[self.a.turf]
+        c=many(shade,n).copy();s=self.s
+        if name=='red-bull-ring' and side==1:
+            paint=np.isin(corner,[9,10])
+            for i,col in enumerate(['e8e6e4','d82329','e8e6e4','d82e2c','e8e6e4','dc2627']):
+                self.stripe(a+(b-a)*i/6,a+(b-a)*(i+1)/6,-.028-i*.004,-.032-i*.004,'Paint',col,3.7,paint)
+        else:paint=np.zeros(n,dtype=bool)
+        c*=np.where((np.floor(s/8)%2)[:,None],1,.94)
+        self.stripe(a,b,-.028,-.052,'Pasture',c,6.,~paint)
+        self.stripe(b,b+side*.73,-.052,-5.,'Bank',shade)
+
+    def barrier(self,side,x,pit,corner):
+        a=self.a;s=self.s;n=self.n;shape=a.rails
+        straight=between(self.start,a.seating[0]-44,a.seating[1]+40,21)>.1
+        hard=(pit>.005)|straight
+        if shape in ('oval','marina'):hard|=True
+        if self.id=='spa-francorchamps':hard|=((s>494)&(s<1021)&(side==1))|((s>4305)&(s<4420)&(side==1))
+        if self.id=='silverstone' and side==-1:hard|=(s>2350)&(s<2780)
+        openpit=(side==a.pit[0])&(self.start>a.pit[1]-5)&(self.start<a.pit[2]+5)
+        rail=(~hard)&~openpit
+        wall=hard&~openpit
+        height=np.where(hard,1.08,.89)
+        scuff=many('f5f3ec',n).copy()
+        scuff*=np.where((np.floor(s/4)%2)[:,None],.93,1)
+        self.stripe(x,x,-.37,height,'Concrete',scuff,mask=wall,step=2)
+        self.stripe(x,x+side*.3,height,height,'Enamel','d6d5cd',mask=wall,step=2)
+        self.stripe(x,x,-.23,.82,'Guard','788187',mask=rail,step=2)
+        for i,h in enumerate([.14,.406,.672]):
+            if shape=='forest' or (shape=='park' and i!=0) or i==2:
+                self.stripe(x-side*.038,x-side*.087,h,h+.128,'Steel','c2c6c9',mask=rail,step=2)
+        stacks=(corner>0)&rail
+        if shape=='forest':stacks&=np.isin(corner,list(a.traps))
+        cover=many(a.theme,n).copy()
+        cover[np.floor(s/8)%2==0]=rgb(a.secondary)
+        if self.id in ('brands-hatch','jarama','mont-tremblant'):cover[:]=rgb('272b2f')
+        if self.id=='portimao':cover[np.floor(s/8)%2==1]=rgb('218765')
+        foot=x-side*np.minimum(.68,np.maximum(.03,abs(x)-self.edges[side]-.25))
+        self.stripe(foot,foot,-.11,1.016,'Cushion',cover,mask=stacks,step=2)
+        self.stripe(foot,x,1.016,1.02,'Enamel','4e5255',mask=stacks,step=2)
+        wire=(hard|(corner>0)|(shape not in ('forest','park')))&~openpit
+        if self.id in ['cota','sepang','portimao']:wire|=~openpit
+        h=3.95 if shape in ('marina','oval') else 3.36
+        self.stripe(x,x,.84,h,'Wire','77848a',mask=wire,step=3)
+        self.stripe(x,x-side*.66,h,h+.55,'Wire','9ea3a7',mask=wire,step=3)
+        self.stripe(x-side*.66,x-side*.66,h+.54,h+.591,'Steel','868e95',mask=wire,step=3)
+        v=self.coord(x,.61);top=self.coord(x,h)
+        dx=self.tangent*.041
+        pts=np.stack([v-dx,v+dx,top+dx,top-dx],axis=1)
+        self.builder.add('Steel',pts[::3][wire[::3]],'727c80')
+        top2=self.coord(x-side*.66,h+.59)
+        self.builder.add('Steel',np.stack([top-dx,top+dx,top2+dx,top2-dx],axis=1)[::3][wire[::3]],'737f82')
+
+    def pitwall(self,side,edge,pit):
+        cfg=self.a;_,p0,p1=cfg.pit
+        m=(self.start>p0-18)&(self.start<p1+16)&(pit>.97)
+        x=side*(edge+1.53)
+        self.stripe(x,x,-.12,1.05,'Concrete','fffef8',mask=m)
+        self.stripe(x,x+side*.35,1.05,1.05,'Enamel','f9f6e8',mask=m)
+        self.stripe(x+side*.35,x+side*.35,.0,1.05,'Enamel','cbcbc6',mask=m)
+        self.stripe(x-side*.034,x-side*.034,.79,1.02,'Enamel',cfg.theme,mask=m)
+        self.stripe(x+side*.175,x+side*.175,1.04,2.61,'Wire','8c949b',mask=m,step=2)
+        for j in np.where(m)[0][::2]:
+            p=self.path[j]+self.normal[j]*(x[j]+side*.165)
+            self.builder.quad('Pits','Steel','858e92',p+up,p+up*2.64,p+up*2.64+self.tangent[j]*.083,p+up+self.tangent[j]*.083)
+        self.stripe(x-side*.47,x-side*.36,.008,.008,'Enamel','f6f5ec',mask=pit>.15)
+        self.stripe(x+side*5.37,x+side*5.52,.015,.015,'Enamel','e7c82d',mask=m)
+
+    def road(self):
+        left=self.edges[1];right=self.edges[-1]
+        offsets=[-right,-right*.51,np.zeros(self.n),left*.51,left]
+        for j in range(4):self.stripe(offsets[j],offsets[j+1],0,0,'Drive','ffffff',5.81)
+        for sign in [-1,1]:
+            edge=self.edges[sign]
+            self.stripe(sign*(edge-.255),sign*(edge-.105),.009,.009,'Enamel','f5f5ef')
+            self.side(sign)
+        def line(start,length,x,w,col):
+            # Interpolate BOTH ends against the same crowned road triangles.
+            # A flat tangent decal can float above a sloped starting grid.
+            def station(s,off):
+                u=s%self.L
+                i=int(np.searchsorted(self.s,u,side='right'))-1;j=(i+1)%self.n
+                t=(u-self.s[i])/((self.s[j] if j else self.L)-self.s[i])
+                return (self.path[i]+self.normal[i]*off)*(1-t)+(self.path[j]+self.normal[j]*off)*t+.012*up
+            self.builder.quad('Grid','Enamel',col,station(start,x),station(start+length,x),station(start+length,x+w),station(start,x+w))
+        for i in range(24):
+            m=-9-i*8;side=1 if i%2 else -1
+            offset=side*(self.edges[side][self.pt(m)]*.50)
+            line(m,.115,offset-1.33,2.66,'e8e9e8')
+            for x in [-1.33,1.22]:line(m-1.06,1.06,offset+x,.109,'efedeb')
+            line(m-.32,.237,offset-.07,.14,'eacb38')
+        if self.name.startswith('indy-'):
+            for j in range(7):line(j*.1306,.1306,-right[0],left[0]+right[0],['904a33','9b6347','a36750'][j%3])
+            line(-.12,.12,-right[0],left[0]+right[0],'eceae8')
+        else:
+            w=(right[0]+left[0])/36
+            for row in range(2):
+                for j in range(36):line(row*w,w,-right[0]+w*j,w,'f5f3eb' if (j+row)%2 else '2b3034')

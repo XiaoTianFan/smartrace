@@ -23,7 +23,7 @@ export class PeriodicSpline {
     for (let pass = 0; pass < 60; pass++) {
       let change = 0, magnitude = 1;
       for (let i = 0; i < n; i++) {
-        next[i] = (rhs[i] - a[i] * current[(i + n - 1) % n] - c[i] * current[(i + 1) % n]) / b[i];
+        next[i] = (rhs[i] - a[i] * current[i ? i-1 : n-1] - c[i] * current[i+1===n ? 0 : i+1]) / b[i];
         change = Math.max(change, Math.abs(next[i] - current[i])); magnitude = Math.max(magnitude, Math.abs(next[i]));
       }
       [current, next] = [next, current];

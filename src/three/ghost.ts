@@ -7,12 +7,20 @@ import {poseAtFrame} from './driveMath';
 // car can roll and steer independently without a second upload.
 export function createGhost(car:CarModel){
   const group=car.group.clone();
+  // glTF empties are Object3D, not necessarily Groups. Remove the entire cockpit
+  // (including its instanced LED strip) before applying the translucent finish.
+  for(const name of ['Interior','Column','SleeveL','SleeveR','contact']){
+    group.getObjectByName(name)?.removeFromParent();
+  }
+  for(const name of ['Exterior','HaloPost']){
+    const node=group.getObjectByName(name);if(node)node.visible=true;
+  }
   group.name='baseline-ghost';
   const material=new T.MeshStandardMaterial({color:0x82cfff,emissive:0x174b70,metalness:.28,roughness:.48,transparent:true,opacity:.45});
-  const pivots:T.Group[]=[],wheels:T.Group[]=[];
+  const pivots:T.Object3D[]=[],wheels:T.Object3D[]=[];
   group.traverse(o=>{
     if(o instanceof T.Mesh){o.material=material;o.castShadow=false;o.receiveShadow=false}
-    if(o instanceof T.Group){
+    if(!(o instanceof T.Mesh)){
       if(o.name==='driver-cockpit-insert'||o.name==='cockpit-steering-wheel')o.visible=false;
       if(o.name==='driver-and-exterior-cabin')o.visible=true;
       if(/^front-.*-steering$/.test(o.name))pivots.push(o);

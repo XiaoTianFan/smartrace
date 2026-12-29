@@ -88,7 +88,7 @@ export const dialogZh: Record<string, string> = {
   'Assumptions': '模型假设',
   'Section time includes the following connector. Traces align by track distance; ghost cars share elapsed time.': '分段时间包含其后的连接路段。曲线按赛道里程对齐，幽灵车按相同已用时间同步。',
   '3D reconstruction': '三维重建',
-  'The road uses this study’s centerline, width, elevation and banking data. Curbs, signs, surroundings and vehicle bodies are procedural illustrations. The driver and chase cameras follow the same candidate lap as the map; wheels use the model’s steering angle and traveled distance.': '路面由本研究的中心线、宽度、高程与横向倾角数据生成。路肩、标牌、周边环境和车身为程序化示意模型。驾驶舱与追尾镜头跟随地图中的同一候选圈，车轮按模型转向角及行驶距离运动。',
+  'The road follows the study’s centerline, width, elevation and banking. The WebGL view loads original Blender models. Trackside structures, kerbs and runoffs are visual estimates based on circuit references. Steering, wheel rotation and pedals follow the same modeled lap as the map.': '路面依据研究中的中心线、宽度、高程与横向倾角构建。WebGL 视图加载原创 Blender 模型。赛道建筑、路肩和缓冲区参考赛道资料估算。方向盘、车轮和踏板与地图使用同一套模拟圈数据。',
   'Distance boards use modeled 150 / 100 / 50 m stations before the corner-entry reference on suitable approaches. Their positions are estimated.': '距离牌在适合的入弯路段，按弯道入口参考点前 150 / 100 / 50 m 的模型位置放置，位置为估算值。',
   'Sources': '数据来源',
   '© OpenStreetMap contributors · ODbL': '© OpenStreetMap 贡献者 · ODbL',

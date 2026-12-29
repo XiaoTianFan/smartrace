@@ -10,22 +10,28 @@
     "optimize:tracks": "node --import tsx scripts/optimize-tracks.ts",
     "check:optimized": "node --import tsx scripts/optimize-tracks.ts --check",
     "prebuild": "node --import tsx scripts/optimize-tracks.ts --jobs 3",
-    "summarize:optimized": "node --import tsx scripts/summarize-optimization.ts"
+    "summarize:optimized": "node --import tsx scripts/summarize-optimization.ts",
+    "bake:replays": "node --import tsx scripts/bake-replays.ts",
+    "audit:assets": "node --import tsx scripts/audit-drive.ts",
+    "audit:clearance": "node --import tsx tools/circuits/clearance.ts",
+    "benchmark:replay": "node scripts/benchmark-replay.mjs"
   },
   "dependencies": {
-    "react": "19.2.0",
-    "react-dom": "19.2.0",
     "@fontsource/barlow-condensed": "5.2.8",
     "@fontsource/ibm-plex-mono": "5.2.7",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@types/node": "22.18.12",
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
-    "@types/node": "22.18.12",
-    "typescript": "5.9.3",
-    "vite": "7.1.9",
+    "@types/react-test-renderer": "19.1.0",
+    "@types/three": "0.187.0",
+    "react-test-renderer": "19.2.0",
     "tsx": "4.20.6",
-    "@types/three": "0.187.0"
+    "typescript": "5.9.3",
+    "vite": "7.1.9"
   }
 }

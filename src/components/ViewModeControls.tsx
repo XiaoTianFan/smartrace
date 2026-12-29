@@ -6,6 +6,9 @@ export type DrivingCamera='driver'|'chase';
 
 export function readViewPreference():{view:MainView;camera:DrivingCamera} {
   try {
+    const requested=typeof window!=='undefined' ? new URLSearchParams(window.location?.search).get('view'):null;
+    if(requested==='driver'||requested==='chase')return {view:'drive',camera:requested};
+    if(requested==='map')return {view:'map',camera:'driver'};
     const saved=JSON.parse(localStorage.getItem('smartplay.view.v1')||'null');
     return {view:saved?.view==='drive'?'drive':'map',camera:saved?.camera==='chase'?'chase':'driver'};
   } catch {return {view:'map',camera:'driver'};}

@@ -14,11 +14,15 @@
       ]
     },
     {
-      "source": "/drive/(.*)",
+      "source": "/assets/:digest/drive/laps/(.*).slp",
       "headers": [
         {
-          "key": "Cache-Control",
-          "value": "public, max-age=0, must-revalidate"
+          "key": "Content-Encoding",
+          "value": "gzip"
+        },
+        {
+          "key": "Content-Type",
+          "value": "application/octet-stream"
         }
       ]
     },

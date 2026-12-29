@@ -1,0 +1,56 @@
+import * as T from 'three';
+
+/** One narrow rear camera serves both exterior mirrors and the cabin mirror.
+ * The two wings sample the outward parts of its horizontally flipped frame. */
+export function mountMirrors(body:T.Group){
+  const feed=new T.WebGLRenderTarget(448,128,{depthBuffer:true,stencilBuffer:false});
+  const camera=new T.PerspectiveCamera(29,448/128,.45,300);
+  const reverse=new T.Quaternion().setFromEuler(new T.Euler(-.082,Math.PI,0,'YXZ'));
+  const material=new T.MeshBasicMaterial({map:feed.texture,side:T.DoubleSide,color:0xc0cfd8});
+  const originals=new Set<T.Material>();
+  body.traverse(obj=>{
+    if(!(obj instanceof T.Mesh)||obj.material.name!=='Mirror')return;
+    const p=obj.geometry.attributes.position,uv=new Float32Array(p.count*2);
+    const split=obj.parent?.name!=='Interior';
+    const left=[Infinity,-Infinity],right=[Infinity,-Infinity];
+    let bottom=Infinity,top=-Infinity;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),bounds=split&&x>0?right:left;
+      bounds[0]=Math.min(bounds[0],x);bounds[1]=Math.max(bounds[1],x);
+      bottom=Math.min(bottom,y);top=Math.max(top,y);
+    }
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),bounds=split&&x>0?right:left;
+      const u=(x-bounds[0])/(bounds[1]-bounds[0]||1);
+      uv[i*2]=split?(x<0?1:.51)-.51*u:.92-.84*u;
+      uv[i*2+1]=.05+.90*(y-bottom)/(top-bottom||1);
+    }
+    obj.geometry.setAttribute('uv',new T.BufferAttribute(uv,2));
+    originals.add(obj.material);obj.material=material;
+  });
+  originals.forEach(m=>m.dispose());
+  const y=new T.Vector3(0,1,0);
+  let last=-Infinity;
+  return {
+    render(renderer:T.WebGLRenderer,scene:T.Scene,playing:boolean){
+      const now=performance.now();
+      if(playing&&now-last<65)return;
+      last=now;
+      camera.position.set(0,1.05,1.10).applyQuaternion(body.quaternion).add(body.position);
+      camera.quaternion.copy(body.quaternion).multiply(reverse);
+      camera.up.copy(y).applyQuaternion(body.quaternion);
+      const visible=body.visible,old=renderer.getRenderTarget(),auto=renderer.shadowMap.autoUpdate;
+      // Reuse the previous frame's local shadow without another depth pass.
+      body.visible=false;
+      try{
+        renderer.shadowMap.autoUpdate=false;
+        renderer.setRenderTarget(feed);
+        renderer.render(scene,camera);
+      }finally{
+        renderer.setRenderTarget(old);renderer.shadowMap.autoUpdate=auto;body.visible=visible;
+      }
+    },
+    dispose(){feed.dispose()}
+  };
+}
+export type Mirrors=ReturnType<typeof mountMirrors>;

@@ -1,4 +1,6 @@
-# Driving view
+# Driving view (historical)
+
+The following notes describe the previous renderer. See [the current driving replay](drive-3d.md) for the Blender and WebGL implementation.
 
 Smartplay has two main surfaces: the existing track map and a procedural 3D driving view. The driving view starts with the driver-seat camera and offers an external chase camera fixed to the car. Camera selection is remembered locally, independently of saved study data.
 

@@ -1,9 +1,10 @@
 import {viewGeometry} from '../lib/viewGeometry';
-import {dressCircuit,venues} from './venues';
+import {loadCircuit} from './venues';
+import {disposeGroup} from './assets';
 import {
   BoxGeometry, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute,
   Group, InstancedMesh, Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PlaneGeometry, RingGeometry, SRGBColorSpace, Texture, Vector3,
+  PlaneGeometry, RingGeometry, SRGBColorSpace, Vector3,
 } from 'three';
 import { type GeometrySample, type LapResult, type TrackDefinition } from '../model';
 import { buildDistanceBoards, geometryAtProgress, type DistanceBoard } from '../lib/distanceBoards';
@@ -13,6 +14,7 @@ import { PEDAL_COLORS, poseAtFrame, racingPhase, surfacePoint } from './driveMat
 export interface TrackScene {
   group: Group;
   updateLap: (lap:LapResult)=>void;
+  setGuides: (visible:boolean)=>void;
   dispose: () => void;
 }
 
@@ -128,42 +130,121 @@ function addRacingApexes(group: Group, track: TrackDefinition, lap: LapResult): 
   }
 }
 
-/**
- * A deterministic study reconstruction from the same road corridor as the lap model.
- * Road, line, curbs and edge paint are closed batched ribbons; scenery is generic.
- */
-export function createTrackScene(track: TrackDefinition, lap: LapResult, refresh?:()=>void): TrackScene {
+export async function loadTrackScene(track:TrackDefinition,lap:LapResult,refresh:()=>void,source?:ArrayBuffer){
+  const venue=await loadCircuit(track,refresh,source);
+  try{return createTrackScene(track,lap,venue)}catch(error){disposeGroup(venue);throw error}
+}
+
+/** A baked WebGL venue or the small texture-free SVG surface share one lap overlay. */
+export function createTrackScene(track: TrackDefinition, lap: LapResult, venue?:Group): TrackScene {
   const group = new Group(); group.name = 'track-scene';
   const geometry = viewGeometry(track, lap.direction);
   const points = geometry.samples, count = points.length;
-  const road = batch(), shoulder = batch(), paintLeft = batch(), paintRight = batch(), curb = batch(), line = batch();
-  const standard = new MeshStandardMaterial({ vertexColors: true, roughness: .96, metalness: 0, side: DoubleSide });
-  const unlit = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
-  for (let i = 0; i < count; i++) {
-    const a = points[i], b = points[(i + 1) % count];
-    ribbonQuad(road, a, b, a.widthLeftM, -a.widthRightM, b.widthLeftM, -b.widthRightM, 0, '#293135');
-    ribbonQuad(shoulder, a, b, a.widthLeftM + 2.5, -a.widthRightM - 2.5, b.widthLeftM + 2.5, -b.widthRightM - 2.5, -.025, '#1d2828');
-    ribbonQuad(paintLeft, a, b, a.widthLeftM - .14, a.widthLeftM - .27, b.widthLeftM - .14, b.widthLeftM - .27, .018, '#b8c2bd');
-    ribbonQuad(paintRight, a, b, -a.widthRightM + .27, -a.widthRightM + .14, -b.widthRightM + .27, -b.widthRightM + .14, .018, '#b8c2bd');
-    const corner = geometry.corners.find(c => contains(a.progress, c.startM / track.lengthM, c.endM / track.lengthM));
-    if (corner) {
-      const insideLeft = corner.handedness === 'left';
-      const edgeA = insideLeft ? a.widthLeftM : -a.widthRightM;
-      const edgeB = insideLeft ? b.widthLeftM : -b.widthRightM;
-      const sign = insideLeft ? 1 : -1;
-      const paint = Math.floor((refresh?a.canonicalSM:a.trackSM)/3.5)%2 ? '#e9e9e6' : (refresh?venues[track.id]?.kerb??'#ce2b24':'#425251');
-      if(refresh){
-        const crown=(p:GeometrySample,edge:number)=>surfacePoint(p,edge+sign*.75,.092);
-        quad(curb,surfacePoint(a,edgeA,.018),crown(a,edgeA),crown(b,edgeB),surfacePoint(b,edgeB,.018),paint);
-        quad(curb,crown(a,edgeA),surfacePoint(a,edgeA+sign*1.05,.002),surfacePoint(b,edgeB+sign*1.05,.002),crown(b,edgeB),paint);
-      }else ribbonQuad(curb,a,b,edgeA+.95*sign,edgeA,edgeB+.95*sign,edgeB,.035,paint);
+  const line = batch();
+  let pavement:Mesh;
+  function softwareRoad(){
+    const road = batch(), shoulder = batch(), paintLeft = batch(), paintRight = batch(), curb = batch();
+    const standard = new MeshStandardMaterial({ vertexColors: true, roughness: .96, metalness: 0, side: DoubleSide });
+    const unlit = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
+    for (let i = 0; i < count; i++) {
+      const a = points[i], b = points[(i + 1) % count];
+      ribbonQuad(road, a, b, a.widthLeftM, -a.widthRightM, b.widthLeftM, -b.widthRightM, 0, '#293135');
+      ribbonQuad(shoulder, a, b, a.widthLeftM + 2.5, -a.widthRightM - 2.5, b.widthLeftM + 2.5, -b.widthRightM - 2.5, -.025, '#1d2828');
+      ribbonQuad(paintLeft, a, b, a.widthLeftM - .14, a.widthLeftM - .27, b.widthLeftM - .14, b.widthLeftM - .27, .018, '#b8c2bd');
+      ribbonQuad(paintRight, a, b, -a.widthRightM + .27, -a.widthRightM + .14, -b.widthRightM + .27, -b.widthRightM + .14, .018, '#b8c2bd');
+      const corner = geometry.corners.find(c => contains(a.progress, c.startM / track.lengthM, c.endM / track.lengthM));
+      if (corner) {
+        const insideLeft = corner.handedness === 'left';
+        const edgeA = insideLeft ? a.widthLeftM : -a.widthRightM;
+        const edgeB = insideLeft ? b.widthLeftM : -b.widthRightM;
+        const sign = insideLeft ? 1 : -1;
+        const paint = Math.floor(a.trackSM/3.5)%2 ? '#e9e9e6' : '#425251';
+        ribbonQuad(curb,a,b,edgeA+.95*sign,edgeA,edgeB+.95*sign,edgeB,.035,paint);
+      }
     }
-  }
-  addBatch(group, 'shoulders', shoulder, standard);
-  const pavement=addBatch(group, 'road', road, standard);
-  addBatch(group, 'edge-paint', { positions: [...paintLeft.positions, ...paintRight.positions], colors: [...paintLeft.colors, ...paintRight.colors] }, unlit);
-  addBatch(group, 'corner-curbs', curb, standard).receiveShadow=true;
+    addBatch(group, 'shoulders', shoulder, standard);
+    const pavement=addBatch(group, 'road', road, standard);
+    addBatch(group, 'edge-paint', { positions: [...paintLeft.positions, ...paintRight.positions], colors: [...paintLeft.colors, ...paintRight.colors] }, unlit);
+    addBatch(group, 'corner-curbs', curb, standard).receiveShadow=true;
 
+    // A true closed start/finish stripe provides a physical seam landmark in both directions.
+    const start = points[0], finish = atProgress(points, 1.2 / track.lengthM), checkers = batch();
+    const tileWidth = (start.widthLeftM + start.widthRightM) / 14;
+    for (let j = 0; j < 14; j++) {
+      const outer = start.widthLeftM - j * tileWidth, inner = outer - tileWidth;
+      ribbonQuad(checkers, start, finish, outer, inner, outer, inner, .024, j % 2 ? '#d4d9cd' : '#0d151b');
+    }
+    addBatch(group, 'start-finish', checkers, unlit);
+
+    const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity, minY: Infinity };
+    for (const p of points) { bounds.minX = Math.min(bounds.minX, p.x); bounds.maxX = Math.max(bounds.maxX, p.x); bounds.minZ = Math.min(bounds.minZ, -p.y); bounds.maxZ = Math.max(bounds.maxZ, -p.y); bounds.minY = Math.min(bounds.minY, surfacePoint(p, p.widthLeftM + 2.5).y, surfacePoint(p, -p.widthRightM - 2.5).y); }
+    const ground = new Mesh(new PlaneGeometry(bounds.maxX - bounds.minX + 2400, bounds.maxZ - bounds.minZ + 2400),
+      new MeshStandardMaterial({ color: '#17211e', roughness: 1, metalness: 0 }));
+    ground.name = 'ground'; ground.rotation.x = -Math.PI / 2;
+    ground.position.set((bounds.minX + bounds.maxX) / 2, bounds.minY - .09, (bounds.minZ + bounds.maxZ) / 2);
+    group.add(ground);
+
+    // Generic adjoining earth follows an imported road profile. This is scenery,
+    // not a terrain survey; it avoids unsupported floating ribbons on hills.
+    const verges = batch();
+    const needsVerge = points.some(point => Math.abs(point.elevationM - points[0].elevationM) > .01 || Math.abs(point.bankRad) > .001);
+    for (let i = 0; needsVerge && i < count; i++) {
+      const a = points[i], b = points[(i + 1) % count];
+      for (const sign of [-1, 1]) {
+        const edgeA = sign * ((sign === 1 ? a.widthLeftM : a.widthRightM) + 2.5);
+        const edgeB = sign * ((sign === 1 ? b.widthLeftM : b.widthRightM) + 2.5);
+        const span=35;
+        const outerA = surfacePoint(a, edgeA + sign * span), outerB = surfacePoint(b, edgeB + sign * span);
+        outerA.y = bounds.minY-.085;
+        outerB.y = bounds.minY-.085;
+        quad(verges, surfacePoint(a, edgeA, -.04), outerA, outerB, surfacePoint(b, edgeB, -.04), '#1a2721');
+      }
+    }
+    if (needsVerge) addBatch(group, 'ground-verges', verges, standard);
+
+    // Repeated edge posts and short rail segments create motion cues without heavy scenery.
+    const stride = Math.max(1, Math.round(18 / (track.lengthM / count)));
+    const postLocations: Vector3[] = [];
+    for (let i = 0; i < count; i += stride) {
+      const p = points[i];
+      for (const sign of [-1, 1]) {
+        const width = sign === 1 ? p.widthLeftM : p.widthRightM;
+        postLocations.push(surfacePoint(p, sign * (width + 3.4), .32));
+      }
+    }
+    const postMesh = new InstancedMesh(new BoxGeometry(.12, .64, .14), new MeshStandardMaterial({ color: '#84948b', roughness: .8 }), postLocations.length);
+    postMesh.name = 'roadside-posts';
+    const reflectors = new InstancedMesh(new BoxGeometry(.18, .12, .18), new MeshBasicMaterial({ color: '#c3d9be' }), postLocations.length);
+    reflectors.name = 'post-reflectors';
+    const matrix = new Matrix4();
+    postLocations.forEach((item, i) => {
+      matrix.makeTranslation(item.x, item.y, item.z); postMesh.setMatrixAt(i, matrix);
+      matrix.makeTranslation(item.x, item.y + .21, item.z); reflectors.setMatrixAt(i, matrix);
+    });
+    group.add(postMesh, reflectors);
+
+    for (const corner of geometry.corners) {
+      const p = atProgress(points, (corner.startM - 24) / track.lengthM);
+      const sign = corner.handedness === 'left' ? -1 : 1;
+      const offset = sign * ((sign === 1 ? p.widthLeftM : p.widthRightM) + 2.15);
+      const position = surfacePoint(p, offset, .9);
+      const board = new Mesh(new PlaneGeometry(1.65, .825), makeCornerBoard(corner.physicalId));
+      board.name = `corner-board-${corner.physicalId}`;
+      board.position.copy(position);
+      // Plane normal faces approaching traffic; back is visible in the other direction too.
+      board.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(-p.tangentX, 0, p.tangentY).normalize());
+      const pole = new Mesh(new BoxGeometry(.05, 1.3, .05), new MeshStandardMaterial({ color: '#68736f', roughness: .9 }));
+      pole.position.copy(position).y -= .25;
+      group.add(board, pole);
+    }
+    return pavement;
+  }
+  if(venue){
+    group.add(venue);
+    pavement=venue.getObjectByName('road') as Mesh;
+  }else pavement=softwareRoad();
+  const unlit=new MeshBasicMaterial({vertexColors:true,side:DoubleSide,toneMapped:false,
+    ...(venue?{transparent:true,opacity:.74,depthWrite:false,polygonOffset:true,polygonOffsetUnits:-2,polygonOffsetFactor:-1}:{})});
   const racingLine = addBatch(group, 'racing-line', line, unlit);
   racingLine.renderOrder = 2;
   const direction=lap.direction;
@@ -197,7 +278,7 @@ export function createTrackScene(track: TrackDefinition, lap: LapResult, refresh
     }
     pos.needsUpdate=colors.needsUpdate=true;
     g.boundingSphere=corridor;
-    if(!refresh)g.computeVertexNormals();
+    if(!venue)g.computeVertexNormals();
     racingLine.userData.phaseCounts=counts;
     const apexes=computeRacingApexes(track,next);
     const markers=group.children.filter(o=>o.name.startsWith('racing-apex-'));
@@ -213,98 +294,14 @@ export function createTrackScene(track: TrackDefinition, lap: LapResult, refresh
   };
   updateLap(lap);
 
-  // A true closed start/finish stripe provides a physical seam landmark in both directions.
-  const start = points[0], finish = atProgress(points, 1.2 / track.lengthM), checkers = batch();
-  const tileWidth = (start.widthLeftM + start.widthRightM) / 14;
-  for (let j = 0; j < 14; j++) {
-    const outer = start.widthLeftM - j * tileWidth, inner = outer - tileWidth;
-    ribbonQuad(checkers, start, finish, outer, inner, outer, inner, .024, j % 2 ? '#d4d9cd' : '#0d151b');
-  }
-  addBatch(group, 'start-finish', checkers, unlit);
-
-  const bounds = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity, minY: Infinity };
-  for (const p of points) { bounds.minX = Math.min(bounds.minX, p.x); bounds.maxX = Math.max(bounds.maxX, p.x); bounds.minZ = Math.min(bounds.minZ, -p.y); bounds.maxZ = Math.max(bounds.maxZ, -p.y); bounds.minY = Math.min(bounds.minY, surfacePoint(p, p.widthLeftM + 2.5).y, surfacePoint(p, -p.widthRightM - 2.5).y); }
-  const ground = new Mesh(new PlaneGeometry(bounds.maxX - bounds.minX + 2400, bounds.maxZ - bounds.minZ + 2400),
-    new MeshStandardMaterial({ color: '#17211e', roughness: 1, metalness: 0 }));
-  ground.name = 'ground'; ground.rotation.x = -Math.PI / 2;
-  ground.position.set((bounds.minX + bounds.maxX) / 2, bounds.minY - .09, (bounds.minZ + bounds.maxZ) / 2);
-  group.add(ground);
-
-  // Generic adjoining earth follows an imported road profile. This is scenery,
-  // not a terrain survey; it avoids unsupported floating ribbons on hills.
-  const verges = batch();
-  const needsVerge = !!refresh || points.some(point => Math.abs(point.elevationM - points[0].elevationM) > .01 || Math.abs(point.bankRad) > .001);
-  for (let i = 0; needsVerge && i < count; i++) {
-    const a = points[i], b = points[(i + 1) % count];
-    for (const sign of [-1, 1]) {
-      const edgeA = sign * ((sign === 1 ? a.widthLeftM : a.widthRightM) + 2.5);
-      const edgeB = sign * ((sign === 1 ? b.widthLeftM : b.widthRightM) + 2.5);
-      const span=refresh?19:35;
-      const outerA = surfacePoint(a, edgeA + sign * span), outerB = surfacePoint(b, edgeB + sign * span);
-      outerA.y = refresh?Math.min(a.elevationM,surfacePoint(a,edgeA).y)-2.6:bounds.minY-.085;
-      outerB.y = refresh?Math.min(b.elevationM,surfacePoint(b,edgeB).y)-2.6:bounds.minY-.085;
-      quad(verges, surfacePoint(a, edgeA, -.04), outerA, outerB, surfacePoint(b, edgeB, -.04), '#1a2721');
-    }
-  }
-  if (needsVerge) addBatch(group, 'ground-verges', verges, standard);
-
-  // Repeated edge posts and short rail segments create motion cues without heavy scenery.
-  const stride = Math.max(1, Math.round(18 / (track.lengthM / count)));
-  const postLocations: Vector3[] = [];
-  for (let i = 0; i < count; i += stride) {
-    const p = points[i];
-    for (const sign of [-1, 1]) {
-      const width = sign === 1 ? p.widthLeftM : p.widthRightM;
-      postLocations.push(surfacePoint(p, sign * (width + 3.4), .32));
-    }
-  }
-  const postMesh = new InstancedMesh(new BoxGeometry(.12, .64, .14), new MeshStandardMaterial({ color: '#84948b', roughness: .8 }), postLocations.length);
-  postMesh.name = 'roadside-posts';
-  const reflectors = new InstancedMesh(new BoxGeometry(.18, .12, .18), new MeshBasicMaterial({ color: '#c3d9be' }), postLocations.length);
-  reflectors.name = 'post-reflectors';
-  const matrix = new Matrix4();
-  postLocations.forEach((item, i) => {
-    matrix.makeTranslation(item.x, item.y, item.z); postMesh.setMatrixAt(i, matrix);
-    matrix.makeTranslation(item.x, item.y + .21, item.z); reflectors.setMatrixAt(i, matrix);
-  });
-  group.add(postMesh, reflectors);
-
-  for (const corner of geometry.corners) {
-    const p = atProgress(points, (corner.startM - 24) / track.lengthM);
-    const sign = corner.handedness === 'left' ? -1 : 1;
-    const offset = sign * ((sign === 1 ? p.widthLeftM : p.widthRightM) + 2.15);
-    const position = surfacePoint(p, offset, .9);
-    const board = new Mesh(new PlaneGeometry(1.65, .825), makeCornerBoard(corner.physicalId));
-    board.name = `corner-board-${corner.physicalId}`;
-    board.position.copy(position);
-    // Plane normal faces approaching traffic; back is visible in the other direction too.
-    board.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(-p.tangentX, 0, p.tangentY).normalize());
-    const pole = new Mesh(new BoxGeometry(.05, 1.3, .05), new MeshStandardMaterial({ color: '#68736f', roughness: .9 }));
-    pole.position.copy(position).y -= .25;
-    group.add(board, pole);
-  }
-
   for (const marker of buildDistanceBoards(track, geometry)) group.add(makeDistanceBoard(marker));
 
-  if(refresh)dressCircuit(group,track,points,lap.direction==='reverse',refresh);
   group.userData.trackId = track.id;
   group.userData.direction = lap.direction;
-  group.userData.reconstruction = 'procedural-reference';
-  return { group, updateLap, dispose() {
-    const geometries = new Set<BufferGeometry>(), materials = new Set<Material>(), textures = new Set<Texture>();
-    group.traverse(object => {
-      if (!(object instanceof Mesh)) return;
-      if (object instanceof InstancedMesh) object.dispose();
-      geometries.add(object.geometry);
-      for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
-        materials.add(material);
-        const map = (material as MeshStandardMaterial).map;
-        if (map) textures.add(map);
-      }
-    });
-    textures.forEach(texture => texture.dispose());
-    materials.forEach(material => material.dispose());
-    geometries.forEach(geometry => geometry.dispose());
-    group.clear();
-  } };
+  group.userData.reconstruction = venue?'blender-reference':'software-reference';
+  const guides=group.children.filter(o=>o===racingLine||o.name.startsWith('racing-apex-'));
+  return {group,updateLap,
+    setGuides(visible){for(const o of guides)o.visible=visible},
+    dispose(){disposeGroup(group)}
+  };
 }

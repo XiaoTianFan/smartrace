@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Blender exports and optional multi-angle proofs never run on the web server.
+set -euo pipefail
+cd "$(dirname "$0")"/../..
+if [[ -z "${DRAFT:-}" ]];then tools/blender/bake.sh;fi
+export OPENBLAS_NUM_THREADS=1
+mkdir -p models qa/render public/drive/models
+if [ "$#" -eq 0 ];then set -- aeroFormula touringRWD momentumFWD;fi
+for model in "$@";do
+    blender -t 3 -b --python-exit-code 2 -P tools/blender/cars.py -- "$model" > "qa/$model.log" 2>&1 || { tail -25 "qa/$model.log";exit 2; }
+    tools/node_modules/.bin/gltf-transform meshopt "qa/$model.glb" "public/drive/models/$model.glb" --level medium
+    if [[ "${PROOF:-}" = 1 ]];then
+        blender -t 3 -b "models/$model.blend" --python-exit-code 2 -P tools/blender/review.py >"qa/$model.review" 2>&1 || { tail -20 "qa/$model.review";exit 2; }
+    fi
+done

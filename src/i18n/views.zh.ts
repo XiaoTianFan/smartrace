@@ -1,5 +1,8 @@
 /** Chinese UI copy for the shared map, driving, telemetry and turn surfaces. */
 export const viewZh:Record<string,string>={
+  'View and livery':'视角与涂装','Livery':'车身涂装','Factory colors':'恢复原色','Body':'车身','Stripe':'条纹','Trim':'饰边',
+  'Palette {number}':'配色方案 {number}','Camera':'相机','Lens':'视角','Reset camera':'重置视角','Line and apexes':'走线和弯心',
+  'Telemetry overlay':'遥测信息','Center halo post':'Halo 中柱','Camera motion':'动态镜头','Retry 3D view':'重新加载三维视图',
   'Show baseline ghost when separated':'与当前赛车拉开距离后显示基准幽灵车',
   'Fullscreen':'全屏播放','Exit fullscreen':'退出全屏','Seek replay':'回放进度',
   'Circuit sections':'赛道分段',
