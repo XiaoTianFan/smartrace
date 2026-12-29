@@ -17,6 +17,7 @@ The reference environment uses Linux, Node 24, Blender 4.3.2, a C++17 compiler w
 ```sh
 npm ci
 npm ci --prefix tools
+blender -t 1 -b --python-exit-code 2 -P tools/blender/tread.py
 tools/blender/build.sh
 blender -t 3 -b --python-exit-code 2 -P tools/blender/terrace.py
 blender -t 3 -b --python-exit-code 2 -P tools/blender/fronds.py
@@ -30,6 +31,7 @@ npm run audit:clearance
 To edit one item, pass its ID, for example `tools/blender/build.sh aeroFormula` or `SAVE_BLEND=1 tools/circuits/build.sh spa-francorchamps-gp`. The first run refreshes the station guides for all layouts. Use `GUIDES=keep` only when those guides and the underlying geometry and dynamics have not changed. Set `DRAFT=1` to skip the offline ray bake during modeling. Rebuild the final files without that flag. Set `PROOF=1` for optional car angles in `qa/render`.
 
 * [cars.py](blender/cars.py), [saloon.py](blender/saloon.py), [chassis.py](blender/chassis.py) [glazing.py](blender/glazing.py), [driver.py](blender/driver.py) and [livery.py](blender/livery.py) define the surfaces, functional pivots, labels and projected livery. The driver camera reads the eye point from the `Frame` empty. Keep the named transforms and paint materials intact when editing the Blender files.
+* [aero.py](blender/aero.py) models the airbox, front and rear wing sections and their slot gaps. [cabin.py](blender/cabin.py) defines the dashboard, door trim and pillar mounts for the closed cars. [tread.py](blender/tread.py) bakes the rolling tyre atlas for albedo, roughness and relief. The Blender sources pack the atlas and the site reuses one version across all three cars. Regenerate the atlas only when changing the rubber surface itself.
 * [layouts.py](circuits/layouts.py) contains estimated kerb widths, colors, pit and stand stations and corner-by-corner runoff parameters. [road.py](circuits/road.py) lofts the surface and limits overlapping aprons at tight corners. [structures.py](circuits/structures.py), [landmarks.py](circuits/landmarks.py) and [landscape.py](circuits/landscape.py) build the architecture, terrain and tree placements. See the [reference notes](../docs/reference).
 * [bake.cpp](blender/bake.cpp) and [occlusion.py](blender/occlusion.py) trace contact occlusion into vertex tint. [pack.mjs](circuits/pack.mjs) uses a common millimetre grid for adjacent meshes, then welds and reorders the geometry. [tiles.mjs](circuits/tiles.mjs) indexes it for camera culling. The first UV layer is material space. The second road UV layer follows the dry racing line.
 * [fronds.py](blender/fronds.py) renders folded leaflets with Cycles. A linked pair of trunk and crown meshes in Blender lets the individual trees keep their placement, height and yaw. [instancing.mjs](circuits/instancing.mjs) exports these in spatial batches with `EXT_mesh_gpu_instancing` for the two Yas layouts and Sepang.

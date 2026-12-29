@@ -143,7 +143,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       car.setPose(input.frame.roadWheelDeg * degreesToRadians, input.frame.steeringWheelDeg * degreesToRadians,
         wheelDistance / car.wheelRadiusM, isDriver);
       if (renderer.kind === 'svg' && car.group.userData.softwareDriverView !== isDriver) prepareSoftwareCar(car.group, isDriver);
-      car.updateInstruments?.(input.frame);
+      car.updateInstruments?.(input.frame,input.playing && input.settings.motion && !reduced.matches);
       updateCamera(pose, car, input.frame, isDriver, input.settings.fov, input.settings.motion && !reduced.matches, renderer.kind === 'svg', input.cameraMode==='orbit'?orbit.current:undefined);
       if (renderer.kind === 'svg') updateSoftwareBoardOrder(current.road.group, camera);
       const renderStarted = performance.now();
@@ -207,7 +207,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
         setStatus('loading');
       }
       const makeRoad=async()=>sameRoad?current.road!:gpu?loadTrackScene(track,lap,current.refresh):createTrackScene(track,lap);
-      const makeCar=async()=>sameVehicle?current.car!:gpu?loadVehicle(vehicle):createCarModel(vehicle);
+      const makeCar=async()=>sameVehicle?current.car!:gpu?loadVehicle(vehicle,undefined,current.refresh):createCarModel(vehicle);
       // Settle both requests, even if one fails. A cancelled setup change must
       // dispose the successful half without touching a retained scene.
       const [r,c]=await Promise.allSettled([makeRoad(),makeCar()]);

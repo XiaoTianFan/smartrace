@@ -71,10 +71,24 @@ def flush():
             data.polygons.foreach_get('normal',normal)
             sizes=np.empty(len(data.polygons),dtype=np.int32)
             data.polygons.foreach_get('loop_total',sizes)
-            q=np.repeat(np.argmax(np.abs(normal.reshape((-1,3))),axis=1),sizes)
-            a=xyz[idx,(q+1)%3];b=xyz[idx,(q+2)%3]
-            uv=np.stack([a*.87+b*.50,b*.87-a*.50],axis=-1) / (.070 if m=='Carbon' else .039)
-            data.uv_layers.new(name='Millimetre').data.foreach_set('uv',uv.ravel())
+            if m=='Tyre':
+                # Each wheel is authored at its own axle origin. Split the
+                # rolling seam on face corners so the last quad interpolates
+                # to U=1 and never traverses the rest of the atlas.
+                x,y,z=xyz[idx].T
+                r=np.hypot(y,z)
+                a=np.arctan2(z,y)/TAU % 1
+                first=np.cumsum(sizes)-sizes
+                seam=np.maximum.reduceat(a,first)-np.minimum.reduceat(a,first)>.5
+                a+=np.repeat(seam,sizes)&(a<.5)
+                b=.5+.318*x/np.max(np.abs(x))+.175*np.sign(x)*np.clip((r.max()-r)/.114,0,1)
+                uv=np.stack([a,b],axis=-1)
+                data.uv_layers.new(name='Rolling surface').data.foreach_set('uv',uv.ravel())
+            else:
+                q=np.repeat(np.argmax(np.abs(normal.reshape((-1,3))),axis=1),sizes)
+                a=xyz[idx,(q+1)%3];b=xyz[idx,(q+2)%3]
+                uv=np.stack([a*.87+b*.50,b*.87-a*.50],axis=-1) / (.070 if m=='Carbon' else .039)
+                data.uv_layers.new(name='Millimetre').data.foreach_set('uv',uv.ravel())
         o=bpy.data.objects.new(data.name,data);bpy.context.collection.objects.link(o)
         o.parent=nodes[key]
         if len(v) and any(s):

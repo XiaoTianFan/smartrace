@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {imageMap} from './venues';
 // Small repeating twill and perforated-grip textures, generated only for close-up views.
 export function weave(grip=false){
   const size=128,texels=new Uint8Array(size*size*4);
@@ -17,4 +18,34 @@ export function weave(grip=false){
   t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;
   t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;
   return t;
+}
+
+/** The axle-local UV follows the tyre through a full rotation. One lookup
+ * supplies albedo and roughness. Use neutral rubber until that lookup resolves.
+ */
+export function rubber(material:T.MeshStandardMaterial,refresh:()=>void){
+  const map=imageMap('tread',refresh,true);
+  map.wrapS=T.RepeatWrapping;
+  map.anisotropy=4;
+  map.flipY=false;
+  const shutter={value:0};
+  material.map=map;
+  material.color.multiplyScalar(1.73);
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.treadShutter=shutter;
+    shader.fragmentShader='uniform float treadShutter;\n'+shader.fragmentShader
+      .replace('#include <map_fragment>', `
+        // Widen only the sample footprint along the rolling direction,
+        // reducing strobe on fast wheels without a full-screen blur pass.
+        vec2 du=dFdx(vMapUv), dv=dFdy(vMapUv);
+        if (abs(du.x) > abs(dv.x))
+          du.x = (du.x < 0.0 ? -1.0 : 1.0) * max(abs(du.x),treadShutter);
+        else
+          dv.x = (dv.x < 0.0 ? -1.0 : 1.0) * max(abs(dv.x),treadShutter);
+        vec2 tread = textureGrad(map,vMapUv,du,dv).rg;
+        if (tread.g < .05) tread = vec2(.68,.62);
+        diffuseColor.rgb *= tread.r;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(.27,tread.g);');
+  };
+  return (distance:number,radius:number)=>{shutter.value=distance/(2*Math.PI*radius)};
 }

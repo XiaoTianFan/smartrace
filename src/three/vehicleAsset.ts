@@ -3,7 +3,7 @@ import * as T from 'three';
 import type {VehicleProfile} from '../model';
 import type {CarModel} from './carModel';
 import {disposeGroup,loadModel} from './assets';
-import {weave} from './detail';
+import {rubber,weave} from './detail';
 import {mountMirrors} from './mirrors';
 import {mountDisplay} from './wheel';
 
@@ -35,7 +35,7 @@ function contact(width:number,base:number){
 
 /** Bind the named Blender rig. Only transforms, LED colors and the small LCD
  * change in playback. Animated parts share one immutable set of vertex buffers. */
-export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer):Promise<CarModel>{
+export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,refresh:()=>void=()=>{}):Promise<CarModel>{
   const group=await loadModel(source??'/drive/models/'+vehicle.id+'.glb');
   try{
     const node=(name:string)=>{
@@ -61,6 +61,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer):Pr
     const direction=new T.Vector3(),axis=new T.Vector3(0,0,-1);
     const finishes=new Map<string,T.MeshStandardMaterial>();
     const carbon=weave(),leather=weave(true);
+    let setShutter:ReturnType<typeof rubber>|undefined;
     group.updateMatrixWorld(true);
     const inverse=new T.Matrix4().copy(frame.matrixWorld).invert();
     group.traverse(o=>{
@@ -72,8 +73,10 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer):Pr
         finishes.set(finish,m);
         if(finish==='Carbon'){
           m.color.set(0x303640);m.map=carbon;m.roughnessMap=carbon;m.roughness=.50;
-        }else if(finish==='Leather'||finish==='Alcantara'||finish==='Tyre'){
-          m.color.multiplyScalar(finish==='Tyre'?1.58:1.88);m.map=leather;m.roughnessMap=leather;
+        }else if(finish==='Tyre'){
+          setShutter=rubber(m,refresh);
+        }else if(finish==='Leather'||finish==='Alcantara'){
+          m.color.multiplyScalar(1.88);m.map=leather;m.roughnessMap=leather;
           m.roughness=1;
         }else if(finish==='Window'){
           // Render each side in turn, with extra reflection at grazing incidence.
@@ -130,7 +133,8 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer):Pr
           arm.quaternion.setFromUnitVectors(axis,direction.normalize());
         }
       },
-      updateInstruments(f){
+      updateInstruments(f,playing=false){
+        setShutter?.(playing?f.speedKph/(3.6*360):0,data.radius);
         if(column.visible)lcd(f);
         if(light)light.emissiveIntensity=.4+.033*f.brakePct;
       },

@@ -30,6 +30,8 @@ for name in files(root/'models','vehicleId','models'):
         assert ob in b.data.objects,ob
     for material in ['Flash','Lacquer','Pin','Carbon','Leather','Tyre']:
         assert b.data.materials[material].users>0,material
+    rubber=b.data.materials['Tyre']
+    assert any(n.type=='TEX_IMAGE' and n.image.packed_file for n in rubber.node_tree.nodes)
     assert name=='aeroFormula' or b.data.materials['Window'].users
     sources+=1
     print('Validated',name,'two scenes, five cameras',flush=True)

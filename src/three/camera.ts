@@ -48,7 +48,7 @@ export function driveCamera(camera: PerspectiveCamera) {
     camera.position.copy(driver ? car.driverEye : chaseEye).applyQuaternion(pose.quaternion).add(pose.position);
     target.copy(driver ? car.driverLook : chaseLook).applyQuaternion(pose.quaternion).add(pose.position);
     if (driver) {
-      target.addScaledVector(pose.up, -2.25);
+      target.addScaledVector(pose.up, -3.36);
       if (motion) {
         const lateral = MathUtils.clamp(frame.lateralAccelMps2 / 9.81, -2, 2);
         const longitudinal = MathUtils.clamp(frame.longitudinalAccelMps2 / 9.81, -2, 2);

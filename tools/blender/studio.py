@@ -75,7 +75,31 @@ def camera(key,loc,target,mm):
     obj.location=loc
     obj.rotation_euler=(Vector(target)-obj.location).to_track_quat('-Z','Y').to_euler()
     return obj
+def tyre_finish():
+    # Match the realtime rolling atlas. Pack it for standalone Blender edits.
+    mat=b.data.materials['Tyre']
+    graph=mat.node_tree
+    image=b.data.images.load(str(root/'public'/'drive'/'tread.webp'))
+    image.colorspace_settings.name='Non-Color'
+    image.pack()
+    tex=graph.nodes.new('ShaderNodeTexImage')
+    tex.location=(-990,180);tex.image=image
+    split=graph.nodes.new('ShaderNodeSeparateColor');split.location=(-685,180)
+    graph.links.new(tex.outputs[0],split.inputs[0])
+    surface=graph.nodes['Principled BSDF'].inputs
+    scale=graph.nodes.new('ShaderNodeVectorMath')
+    scale.operation='SCALE';scale.location=(-464,363)
+    scale.inputs[0].default_value=tuple(x*1.73 for x in mat.diffuse_color[:3])
+    graph.links.new(split.outputs[0],scale.inputs['Scale'])
+    graph.links.new(scale.outputs[0],surface['Base Color'])
+    graph.links.new(split.outputs[1],surface['Roughness'])
+    relief=graph.nodes.new('ShaderNodeBump');relief.location=(-464,-21)
+    relief.inputs['Distance'].default_value=.0009
+    graph.links.new(split.outputs[2],relief.inputs['Height'])
+    graph.links.new(relief.outputs[0],surface['Normal'])
+
 def finish_stage():
+    tyre_finish()
     for mat in b.data.materials:
         if mat.name=='Window':
             shader=mat.node_tree.nodes['Principled BSDF'].inputs
@@ -103,7 +127,7 @@ def finish_stage():
     camera('C   Rear 3-4',(-5.1,-5.8,2.3),center,48)
     camera('D   Overhead',(.001,.001,9.2),center,33)
     origin=(eye[0],-eye[2],eye[1])
-    driver=camera('E   Cockpit',origin,(origin[0],origin[1]+18,origin[2]-2.25),16.75)
+    driver=camera('E   Cockpit',origin,(origin[0],origin[1]+18,origin[2]-3.36),16.75)
     scene.camera=main
     # A linked scene has no active window in background mode. Keep a saved
     # user so it survives closing and reopening the editable model.

@@ -13,7 +13,7 @@ export function preloadDrive(view:MainView, track:string, car:string,
   for(const file of ['circuits/'+track+'.glb','models/'+car+'.glb',dusk?'probe-dusk.hdr':'probe-day.hdr']){
     preload(driveUrl('/drive/'+file),{as:'fetch',crossOrigin:'anonymous'});
   }
-  for(const file of [dusk?'evening.webp':'sky.webp','clean_asphalt.webp','clean_asphalt_normal.webp','rubber.png']){
+  for(const file of [dusk?'evening.webp':'sky.webp','clean_asphalt.webp','clean_asphalt_normal.webp','rubber.png','tread.webp']){
     preload(driveUrl('/drive/'+file),{as:'image',crossOrigin:'anonymous'});
   }
 }
