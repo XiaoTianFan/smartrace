@@ -79,7 +79,7 @@ for(const spec of specs){
  sky.follow(pose.position,pose.forward,isDriver?'driver':mode==='chase'?'chase':'orbit');
  if(mode && !isDriver && mode!=='chase' && !Object.hasOwn(lenses,mode))throw new Error('Unknown camera '+mode);
  const orbit = mode in lenses?{...inspectionView(),...lenses[mode]}:undefined;
- adjust(pose,car,f,isDriver,+(process.env.FOV||59),!process.env.STILL,false,orbit,lap,onboard);
+ adjust(pose,car,f,isDriver,+(process.env.FOV||59),!process.env.STILL,false,orbit,lap,onboard,process.env.FRAMING==='track');
  if(ghost){
    const fraction=(Number(m)+Number(process.env.GHOST_M))/track.lengthM;
    const lead=sampleLapAtProgress(lap,fraction-Math.floor(fraction));

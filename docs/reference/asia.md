@@ -1,4 +1,4 @@
-# Smartplay circuit visual references
+# SmartRace circuit visual references
 
 Travel direction defines left and right. Station u is normalized lap distance in the site data. Intervals passing zero wrap through the start line. I compared the course coordinates in each track’s projected CRS with Esri World Imagery exports at 0.5–1 m per pixel and checked the sight lines against track photographs. Stand positions, offsets, kerb widths and runoff depths are visual estimates. Values for gravel are approximate near the widest part of each local trap. Taper the edges and check for neighbouring roads. The overhead images are undated and can show newer paint or temporary configurations. Use the linked photos as reference only.
 

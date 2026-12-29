@@ -164,7 +164,7 @@ export const contentZh: Record<string, string> = {
   'Configured {mass} kg vehicle with {power} kW at the wheels; {drivetrain} drive.': '车辆配置：质量 {mass} kg，轮上功率 {power} kW，{drivetrain}。',
   'Quasi-static driven-axle traction uses static weight distribution, longitudinal load transfer and aerodynamic balance; ideal brake-force distribution is assumed.': '驱动轴准静态牵引力考虑静态配重、纵向载荷转移和气动平衡，并假设理想的制动力分配。',
   'Steering estimate uses {wheelbase} m wheelbase and {ratio}:1 ratio.': '转向估算采用 {wheelbase} m 轴距与 {ratio}:1 转向传动比。',
-  'Elevation uses the imported {datum} profile ({quality}); registration is attested by the importer, not independently verified by Smartplay.': '高程采用导入的 {datum} 剖面（{quality}）；配准由导入者确认，未经 Smartplay 独立核实。',
+  'Elevation uses the imported {datum} profile ({quality}); registration is attested by the importer, not independently verified by SmartRace.': '高程采用导入的 {datum} 剖面（{quality}）；配准由导入者确认，未经 SmartRace 独立核实。',
   'Banking remains a flat assumption; imported centerline heights do not infer cross-slope.': '横向倾角继续采用平坦假设；导入的中心线高程不用于推断横坡。',
   'surveyed': '实测',
   'estimated': '估算',

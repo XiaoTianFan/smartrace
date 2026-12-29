@@ -16,5 +16,5 @@ import './styles.css';
 if (readViewPreference().view==='drive') void import('./components/DriveViewport').catch(()=>{});
 
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><I18nProvider>
-    <React.Suspense fallback={<div className="study-loading" role="status">Smartplay</div>}><App/></React.Suspense>
+    <React.Suspense fallback={<div className="study-loading" role="status">SmartRace</div>}><App/></React.Suspense>
   </I18nProvider></React.StrictMode>);

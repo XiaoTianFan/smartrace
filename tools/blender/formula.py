@@ -455,7 +455,7 @@ def cockpit():
         r=p.y*.84-.042
         h=.0365+(r+.016)*.75
         return trim(p.x,r,h+.0038)
-    label('SMARTPLAY',(0,0,0),.069,P,(0,0,0),1.06,decal)
+    label('SMARTRACE',(0,0,0),.069,P,(0,0,0),1.06,decal)
     for s in both:
         label('ARC',(s*.313,0,0),.056,Y,(0,0,0),1.16,decal)
         # Chassis identification along the side of the aerodynamic shroud.

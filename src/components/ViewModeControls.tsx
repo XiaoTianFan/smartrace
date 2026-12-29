@@ -1,3 +1,4 @@
+import { readPreference } from '../lib/interchange';
 import { useI18n } from '../i18n';
 import { Component, type ReactNode } from 'react';
 
@@ -24,7 +25,7 @@ export function readViewPreference():{view:MainView;camera:DrivingCamera} {
     const requested=typeof window!=='undefined' ? new URLSearchParams(window.location?.search).get('view'):null;
     if(isCamera(requested))return {view:'drive',camera:requested};
     if(requested==='map')return {view:'map',camera:'driver'};
-    const saved=JSON.parse(localStorage.getItem('smartplay.view.v1')||'null');
+    const saved=JSON.parse(readPreference('smartrace.view.v1')||'null');
     return {view:saved?.view==='drive'?'drive':'map',camera:isCamera(saved?.camera)?saved.camera:'driver'};
   } catch {return {view:'map',camera:'driver'};}
 }

@@ -54,11 +54,11 @@ for(const profile of vehicleProfiles)test(profile.id+' keeps its onboard sight l
     assert.ok(frame.containsBox(screen)&&screen.max.x-screen.min.x>34);
     for(const hand of ['HandL-Knit','HandR-Knit'])assert.ok(frame.intersectsBox(projected(hand)));
     const open=profile.id==='aeroFormula';
+    const near=(actual:number,target:number,tolerance:number)=>
+      assert.ok(Math.abs(actual-target)<=tolerance,actual+" vs "+target+" +/- "+tolerance);
     if(open){
       // Hand-marked 640×360 Bahrain FP3 reference, independent of the
       // mesh coordinates. Use the tyre, not the higher arch over it.
-      const near=(actual:number,target:number,tolerance:number)=>
-        assert.ok(Math.abs(actual-target)<=tolerance,actual+' vs '+target+' +/- '+tolerance);
       const front=[projected('front-left-wheel-Tyre'),projected('front-right-wheel-Tyre')];
       for(const [i,ref] of [[89,136,204,280],[430,133,546,273]].entries()){
         const actual=[...front[i].min.toArray(),...front[i].max.toArray()];
@@ -96,6 +96,22 @@ for(const profile of vehicleProfiles)test(profile.id+' keeps its onboard sight l
         assert.match(cast(x/197-1,1-y/111)??'',/^Interior-(Alcantara|Carbon)$/);
       }
     }
+    const prior=cam.matrixWorld.clone(),projection=cam.projectionMatrix.clone();
+    move(neutral,car,sample,true,59,true,false,undefined,undefined,true,true);
+    cam.updateMatrixWorld(true);
+    assert.equal(cam.fov,mount.track.fov);
+    assert.ok(cam.fov<mount.fov&&cam.position.distanceTo(mount.position)<1e-6);
+    if(open){
+      const l=projected('front-left-wheel-Tyre'),r=projected('front-right-wheel-Tyre');
+      // T19 onboard still, hand marks normalised to a 640 × 360 frame.
+      near(l.min.x,14,10);near(r.max.x,599,10);
+      near(l.min.y,205,11);near(r.min.y,202,11);
+      near(projected('HaloPost-Carbon').min.y,230,16);
+    }
+    for(const x of [-.3,0,.3])assert.equal(cast(x,.15),undefined);
+    move(neutral,car,sample,true,59,true,false,undefined,undefined,true);
+    cam.updateMatrixWorld(true);
+    assert.ok(prior.equals(cam.matrixWorld)&&projection.equals(cam.projectionMatrix));
     const steering={...sample,steeringWheelDeg:104,lateralAccelMps2:19,longitudinalAccelMps2:-9};
     car.updateInstruments!(steering,false,true);
     const turned=helmet.quaternion.clone();

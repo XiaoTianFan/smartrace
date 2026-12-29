@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://smartrace.xiaotianfanx.com/schema/elevation.v1.schema.json",
-  "title": "Smartplay registered elevation profile v1",
+  "title": "SmartRace registered elevation profile v1",
   "description": "Self-contained vertical profile for an exact track layout. Registration is declared by the importer and not independently verified by this application. Semantic checks validate ID/length match, station order, interval coverage and plausible grade. Templates with verified:false are intentionally not importable.",
   "type": "object",
   "properties": {
     "format": {
-      "const": "smartplay-elevation"
+      "const": "smartrace-elevation"
     },
     "schemaVersion": {
       "const": 1

@@ -15,7 +15,7 @@ export function driveCamera(camera: PerspectiveCamera) {
   const fallbackBounds = new Box3(new Vector3(-1.06,0,-2.65),new Vector3(1.06,1.5,2.65));
 
   return (pose: DrivePose, car: CarModel, frame: LapFrame, driver: boolean,
-      lens: number, motion: boolean, software = false, orbit?: InspectionView, lap?: LapResult, onboard=false) => {
+      lens: number, motion: boolean, software = false, orbit?: InspectionView, lap?: LapResult, onboard=false,trackFocus=false) => {
     camera.up.copy(pose.up);
     if (orbit) {
       const {min,max}=car.bounds??fallbackBounds;
@@ -53,8 +53,9 @@ export function driveCamera(camera: PerspectiveCamera) {
     }
     if(onboard&&car.onboard){
       const mount=car.onboard,body=car.suspension?.body;
+      const window=trackFocus?mount.track:mount;
       camera.position.copy(mount.position);
-      camera.quaternion.copy(mount.rotation);
+      camera.quaternion.copy(window.rotation);
       if(body){
         camera.position.applyQuaternion(body.quaternion).add(body.position);
         camera.quaternion.premultiply(body.quaternion);
@@ -63,8 +64,8 @@ export function driveCamera(camera: PerspectiveCamera) {
       camera.quaternion.premultiply(pose.quaternion);
       // Keep a rigid chassis camera. Widen the vertical view on narrow
       // screens so both the dash and the road remain in the crop.
-      const portrait=MathUtils.radToDeg(2*Math.atan(.62/camera.aspect));
-      const fov=Math.min(96,Math.max(mount.fov,portrait));
+      const portrait=MathUtils.radToDeg(2*Math.atan((trackFocus?.49:.62)/camera.aspect));
+      const fov=Math.min(96,Math.max(window.fov,portrait));
       if(camera.fov!==fov||camera.near!==mount.near){
         camera.fov=fov;camera.near=mount.near;
         camera.updateProjectionMatrix();

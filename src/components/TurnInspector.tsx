@@ -1,3 +1,4 @@
+import { readPreference } from '../lib/interchange';
 import { useI18n } from '../i18n';
 import { useState } from 'react';
 import { effectiveParameters, type LapComparison, type LapFrame, type LineParameters, type LineSetup, type VehicleProfile } from '../model';
@@ -24,8 +25,8 @@ interface Props {
 export function TurnInspector({ comparison, frame, selectedId, setup, vehicle, guide, onParameter, onReset, onSetBaseline, onResetBaseline }: Props) {
   const {t} = useI18n();
   const [scope, setScope] = useState<ParameterScope>('section');
-  const [mode,setMode]=useState<'detail'|'friction'>(()=>{try{return localStorage.getItem('smartplay.inspector.v1')==='friction'?'friction':'detail';}catch{return 'detail';}});
-  function toggleMode(){const next=mode==='detail'?'friction':'detail';setMode(next);try{localStorage.setItem('smartplay.inspector.v1',next);}catch{/* Panel switching works without browser storage. */}}
+  const [mode,setMode]=useState<'detail'|'friction'>(()=>{try{return readPreference('smartrace.inspector.v1')==='friction'?'friction':'detail';}catch{return 'detail';}});
+  function toggleMode(){const next=mode==='detail'?'friction':'detail';setMode(next);try{localStorage.setItem('smartrace.inspector.v1',next);}catch{/* Panel switching works without browser storage. */}}
   const corner = comparison.candidate.corners.find(item => item.physicalId === selectedId);
   const section = comparison.candidate.sections.find(item => item.physicalCornerId === selectedId);
   const delta = comparison.sections.find(item => item.id === section?.id)?.deltaTimeS ?? 0;

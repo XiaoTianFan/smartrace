@@ -95,7 +95,7 @@ def canopy():
     # Sunstrip follows the curved windscreen instead of a rectangular plane.
     sheet(lambda u,v:glass(u,.832+.168*v)+V((0,.008,.007)),C,40,4,True)
     sheet(lambda u,v:glass(u,.817+.018*v)+V((0,.008,.007)),Y,40,2,True)
-    for text,mid,height,m in [('S M A R T P L A Y',0,.12,'Shell'),(number,-.77,.122,Y)]:
+    for text,mid,height,m in [('S M A R T R A C E',0,.12,'Shell'),(number,-.77,.122,Y)]:
         pts,faces,shade=parts.setdefault(('Exterior',m),([],[],[]))
         start=len(pts)
         label(text,(0,0,0),height,m,(0,0,0))

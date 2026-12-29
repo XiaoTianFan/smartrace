@@ -26,13 +26,39 @@ test('vehicle snapshot survives standalone JSON, study JSON and shared study lin
 
 test('study extraction uses embedded car values and legacy files retain base defaults',()=>{
   const session=study();
-  const extracted=importVehicleConfiguration(JSON.stringify({format:'smartplay-study',session}));
+  const extracted=importVehicleConfiguration(JSON.stringify({format:'smartrace-study',session}));
   assert.equal(extracted.parameters.massKg,vehicleProfiles[0].massKg);
   assert.equal(extracted.baseVehicleId,vehicleProfiles[0].id);
   const configuration=configurationFromVehicle(vehicleProfiles[1]);
   assert.throws(()=>validateSession({...session,vehicleConfiguration:configuration}),/do not match/);
-  assert.throws(()=>importVehicleConfiguration(JSON.stringify({format:'smartplay-study',session:{...session,vehicleConfiguration:configuration}})),/do not match/);
-  assert.throws(()=>importVehicleConfiguration(JSON.stringify({format:'smartplay-study',session:{...session,schemaVersion:8}})),/Unsupported study/);
+  assert.throws(()=>importVehicleConfiguration(JSON.stringify({format:'smartrace-study',session:{...session,vehicleConfiguration:configuration}})),/do not match/);
+  assert.throws(()=>importVehicleConfiguration(JSON.stringify({format:'smartrace-study',session:{...session,schemaVersion:8}})),/Unsupported study/);
+});
+
+test('rebranding accepts v1 studies, preferences and vehicle files without changing the user name',async()=>{
+  const prior=['smart','play'].join('');
+  const model=configurationFromVehicle(vehicleProfiles[0],prior+' 04');
+  const file=exportPreset({id:'day',name:'Day',updatedAt:'2026-01-01T00:00:00Z',session:{...study(),vehicleConfiguration:model}});
+  const original=file.replaceAll('smartrace-',prior+'-');
+  assert.deepEqual(importVehicleConfiguration(original),model);
+  assert.deepEqual(importPreset(original).session.vehicleConfiguration,model);
+  assert.equal(JSON.parse(exportPreset(importPreset(original))).format,'smartrace-study');
+  assert.equal(JSON.parse(exportVehicleConfiguration(model)).format,'smartrace-vehicle');
+  assert.deepEqual(importVehicleConfiguration(JSON.stringify({...model,format:prior+'-vehicle'})),model);
+  assert.throws(()=>importVehicleConfiguration(original.replace(prior+'-study','example-study')));
+  const {readPreference}=await import('../src/lib/interchange');
+  const before=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+  const memory=new Map([[prior+'.session.v1','legacy']]);
+  Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(k:string)=>memory.get(k)??null}});
+  try{
+    assert.equal(readPreference('smartrace.session.v1'),'legacy');
+    memory.set('smartrace.session.v1','');
+    assert.equal(readPreference('smartrace.session.v1'),'');
+    assert.equal(memory.get(prior+'.session.v1'),'legacy');
+  }finally{
+    if(before)Object.defineProperty(globalThis,'localStorage',before);
+    else Reflect.deleteProperty(globalThis,'localStorage');
+  }
 });
 
 test('vehicle import rejects unsupported files and bounds file size',()=>{

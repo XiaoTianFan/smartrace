@@ -1,6 +1,6 @@
 # Track and car setup search
 
-Smartplay generates a separate starting line setup for every registered **track × default vehicle × travel direction**. Its objective is the integrated time of a complete periodic lap. Every turn proposal is evaluated with all other corners, their connections, braking propagation, and the closing start/finish segment present.
+SmartRace generates a separate starting line setup for every registered **track × default vehicle × travel direction**. Its objective is the integrated time of a complete periodic lap. Every turn proposal is evaluated with all other corners, their connections, braking propagation, and the closing start/finish segment present.
 
 ## Run and reuse
 
@@ -65,4 +65,4 @@ Normal study JSON exports carry the line and vehicle values needed to reproduce 
 
 [Kapania, Subosits and Gerdes, Stanford Dynamic Design Lab](https://ddl.stanford.edu/publications/conference-proceeding/sequential-two-step-algorithm-fast-generation-vehicle-racing) describe the coupling of path selection and forward/backward speed optimization. [TUM's minimum-time trajectory implementation](https://github.com/TUMFTM/global_racetrajectory_optimization/blob/master/opt_mintime_traj/Readme.md) treats lap time, vehicle dynamics and track constraints together; a minimum-curvature path is not generally identical to a minimum-time path. [GERAD's NOMAD documentation](https://github.com/bbopt/nomad/blob/master/doc/user_guide/source/Introduction.rst) motivates bounded derivative-free search for simulation objectives with nonsmooth constraints.
 
-Smartplay's implementation is an original bounded pattern/block search using its existing model. It does not import NOMAD or TUM's solver and does not claim their specific convergence guarantees.
+SmartRace's implementation is an original bounded pattern/block search using its existing model. It does not import NOMAD or TUM's solver and does not claim their specific convergence guarantees.

@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://smartrace.xiaotianfanx.com/schema/vehicle-configuration.v1.schema.json",
-  "title": "Smartplay vehicle configuration v1",
+  "title": "SmartRace vehicle configuration v1",
   "description": "Complete bounded physical-parameter snapshot for a named base vehicle profile. Built-in defaults are illustrative; no telemetry calibration is implied.",
   "type": "object",
   "properties": {
     "format": {
-      "const": "smartplay-vehicle"
+      "const": "smartrace-vehicle"
     },
     "schemaVersion": {
       "const": 1

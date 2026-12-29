@@ -1,15 +1,16 @@
+import { readPreference, readFormat } from './interchange';
 import {
   configurationFromVehicle, validateVehicleConfiguration, vehicleProfiles,
   type VehicleConfiguration, type VehicleProfile,
 } from '../model';
 
-const CONFIGURATIONS_KEY = 'smartplay.vehicle-configurations.v1';
-const PREFERENCES_KEY = 'smartplay.vehicle-preferences.v1';
+const CONFIGURATIONS_KEY = 'smartrace.vehicle-configurations.v1';
+const PREFERENCES_KEY = 'smartrace.vehicle-preferences.v1';
 const MAX_IMPORT_BYTES = 250_000;
 const MAX_SAVED = 100;
 
 function parseStorage(key: string): unknown {
-  try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
+  try { return JSON.parse(readPreference(key) || 'null'); } catch { return null; }
 }
 
 function writeStorage(key: string, value: unknown): void {
@@ -71,10 +72,10 @@ export function importVehicleConfiguration(raw: string, profiles: VehicleProfile
   if (raw.length > MAX_IMPORT_BYTES) throw new Error('Configuration file is too large. Maximum size is 250 kB.');
   let input: unknown;
   try { input = JSON.parse(raw); } catch { throw new Error('This file is not valid JSON.'); }
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Expected a Smartplay vehicle or study file.');
+  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Expected a SmartRace vehicle or study file.');
   const source = input as Record<string, unknown>;
-  if (source.format === 'smartplay-vehicle') return validateVehicleConfiguration(source, profiles);
-  if ((source.format === 'smartplay-study' || source.format === undefined) && source.session && typeof source.session === 'object' && !Array.isArray(source.session)) {
+  if (readFormat(source.format) === 'smartrace-vehicle') return validateVehicleConfiguration(source, profiles);
+  if ((readFormat(source.format) === 'smartrace-study' || source.format === undefined) && source.session && typeof source.session === 'object' && !Array.isArray(source.session)) {
     const session = source.session as Record<string, unknown>;
     if (session.schemaVersion !== 1) throw new Error('Unsupported study schema. Expected version 1.');
     if (session.vehicleConfiguration !== undefined) {
@@ -86,5 +87,5 @@ export function importVehicleConfiguration(raw: string, profiles: VehicleProfile
     if (!base) throw new Error('This study vehicle profile is not installed.');
     return configurationFromVehicle(base, `${base.name} default`);
   }
-  throw new Error('Expected a Smartplay vehicle configuration or study file.');
+  throw new Error('Expected a SmartRace vehicle configuration or study file.');
 }

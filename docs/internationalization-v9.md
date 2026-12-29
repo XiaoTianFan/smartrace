@@ -1,12 +1,12 @@
 # English and Chinese display contract
 
-Smartplay supports English (`en`) and Simplified Chinese (`zh-CN`). The top-right header control changes the interface immediately through a shared React context. Language changes affect presentation, including accessible labels, track and turn names, driving guidance, telemetry, vehicle settings, model assumptions, sources, statuses and validation feedback. They do not change a study's physical inputs, optimization result or playback position.
+SmartRace supports English (`en`) and Simplified Chinese (`zh-CN`). The top-right header control changes the interface immediately through a shared React context. Language changes affect presentation, including accessible labels, track and turn names, driving guidance, telemetry, vehicle settings, model assumptions, sources, statuses and validation feedback. They do not change a study's physical inputs, optimization result or playback position.
 
 ## Preference and runtime ownership
 
 `src/main.tsx` wraps the app in `I18nProvider` from `src/i18n/index.tsx`. `useI18n()` returns `{ language, locale, setLanguage, t }`. The pure translator and preference helpers live in `src/i18n/translate.ts` and are usable outside React.
 
-An explicit `en` or `zh-CN` choice is saved under `smartplay.language.v1`. If no valid saved choice exists, the primary browser language selects Chinese when it begins with `zh`; otherwise the app uses English. Traditional-Chinese browser preferences currently select the supported Simplified Chinese interface. The language switch still works for the current visit if browser storage is unavailable.
+An explicit `en` or `zh-CN` choice is saved under `smartrace.language.v1`. If no valid saved choice exists, the primary browser language selects Chinese when it begins with `zh`; otherwise the app uses English. Traditional-Chinese browser preferences currently select the supported Simplified Chinese interface. The language switch still works for the current visit if browser storage is unavailable.
 
 The provider updates the document's `lang`, page title and description. Preference storage is independent of study persistence, named presets and shared URL fragments. A shared study therefore opens in the recipient's preferred language. No schema migration or optimization rerun is needed for display translations.
 

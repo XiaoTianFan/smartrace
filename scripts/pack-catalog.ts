@@ -38,10 +38,10 @@ export function compactTracks(): Plugin {
     name:'compact-reference-layouts',apply:'build',enforce:'pre',
     resolveId(id,importer) {
       if(!importer?.endsWith('/src/data/index.ts')||!sources.has(id))return;
-      return '\0smartplay-data/'+sources.get(id);
+      return '\0smartrace-data/'+sources.get(id);
     },
     load(id) {
-      if(!id.startsWith('\0smartplay-data/'))return;
+      if(!id.startsWith('\0smartrace-data/'))return;
       const entry=[...sources].find(([,name])=>id.endsWith('/'+name))!;
       const file=resolve('src/data',entry[0]);
       this.addWatchFile(file);

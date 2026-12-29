@@ -1,4 +1,4 @@
-/** Render only the original Smartplay geometry. The source photographs
+/** Render only the original SmartRace geometry. The source photographs
  * are for measurement, and are never requested or bundled by the site. */
 import fs from 'node:fs';
 import * as T from 'three';

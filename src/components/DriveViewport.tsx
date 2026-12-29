@@ -101,7 +101,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
     try {
       renderer = createDriveRenderer();
     } catch (error) {
-      console.error('Smartplay could not initialize the 3D renderer.', error);
+      console.error('SmartRace could not initialize the 3D renderer.', error);
       setStatus('unavailable');
       return;
     }
@@ -171,7 +171,8 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       if(current.surface&&current.vehicle)car.suspension?.update(pose,input.lap,input.frame,current.surface,current.vehicle,motion);
       car.updateInstruments?.(input.frame,input.playing && motion,motion);
       updateCamera(pose, car, input.frame, isDriver, input.settings.fov, input.settings.motion && !reduced.matches,
-        renderer.kind === 'svg', input.cameraMode==='orbit'?orbit.current:undefined,input.lap,onboard);
+        renderer.kind === 'svg', input.cameraMode==='orbit'?orbit.current:undefined,input.lap,onboard,
+        current.vehicle&&input.settings.framing[current.vehicle.id]==='track');
       current.ghost?.update(input.baseline,input.baselineFrame,input.showBaseline,camera,current.surface,current.vehicle,motion);
       if (renderer.kind === 'svg') updateSoftwareBoardOrder(current.road.group, camera);
       const renderStarted = performance.now();
@@ -274,7 +275,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
     update().catch(error=>{
       if(cancelled)return;
       current.waiting=true;
-      console.error('Smartplay could not load the driving scene.',error);
+      console.error('SmartRace could not load the driving scene.',error);
       setStatus('unavailable');
     });
     return ()=>{cancelled=true};
@@ -312,7 +313,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       aria-label={cameraMode==='orbit'?t("Drag or use the arrow keys to rotate the camera"):undefined}/>
     {photo&&active?.car&&<PhotoPanel camera={active.camera} renderer={photo} car={active.car}
       scene={active.scene} close={closePhoto} invalidate={invalidate}
-      filename={['smartplay',track.id,vehicle.id,lap.direction,Math.round(frame.trackSM)+'m'].join('-')}/>}
+      filename={['smartrace',track.id,vehicle.id,lap.direction,Math.round(frame.trackSM)+'m'].join('-')}/>}
     {status==='ready'&&cameraMode==='orbit'&&!photo&&<div className="orbit-lens">
       <select aria-label={t("Inspection angle")} title={t("Inspection angle")} value={angle}
         onChange={e=>inspect(0,e.currentTarget.value)}>

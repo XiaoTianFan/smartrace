@@ -54,19 +54,28 @@ def austin(c):
     pylon(Station(c,3919,1,'AustinScoring'),43,0,25)
     # Rim, hubs, spokes and suspended gondolas at T19.
     q=Station(c,5053,-1,'ObservationWheel')
-    x=max(q.wall+28,79)
-    q.reserve(x,0,37)
+    # Beyond the far corner of the temporary stand. The rim is almost
+    # edge-on on the exit from 18, then opens up as the car turns.
+    q.base=np.array([114.5,345.5,5.2])
+    q.x=np.array([-.395,.9187,0.])
+    q.y=np.array([.9187,.395,0.])
+    radius=17.4;axis=20.85
+    x=0
+    q.reserve(x,0,27)
     for a in [-1,1]:
-        for j in [-1,1]:q.rod((x+9*a,j*9,-10),(x,a*1.57,29),.54,WHITE)
-    for k in range(32):
-        a=k*2*pi/32;d=a+pi/16
-        x1=x+cos(a)*24;z1=29+sin(a)*24
+        for j in [-1,1]:q.rod((x+7*a,j*6,-6),(x,a*1.57,axis),.34,WHITE)
+    for k in range(28):
+        a=k*2*pi/28;d=a+pi/14
+        x1=x+cos(a)*radius;z1=axis+sin(a)*radius
         for side in [-1,1]:
-            q.rod((x1,side*1.34,z1),(x+cos(d)*24,side*1.34,29+sin(d)*24),.22,WHITE)
-            q.rod((x,side*1.34,29),(x1,side*1.34,z1),.06,METAL)
-        q.box(x1,0,z1-1.25,2.2,2.96,1.8,'1d4c72','Glass')
-        q.box(x1,0,z1-2.23,2.34,3.2,.48,q.accent)
-    q.rod((x,1.72,29),(x,-1.72,29),2.95,'ca3432',n=24)
+            q.rod((x1,side*1.16,z1),(x+cos(d)*radius,side*1.16,axis+sin(d)*radius),.156,WHITE)
+            q.rod((x,side*1.16,axis),(x1,side*1.16,z1),.061,METAL)
+        q.box(x1,0,z1-.84,1.68,2.14,1.39,'243a4a','Glass')
+        q.box(x1,0,z1-1.6,1.72,2.29,.39,'d9d8d4')
+        q.box(x1,0,z1-.15,1.82,2.35,.16,WHITE)
+    q.rod((x,1.54,axis),(x,-1.54,axis),1.98,'d3c5aa',n=24)
+    from texas import hospitality
+    hospitality(c)
 
 def indy(c):
     side=c.a.pit[0]

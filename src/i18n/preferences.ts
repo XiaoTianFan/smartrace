@@ -1,5 +1,6 @@
+import { readPreference } from '../lib/interchange';
 export type Language = 'en' | 'zh-CN';
-export const LANGUAGE_STORAGE_KEY = 'smartplay.language.v1';
+export const LANGUAGE_STORAGE_KEY = 'smartrace.language.v1';
 
 export function resolveLanguage(saved: string | null | undefined, preferredLanguages: readonly string[] = []): Language {
   if (saved === 'en' || saved === 'zh-CN') return saved;
@@ -8,6 +9,6 @@ export function resolveLanguage(saved: string | null | undefined, preferredLangu
 
 export function readLanguagePreference(): Language {
   let saved: string | null = null;
-  try { saved = localStorage.getItem(LANGUAGE_STORAGE_KEY); } catch { /* Language selection also works without storage. */ }
+  try { saved = readPreference(LANGUAGE_STORAGE_KEY); } catch { /* Language selection also works without storage. */ }
   return resolveLanguage(saved, typeof navigator === 'undefined' ? [] : navigator.languages?.length ? navigator.languages : [navigator.language]);
 }

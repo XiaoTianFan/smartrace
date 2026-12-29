@@ -16,7 +16,7 @@ const lengthM = points.reduce((sum, p, i) => sum + Math.hypot(p.x - points[(i + 
 const track: TrackDefinition = { schemaVersion: 1, id: 'synthetic-elevation-test', name: 'Synthetic elevation regression', shortName: 'Test', country: 'Test', description: 'Generated test only.',
   canonicalDirection: 'counterclockwise', lengthM, centerline: points, corners: [], sources: [],
   quality: { geometry: 'estimated', width: 'estimated', elevation: 'flat-assumption', banking: 'flat-assumption' }, modelNotes: ['Elevation and banking are set to zero.'] };
-const profile: ElevationProfile = { format: 'smartplay-elevation', schemaVersion: 1, trackId: track.id, canonicalLengthM: lengthM,
+const profile: ElevationProfile = { format: 'smartrace-elevation', schemaVersion: 1, trackId: track.id, canonicalLengthM: lengthM,
   samples: Array.from({ length: 80 }, (_, i) => ({ u: i / 80, elevationM: 220 + 14 * Math.sin(i / 80 * Math.PI * 2) + 3 * Math.sin(i / 80 * Math.PI * 6) })),
   metadata: { datum: { type: 'local', name: 'Synthetic test datum' }, quality: 'estimated', registration: { method: 'manual-stations', verified: true, notes: 'Synthetic analytic test profile; never a surveyed track.' }, resolutionM: lengthM / 80 },
   sources: [{ id: 'synthetic', title: 'Synthetic regression fixture', url: 'https://example.org/synthetic-test', accessed: '2026-11-16', supports: ['elevation'] }] };
@@ -90,6 +90,7 @@ test('elevation interpolation is periodic and does not invent heights outside ne
 
 test('elevation imports reject mismatched layouts, unverified templates, missing sources and broken finish seams', () => {
   assert.deepEqual(validateElevationProfile(profile, track), profile);
+  assert.deepEqual(validateElevationProfile({...profile,format:['smart','play-elevation'].join('')},track),profile);
   assert.throws(() => validateElevationProfile({ ...profile, trackId: 'different-layout' }, track), /does not match/);
   assert.throws(() => validateElevationProfile({ ...profile, canonicalLengthM: lengthM + 10 }, track), /does not match/);
   assert.throws(() => validateElevationProfile(createElevationProfileTemplate(track), track), /verified:true/);

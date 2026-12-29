@@ -1,4 +1,4 @@
-# Smartplay · Circuit study lab
+# SmartRace · Circuit study lab
 
 [Open the track map](https://smartrace.xiaotianfanx.com/?view=map) · [Ride through Austin](https://smartrace.xiaotianfanx.com/?view=driver&track=cota-gp&car=aeroFormula&at=680) · [Inspect the GT](https://smartrace.xiaotianfanx.com/?view=orbit&track=yas-marina-gp&car=touringRWD&at=4180)
 
@@ -10,7 +10,7 @@
 
 [Check the six photographic viewpoints](docs/reference/registration.md) or [compare overall car proportions](docs/reference/coachwork.md) with matched Blender side views and the dimensions measured on the replay meshes. Try the [Formula profile](https://smartrace.xiaotianfanx.com/?view=orbit&angle=side&track=cota-gp&car=aeroFormula&at=680) and [GT overhead](https://smartrace.xiaotianfanx.com/?view=orbit&angle=top&track=cota-gp&car=touringRWD&at=680).
 
-Smartplay is a persistent, bidirectional circuit study app. It combines reconstructed track geometry and elevation, editable racing lines, a deterministic vehicle model, synchronized map/3D playback and distance-aligned pedal traces.
+SmartRace is a persistent, bidirectional circuit study app. It combines reconstructed track geometry and elevation, editable racing lines, a deterministic vehicle model, synchronized map/3D playback and distance-aligned pedal traces.
 
 [![Austin from the Formula cockpit](public/austin-cockpit.jpg)](https://smartrace.xiaotianfanx.com/?view=driver&track=cota-gp&car=aeroFormula&at=680)
 

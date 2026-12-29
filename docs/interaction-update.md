@@ -1,4 +1,4 @@
-# Smartplay interaction update · 2026-11-16
+# SmartRace interaction update · 2026-11-16
 
 The map camera now controls a shared, unwrapped track-progress window for all four telemetry lanes. The window is calculated by clipping the actual closed candidate polyline against the viewport rectangle after rotation, scaling and panning. It includes segments whose endpoints are outside the view. Connected portions are merged across start/finish, and the component containing the visible candidate car is preferred. If the car is offscreen, the nearest visible component is used. A view containing no track has no trace data.
 

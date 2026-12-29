@@ -205,7 +205,7 @@ def elevation(manifest, folder, u, corners, station):
     count = math.ceil(length / 10)
     eu = np.arange(count) / count
     ez = periodic_interp(u, z, eu)
-    profile = {'format': 'smartplay-elevation', 'schemaVersion': 1, 'trackId': IDS.get(manifest['id'], manifest['id']),
+    profile = {'format': 'smartrace-elevation', 'schemaVersion': 1, 'trackId': IDS.get(manifest['id'], manifest['id']),
                'canonicalLengthM': length, 'samples': [{'u': round(float(a), 9), 'elevationM': round(float(b), 4)} for a, b in zip(eu, ez)],
                'metadata': {'datum': datum, 'quality': 'estimated', 'registration': {'method': method, 'verified': True, 'notes': notes.strip()}, 'resolutionM': resolution}, 'sources': [source]}
     return z, profile, notes.strip()
@@ -281,7 +281,7 @@ def main():
             elevation_source.pop('localTilePath', None)
             item['elevationSource'] = elevation_source
         manifests.append(item)
-    (public / 'source-manifests.json').write_text(json.dumps({'format': 'smartplay-circuit-sources', 'schemaVersion': 1,
+    (public / 'source-manifests.json').write_text(json.dumps({'format': 'smartrace-circuit-sources', 'schemaVersion': 1,
         'attributionUrl': '/NOTICE.txt', 'licenseNotes': 'Independent source datasets retain their stated licenses. The Brands Hatch, Jarama and Mont-Tremblant OSM-derived databases are offered under ODbL 1.0. F1DB Indianapolis geometry is CC-BY 4.0. Bacinger geometry is MIT. See each manifest and NOTICE.',
         'circuits': manifests}, ensure_ascii=False, separators=(',', ':')) + '\n')
 

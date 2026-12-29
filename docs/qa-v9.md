@@ -31,6 +31,6 @@ The numerical model remains an estimate rather than calibrated GRID telemetry. T
 
 ## Screenshots
 
-- [Chinese map and turn guide](screenshots/smartplay-v9-chinese-map.jpg).
-- [Chinese 3D driver view](screenshots/smartplay-v9-chinese-3d.jpg).
-- [Chinese vehicle configuration](screenshots/smartplay-v9-chinese-config.jpg).
+- [Chinese map and turn guide](screenshots/smartrace-v9-chinese-map.jpg).
+- [Chinese 3D driver view](screenshots/smartrace-v9-chinese-3d.jpg).
+- [Chinese vehicle configuration](screenshots/smartrace-v9-chinese-config.jpg).

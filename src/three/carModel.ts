@@ -307,7 +307,7 @@ export function createCarModel(vehicle: VehicleProfile): CarModel {
   let disposed = false;
   return {
     group,
-    onboard:onboardMount(formula?[-.10,1.27,.57,53,16,3,.12]:[.205,1.131,.53,59,4.5,-5.8,.083]),
+    onboard:onboardMount(formula?[-.10,1.27,.57,53,16,3,.12]:[.205,1.131,.53,59,4.5,-5.8,.083],vehicle.id),
     updateInstruments(frame){
       red.emissiveIntensity=.25+frame.brakePct*.032;
     },

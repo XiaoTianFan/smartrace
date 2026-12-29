@@ -75,7 +75,7 @@ export function Studio({photos,initialLanguage,search}:Props){
   const label=car.label[i]+' · '+view.label[i];
   useEffect(()=>{
     document.documentElement.lang=lang;
-    document.title=label+' · '+title+' · Smartplay';
+    document.title=label+' · '+title+' · SmartRace';
   },[lang,label,title]);
   useEffect(()=>{
     // Replace the current URL once per interaction, including a held drag.
@@ -94,7 +94,7 @@ export function Studio({photos,initialLanguage,search}:Props){
 
   return <>
     <header className="mast">
-      <a href="/" className="wordmark">Smartplay</a>
+      <a href="/" className="wordmark">SmartRace</a>
       <h1>{title}</h1>
       <button className="language" onClick={changeLanguage} lang={zh?'en':'zh-CN'}>{zh?'EN':'中文'}</button>
       <a className="open" href={replay(car,view)}>{zh?'打开回放':'Open replay'}<Arrow diagonal stroke="#0c0e10"/></a>

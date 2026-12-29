@@ -127,7 +127,7 @@ def cupEnds():
             a=[.38+i*.112 for i in range(21)]
             tube([p+V((s*.051*sin(t),k*.012,.051*cos(t))) for t in a],.004,S,8)
         tube([p+V((s*.016,k*.013,s*.03)) for s in both],.0045,Y,8)
-    label('S M A R T P L A Y',(0,-1.862,.658),.046,S)
+    label('S M A R T R A C E',(0,-1.862,.658),.046,S)
     block((0,-1.89,.461),(.502,.068,.112),B,b=.01)
     block((0,-1.926,.461),(.513,.008,.119),C,b=.003)
     label('C U P    /    1 9',(0,-1.930,.459),.066,P)

@@ -119,7 +119,7 @@ def gtCanopy():
     tube([top(points[first],j/30,.006) for j in range(-30,31)],.0043,Y,8)
     vv,_,_=parts.setdefault(('Exterior',P),([],[],[]))
     start=len(vv)
-    label('S M A R T P L A Y',(0,0,0),.129,P,(0,0,0),1.06)
+    label('S M A R T R A C E',(0,0,0),.129,P,(0,0,0),1.06)
     for j in range(start,len(vv)):
         x,y,z=vv[j]
         u=-x/.653

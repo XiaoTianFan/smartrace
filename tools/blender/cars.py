@@ -250,7 +250,7 @@ def wheel(which,s):
         u=(1.145+.049*(i-3))*s
         rot=Matrix.Rotation(-u,3,'X') @ Euler((pi/2,0,s*pi/2)).to_matrix()
         label(c,(0,r*sin(u),r*cos(u)),.018,'Sidewall',rot,1.08,print_point)
-    for side,text in ([(1,'SMARTPLAY'),(-1,'R A C E')] if not H else [(1,'SMART'),(-1,'SR 07')]):
+    for side,text in ([(1,'SMARTRACE'),(-1,'R A C E')] if not H else [(1,'SMART'),(-1,'SR 07')]):
         for i,c in enumerate(text):
             if c==' ':continue
             u=(.201 if F else .17)*(i-(len(text)-1)/2)*s

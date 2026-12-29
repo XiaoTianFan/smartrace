@@ -1,3 +1,4 @@
+import { readPreference } from '../lib/interchange';
 import {finishes,type Finish} from '../three/surfaceFinish';
 import {patterns,type Pattern} from '../three/livery';
 import {memo,useEffect,useRef,useState} from 'react';
@@ -8,18 +9,19 @@ export interface ViewSettings {
   paint:Record<string,Paint>;
   patterns:Record<string,Pattern>;
   finishes:Record<string,Finish>;
+  framing:Record<string,'track'|'wide'>;
   guides:boolean;
   instruments:boolean;
   pillar:boolean;
   motion:boolean;
   fov:number;
 }
-const defaults:ViewSettings={paint:{},patterns:{},finishes:{},guides:true,instruments:true,pillar:true,motion:true,fov:59};
-const key='smartplay.cockpit.v2';
+const defaults:ViewSettings={paint:{},patterns:{},finishes:{},framing:{},guides:true,instruments:true,pillar:true,motion:true,fov:59};
+const key='smartrace.cockpit.v2';
 export function loadViewSettings():ViewSettings{
-  const settings:ViewSettings={...defaults,paint:{},patterns:{},finishes:{}};
+  const settings:ViewSettings={...defaults,paint:{},patterns:{},finishes:{},framing:{}};
   try{
-    const saved=JSON.parse(localStorage.getItem(key)||'null');
+    const saved=JSON.parse(readPreference(key)||'null');
     for(const x of ['guides','instruments','pillar','motion'] as const)
       if(typeof saved?.[x]==='boolean')settings[x]=saved[x];
     if(Number.isFinite(saved?.fov)&&saved.fov>=51&&saved.fov<=73)settings.fov=saved.fov;
@@ -28,10 +30,17 @@ export function loadViewSettings():ViewSettings{
       if(patterns.includes(layout))settings.patterns[id]=layout;
       const finish=saved?.finishes?.[id];
       if(finishes.includes(finish))settings.finishes[id]=finish;
+      if(saved?.framing?.[id]==='track')settings.framing[id]='track';
       const p=saved?.paint?.[id];
       if(Array.isArray(p)&&p.length===3&&p.every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)))settings.paint[id]=p as Paint;
     }
   }catch{/* In-memory preferences remain available. */}
+  if(typeof location!=='undefined'&&!location.hash){
+    const query=new URLSearchParams(location.search);
+    const id=query.get('car'),frame=query.get('framing');
+    if(query.get('view')==='onboard'&&id&&Object.hasOwn(stockPaint,id)&&(frame==='track'||frame==='wide'))
+      settings.framing[id]=frame;
+  }
   return settings;
 }
 
@@ -90,9 +99,15 @@ export const DriveOptions=memo(function DriveOptions({model,settings,change,driv
         {t('Compare body dimensions')} <span aria-hidden="true">↗</span>
       </a>
       <header><strong>{t('Camera')}</strong>
-        <button type="button" onClick={()=>set({...defaults,paint:settings.paint,patterns:settings.patterns,finishes:settings.finishes})}>{t('Reset camera')}</button>
+        <button type="button" onClick={()=>set({...defaults,paint:settings.paint,patterns:settings.patterns,finishes:settings.finishes,framing:{...settings.framing,[model]:'wide'}})}>{t('Reset camera')}</button>
       </header>
       {driver&&<label className="lens-range">{t('Lens')}<input type="range" min="51" max="73" step="1" value={settings.fov} onChange={e=>set({fov:+e.target.value})}/><output>{settings.fov}°</output></label>}
+      {onboard&&<div className="paint-patterns" role="group" aria-label={t('Onboard framing')}>
+        {(['wide','track'] as const).map(view=><button key={view} type="button"
+          aria-pressed={(settings.framing[model]??'wide')===view}
+          onClick={()=>set({framing:{...settings.framing,[model]:view}})}>
+          {view==='wide'?t('Wide'):t('Track focus')}</button>)}
+      </div>}
       {([['guides','Line and apexes',true],['instruments','Telemetry overlay',true],['motion','Camera motion',driver||onboard],['pillar','Halo post and pitot',(driver||onboard)&&model==='aeroFormula']] as const)
         .map(([k,label,visible])=>visible&&<label className="view-check" key={k}>{t(label)}
           <input type="checkbox" checked={settings[k]} onChange={e=>set({[k]:e.target.checked})}/></label>)}

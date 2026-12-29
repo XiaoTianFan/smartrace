@@ -106,7 +106,7 @@ def cup_wheel():
     for i in range(6):
         a=i*pi/3
         cap(.033*sin(a),-.017,-.008+.033*cos(a))
-    label('SMARTPLAY',(0,-.0168,-.006),.0125,'Shell',(pi/2,0,0),.912)
+    label('SMARTRACE',(0,-.0168,-.006),.0125,'Shell',(pi/2,0,0),.912)
     label('C U P',(0,-.017,-.064),.012,Y)
     cap(0,-.016,-.091,.003)
 
@@ -134,7 +134,7 @@ def gt_wheel():
     for k in [-1,0,1]:
         rod((.012*k-.006,-.025,-.023+.004*k),(.012*k+.006,-.025,.005+.004*k),
              .0027,Y if k==1 else M,10)
-    label('S M A R T P L A Y',(0,-.022,-.046),.0075,'Shell')
+    label('S M A R T R A C E',(0,-.022,-.046),.0075,'Shell')
 
 def formula_control_trim():
     # Recessed notched thumb rollers, split-colour rotary index rings and

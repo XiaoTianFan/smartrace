@@ -1,6 +1,6 @@
 # Driver’s-eye references for the Americas
 
-Distances are metres from each Smartplay layout’s lap origin, rounded from `apexU × lengthM` in `tracks.json` and `tracks-grandprix.json`. Left and right follow the car in the canonical direction. Widths marked ~ are visual estimates for modelling from track and car proportions, with potentially large perspective error. They are independent of the racing-line geometry. These references span several seasons. The COTA pole-lap cover frame and onboards published as stills were inspected. Full onboard videos could not be played here, so these notes do not certify a frame-by-frame match.
+Distances are metres from each SmartRace layout’s lap origin, rounded from `apexU × lengthM` in `tracks.json` and `tracks-grandprix.json`. Left and right follow the car in the canonical direction. Widths marked ~ are visual estimates for modelling from track and car proportions, with potentially large perspective error. They are independent of the racing-line geometry. These references span several seasons. The COTA pole-lap cover frame and onboards published as stills were inspected. Full onboard videos could not be played here, so these notes do not certify a frame-by-frame match.
 
 ## Austin · `cota-gp`
 
@@ -17,6 +17,16 @@ Distances are metres from each Smartplay layout’s lap origin, rounded from `ap
 | T16–18 4,531–4,836 | The [venue’s photos](https://circuitoftheamericas.com/blog/2024/2/20/all-about-the-cota-tower/) place a white lattice observation tower with curved red ribs **outside** this triple right, on the driver's left. A [public map pin](https://virtualglobetrotting.com/map/observation-tower-at-circuit-of-the-americas/) at 30.132139, −97.638628 projects to local (352, −150) m, ~170 m left of 4,748 m or ~94 m left of 370 m. The [SRO timing line](https://www.tcamerica.us/documents/notice/1124/1458891346ab3b1c866bbefd3bd1fe.pdf) matches the local origin within 1 m. The tower position remains approximate. The top is 251 ft (76.5 m). A low amphitheatre roof extends from its base. |
 | T19 5,053 | [Sainz onboard still](https://oversteer48.com/wp-content/uploads/2023/04/Sainz-Turn-19.jpg) shows a red/white left edge over a green strip and red apron, with a long exposed grandstand, wire fence and Ferris wheel on the right. |
 | T20 5,352 | [Aerial](https://x.com/COTA/status/912694927779385344) shows a pale inside triangle bordered in red, a red/white edge and broad asphalt runoff outside. Pit entry cuts left before the apex. |
+
+### Austin Turn 19 from the airbox
+
+| [4,900 m · approach](https://smartrace.xiaotianfanx.com/?view=onboard&track=cota-gp&car=aeroFormula&at=4900&framing=track) | [5,040 m · turn-in](https://smartrace.xiaotianfanx.com/?view=onboard&track=cota-gp&car=aeroFormula&at=5040&framing=track) |
+| --- | --- |
+| ![Austin approach with the stand ahead on the right](../screenshots/replay/austin-t19-approach.jpg) | ![Austin left turn and the hospitality building](../screenshots/replay/austin-t19-entry.jpg) |
+
+The [2022 qualifying still](https://oversteer48.com/wp-content/uploads/2023/04/Sainz-Turn-19.jpg), [grandstand location](https://oversteer48.com/wp-content/uploads/2023/04/Turn-19-grandstand-location.jpg) and [ground photographs](https://oversteer48.com/cota-turn-19/) show the straight seating bank, its stepped end wall and an observation wheel seen nearly edge on. I estimated their orientation from [overhead imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=630700.87,3334349.42,631261.66,3334749.99&bboxSR=32614&imageSR=32614&size=1400,1000&format=jpg&f=image). The 17.4 m radius of the wheel and vertical positions are estimates. The temporary structures change between events.
+
+The runoff has a narrow green lip, red and white kerb, and red, navy, white and orange paint on the apron. The [Blender sweep](../../tools/circuits/texas.py) fits the five-point stars into the same triangulation as the bands so the paint cannot flicker against a second layer of pavement. The widths are visual estimates. The 27,565 road probes on this layout all hit, with a maximum height difference of 2.67 mm between the geometry and the intended surface. This measures the mesh against the driving calculation, not the real circuit.
 
 ## Indianapolis · four variants
 

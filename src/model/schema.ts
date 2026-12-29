@@ -25,7 +25,7 @@ export interface DistanceBoardDefinition {
 }
 
 export interface ElevationProfile {
-  format: 'smartplay-elevation';
+  format: 'smartrace-elevation';
   schemaVersion: 1;
   trackId: string;
   /** Must match the canonical coordinate of this exact layout. */
@@ -159,7 +159,7 @@ export type VehicleParameters = Pick<VehicleProfile,
 > & { wheelbaseM: number; steeringRatio: number; cgHeightM: number; staticFrontWeightFraction: number; frontAeroFraction: number };
 
 export interface VehicleConfiguration {
-  format: 'smartplay-vehicle';
+  format: 'smartrace-vehicle';
   schemaVersion: 1;
   id: string;
   name: string;
@@ -381,7 +381,7 @@ export interface LapResult {
 
 /** Portable JSON result export. The nested result is the unmodified simulation result. */
 export interface LapExport {
-  format: 'smartplay-lap';
+  format: 'smartrace-lap';
   schemaVersion: 1;
   result: LapResult;
 }

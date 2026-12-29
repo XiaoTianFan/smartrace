@@ -216,7 +216,7 @@ def aero():
     for sign in [1,-1]:
         v,_,_=parts['Coachwork',P]
         start=len(v)
-        label('S M A R T P L A Y',(0,0,0),.154,P,(0,0,0),1.04)
+        label('S M A R T R A C E',(0,0,0),.154,P,(0,0,0),1.04)
         for i in range(start,len(v)):
             x,y,z=v[i]
             face=V(flap(-x*sign,.56+y/.246,sign))

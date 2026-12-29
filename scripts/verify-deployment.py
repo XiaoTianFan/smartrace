@@ -22,8 +22,19 @@ def fetch(path, raw=False):
     wire[path]=int(size)
     return data
 html=fetch('/').decode()
-assert 'Smartplay' in html
-for name in ('smartplay.svg', 'austin-cockpit.jpg'):
+assert '<title>SmartRace · Circuit Lab</title>' in html
+def verify_download(file):
+    path='/'+file.relative_to('public').as_posix()
+    payload=fetch(path)
+    assert payload==file.read_bytes(),path+' differs from the published dataset'
+    assert b'smart'+b'play' not in payload.lower(),path+' uses a retired format'
+    if 'schema' in file.parts:assert json.loads(payload)['title'].startswith('SmartRace ')
+downloads=[p for folder in ('schema','circuits','optimization')
+           for p in Path('public',folder).glob('*') if p.suffix in ('.json','.csv')]
+with ThreadPoolExecutor(max_workers=4) as pool:
+    list(pool.map(verify_download,downloads))
+print(json.dumps({'matchedDownloads':len(downloads)}),flush=True)
+for name in ('smartrace.svg', 'austin-cockpit.jpg'):
     assert '/'+name in html and fetch('/'+name)==Path('public', name).read_bytes(),name
 entry=re.search(r'<script[^>]+src="(/assets/index-[^"]+\.js)"',html)[1]
 code=fetch(entry).decode()
@@ -71,7 +82,7 @@ with ThreadPoolExecutor(max_workers=6) as pool:
 print(json.dumps({'origin':root,'matched':count,'bytes':total,'entry':entry}))
 def verify_studio():
     page=fetch('/studio/').decode()
-    assert 'Vehicle studio' in page, 'Studio route missing'
+    assert '<title>SmartRace · Vehicle studio</title>' in page, 'Studio route missing'
     module=re.search(r'<script[^>]+src="(/assets/studio-[^"]+\.js)"',page)[1]
     for path in set(re.findall(r'href="(/assets/[^"]+\.(?:css|js))"', page)):
         assert path in imports or not path.endswith('.js'), 'Unexpected code on comparison page'

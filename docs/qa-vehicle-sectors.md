@@ -1,6 +1,6 @@
 # Vehicle configuration, sector timing and navigation update
 
-Verified 16 November 2026 against the retained Smartplay project.
+Verified 16 November 2026 against the retained SmartRace project.
 
 ## Delivered behavior
 

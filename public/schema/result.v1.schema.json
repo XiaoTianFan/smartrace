@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://smartrace.xiaotianfanx.com/schema/result.v1.schema.json",
-  "title": "Smartplay lap result export v1",
+  "title": "SmartRace lap result export v1",
   "description": "Portable export of the exact LapResult returned by the model. Units are SI except explicitly named Kph, Deg and percentages. Optional steering, vehicle-line fit and tyre-force telemetry preserve older v1 result exports.",
   "type": "object",
   "properties": {
     "format": {
-      "const": "smartplay-lap"
+      "const": "smartrace-lap"
     },
     "schemaVersion": {
       "const": 1

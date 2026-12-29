@@ -186,7 +186,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     let showHalo=true;
     const car:CarModel={
       group,bounds,mirrors,driverEye,driverLook,wheelRadiusM:data.radius,rearRadiusM:rearRadius,setReflections,
-      suspension:mount,onboard:onboardMount(data.onboard),
+      suspension:mount,onboard:onboardMount(data.onboard,vehicle.id),
       underside:{field,halfTrack:data.axleWidths[0]*.5,halfBase:data.wheelbase*.5},
       setPaint(paint,pattern,finish){
         colors.forEach((m,i)=>m!.color.set(paint[i]));

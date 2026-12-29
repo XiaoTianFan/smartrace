@@ -12,7 +12,7 @@ The [design reference](../screenshots/studio/design.jpg) set the layout, colours
 
 I inspected the concept and the rendered proofs with `view_image`. The desktop reference and implementation agree on these features.
 
-* The Smartplay wordmark, vertical divider and Vehicle studio label share a header with the language control and lime Open replay link.
+* The SmartRace wordmark, vertical divider and Vehicle studio label share a header with the language control and lime Open replay link.
 * The three vehicle options sit on the left, the four angles on the right. Lime rules identify the two current choices.
 * The side photo spans the page. Previous is on the left, Rebuilt on the right. The white divider starts at 35%.
 * The ruler runs from 0 to 6 m under the side image, with even 1 m intervals. The shorter front and rear plates carry a 3 m ruler.

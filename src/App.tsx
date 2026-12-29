@@ -1,3 +1,4 @@
+import { readPreference } from './lib/interchange';
 import { preloadDrive } from './lib/drivePreload';
 import { readReplayLink } from './lib/replayLink';
 import { stockLap } from './lib/replayLaps';
@@ -35,8 +36,8 @@ const RetainedMap=memo(({hidden,...props}:React.ComponentProps<typeof TrackViewp
 const DriveViewport=lazy(()=>import('./components/DriveViewport').then(module=>({default:module.DriveViewport})));
 
 const FULL_LENS:TrackLens={startProgress:0,endProgress:1,empty:false,fullLap:true,carVisible:true};
-const FORMULA_DEFAULT_KEY='smartplay.formula-default.v1';
-const OPTIMIZED_DEFAULT_KEY='smartplay.optimized-defaults.v1';
+const FORMULA_DEFAULT_KEY='smartrace.formula-default.v1';
+const OPTIMIZED_DEFAULT_KEY='smartrace.optimized-defaults.v1';
 
 function freshSession(trackId=tracks[0].id,vehicleId=DEFAULT_VEHICLE_ID,configuration?:VehicleConfiguration|null,availableTracks=tracks):CircuitStudySession {
   const vehicleConfiguration=configuration===undefined?loadPreferredVehicleConfiguration(vehicleId):configuration;
@@ -53,8 +54,8 @@ function initialSession(availableTracks=tracks) {
     let adoptedFormulaDefault=false;
     let adoptedOptimizedDefault=false;
     try {
-      adoptedFormulaDefault=localStorage.getItem(FORMULA_DEFAULT_KEY)==='1';
-      adoptedOptimizedDefault=localStorage.getItem(OPTIMIZED_DEFAULT_KEY)==='1';
+      adoptedFormulaDefault=readPreference(FORMULA_DEFAULT_KEY)==='1';
+      adoptedOptimizedDefault=readPreference(OPTIMIZED_DEFAULT_KEY)==='1';
     } catch {/* The Formula default also works when browser storage is unavailable. */}
     const shared=sessionFromHash(window.location.hash,tracks,vehicleProfiles);
     if(shared)return canonicalBaselines(shared,availableTracks);
@@ -116,7 +117,7 @@ export default function App() {
     Math.abs(previous.startProgress-next.startProgress)<1e-6&&Math.abs(previous.endProgress-next.endProgress)<1e-6
       ?previous:next),[]);
   useEffect(()=>{if(link?.session===session)return;const timer=setTimeout(()=>{try{saveSession(session);}catch{/* Preset export remains available if browser storage is full. */}},250);return()=>clearTimeout(timer);},[session]);
-  useEffect(()=>{try{localStorage.setItem('smartplay.view.v1',JSON.stringify({view:mainView,camera:drivingCamera}));}catch{/* View selection works without storage. */}},[mainView,drivingCamera]);
+  useEffect(()=>{try{localStorage.setItem('smartrace.view.v1',JSON.stringify({view:mainView,camera:drivingCamera}));}catch{/* View selection works without storage. */}},[mainView,drivingCamera]);
   useEffect(()=>{setElapsed(link?.session===session?initialTime:0);setPlaying(false);setPlaybackEpoch(value=>value+1);},[track.id,vehicle.id,session.activeDirection]);
   useEffect(()=>{if(!playing)return;let id=0,last=performance.now();function tick(now:number){const dt=Math.min(.1,(now-last)/1000);last=now;setElapsed(value=>(value+dt*rate)%comparison.candidate.lapTimeS);id=requestAnimationFrame(tick);}id=requestAnimationFrame(tick);return()=>cancelAnimationFrame(id);},[playing,rate,comparison.candidate.lapTimeS]);
   useEffect(()=>{if(!notice)return;const id=setTimeout(()=>setNotice(''),2500);return()=>clearTimeout(id);},[notice]);
@@ -157,7 +158,7 @@ export default function App() {
   }
   const guide=TURN_GUIDES[track.id]?.[session.activeDirection]?.[selected];
   const header=useMemo(()=><HeaderControls tracks={tracks} track={track} vehicles={vehicleProfiles} vehicleId={vehicle.id} vehicleConfigured={!!session.vehicleConfiguration} direction={session.activeDirection} onTrack={id=>{if(id!==track.id){setPlaying(false);startTransition(()=>setSession(freshSession(id,vehicle.id,session.vehicleConfiguration||null,activeTracks)))}}} onVehicle={chooseVehicle} onVehicleConfigure={()=>{setPlaying(false);setDrawer('vehicle');}} onDirection={setDirection} onSave={()=>setDrawer('presets')} onLoad={()=>setDrawer('presets')} onModel={()=>setDrawer('model')}/>,[track,activeTracks,baseVehicle,vehicle,session.activeDirection,session.vehicleConfiguration]);
-  return <div className="smartplay-app">
+  return <div className="smartrace-app">
     {header}
     <main className="workspace">
       <BehindScene held={held}><SectionRail comparison={comparison} selectedId={selected} onSelect={selectSection}/></BehindScene>

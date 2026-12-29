@@ -8,7 +8,7 @@ import type {SolveRequest,SolveProgress} from './solve.worker';
 
 type WorkerResult=ArrayBuffer|{lap:LapResult}|SolveProgress;
 type WorkerFactory=()=>Worker;
-const makeWorker=()=>new Worker(new URL('./solve.worker.ts',import.meta.url),{type:'module',name:'smartplay-lap'});
+const makeWorker=()=>new Worker(new URL('./solve.worker.ts',import.meta.url),{type:'module',name:'smartrace-lap'});
 
 /** One worker per studio. Calls are serialized, so editing never saturates
  * every core. The last successful track stays in the worker during a study.

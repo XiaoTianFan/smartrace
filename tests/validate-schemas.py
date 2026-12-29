@@ -41,7 +41,7 @@ const configurations=vehicleProfiles.map(vehicle=>configurationFromVehicle(vehic
 const configuredStudy=structuredClone(study);
 configuredStudy.session.vehicleConfiguration=configurations[0];
 const results = ['forward','reverse'].map(direction=>({
-  format:'smartplay-lap',schemaVersion:1,result:simulateLap(tracks[0],vehicleProfiles[0],defaultLineSetup(direction)),
+  format:'smartrace-lap',schemaVersion:1,result:simulateLap(tracks[0],vehicleProfiles[0],defaultLineSetup(direction)),
 }));
 const elevation = createElevationProfileTemplate(tracks[0]);
 elevation.metadata.datum = {type:'local',name:'Synthetic schema fixture'};

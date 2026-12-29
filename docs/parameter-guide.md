@@ -1,4 +1,4 @@
-# Smartplay parameter and friction-circle reference
+# SmartRace parameter and friction-circle reference
 
 This guide describes the controls implemented by model `point-mass-1.4.1`. The app calculates a continuous racing line (赛车走线), a feasible speed profile, and estimated lap and section times. The settings describe this model; the built-in vehicle profiles are illustrative classes, not measured GRID vehicle calibrations. Track geometry, layout eras, and elevation limitations are documented in the [circuit research record](circuits/RESEARCH.md).
 

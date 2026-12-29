@@ -1,8 +1,9 @@
+import {v1ElevationCacheTag} from '../lib/interchange';
 import type {LineSetup, TrackDefinition, TravelDirection, VehicleProfile} from './schema';
 import type {TrajectoryAudit} from './optimizationValidation';
 
 export const OPTIMIZATION_MODEL_VERSION = 'point-mass-1.4.1';
-export const OPTIMIZATION_CATALOG_FORMAT = 'smartplay-optimized-setups';
+export const OPTIMIZATION_CATALOG_FORMAT = 'smartrace-optimized-setups';
 
 export interface OptimizationCatalogRecord {
   id:string;
@@ -73,8 +74,10 @@ const vehicleCache=new WeakMap<VehicleProfile,string>();
 
 export function trackOptimizationFingerprint(track:TrackDefinition):string {
   const cached=trackCache.get(track);if(cached)return cached;
+  const profile=track.elevationProfile;
+  const elevationProfile=profile && {...profile,format:v1ElevationCacheTag(profile.format)};
   const result=fingerprint({id:track.id,lengthM:track.lengthM,canonicalDirection:track.canonicalDirection,
-    centerline:track.centerline,corners:track.corners.map(({id,startU,apexU,endU,handedness,linkedGroup})=>({id,startU,apexU,endU,handedness,linkedGroup})),elevationProfile:track.elevationProfile});
+    centerline:track.centerline,corners:track.corners.map(({id,startU,apexU,endU,handedness,linkedGroup})=>({id,startU,apexU,endU,handedness,linkedGroup})),elevationProfile});
   trackCache.set(track,result);return result;
 }
 

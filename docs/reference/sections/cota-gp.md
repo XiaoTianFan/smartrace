@@ -27,8 +27,8 @@ In the CSV, `kerb_profile` identifies raised, low or recessed sections. `crest_m
 | [T13](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=cota-gp&at=4025.00) | right | 4025.0 | 14.50 | 1.28 | 1.50 | 5.00 | 11.09 | 6.05 | 5.04 |
 | [T14](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=cota-gp&at=4155.00) | left | 4155.0 | 14.50 | 1.28 | 1.50 | 4.00 | 12.05 | 4.02 | 5.02 |
 | [T15](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=cota-gp&at=4291.00) | left | 4291.0 | 14.50 | 1.28 | 1.50 | 5.00 | 16.04 | 5.01 | 4.01 |
-| [T16](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=cota-gp&at=4531.00) | right | 4531.0 | 14.50 | 1.28 | 1.50 | 4.00 | 12.02 | 9.02 | 5.01 |
-| [T17](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=cota-gp&at=4711.00) | right | 4711.0 | 14.50 | 1.28 | 1.50 | 4.00 | 15.12 | 8.06 | 4.03 |
-| [T18](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=cota-gp&at=4836.00) | right | 4836.0 | 14.50 | 1.28 | 1.50 | 3.00 | 18.28 | 4.06 | 6.09 |
-| [T19](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=cota-gp&at=5053.00) | left | 5053.0 | 14.50 | 1.28 | 1.50 | 4.00 | 15.01 | 9.00 | 6.00 |
+| [T16](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=cota-gp&at=4531.00) | right | 4531.0 | 14.50 | 1.28 | 1.50 | 1.52 | 21.64 | 0.00 | 6.41 |
+| [T17](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=cota-gp&at=4711.00) | right | 4711.0 | 14.50 | 1.28 | 1.50 | 1.52 | 30.75 | 0.00 | 6.43 |
+| [T18](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=cota-gp&at=4836.00) | right | 4836.0 | 14.50 | 1.28 | 1.50 | 1.52 | 33.74 | 0.00 | 6.41 |
+| [T19](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=cota-gp&at=5053.00) | left | 5053.0 | 14.50 | 1.28 | 1.50 | 4.00 | 14.25 | 8.55 | 5.70 |
 | [T20](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=cota-gp&at=5352.00) | left | 5352.0 | 14.50 | 0.00 | 1.50 | 5.00 | 21.09 | 0.00 | 4.22 |

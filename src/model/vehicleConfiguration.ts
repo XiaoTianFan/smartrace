@@ -1,3 +1,4 @@
+import { readFormat } from '../lib/interchange';
 import type { VehicleConfiguration, VehicleParameters, VehicleProfile } from './schema';
 
 export type NumericVehicleParameterKey = Exclude<keyof VehicleParameters, 'drivetrain'>;
@@ -56,17 +57,17 @@ export function validateVehicleParameters(input:unknown):VehicleParameters {
 }
 
 export function validateVehicleConfiguration(input:unknown,profiles?:readonly VehicleProfile[]):VehicleConfiguration {
-  if(!isRecord(input)||input.format!=='smartplay-vehicle'||input.schemaVersion!==1)throw new Error('Expected a Smartplay vehicle configuration, version 1.');
+  if(!isRecord(input)||readFormat(input.format)!=='smartrace-vehicle'||input.schemaVersion!==1)throw new Error('Expected a SmartRace vehicle configuration, version 1.');
   const baseVehicleId=identifier(input.baseVehicleId,'Base vehicle ID');
   if(profiles&&!profiles.some(profile=>profile.id===baseVehicleId))throw new Error('The configuration’s base vehicle profile is not installed.');
   const updatedAt=text(input.updatedAt,'Updated date',50);
   if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(updatedAt)||!Number.isFinite(Date.parse(updatedAt)))throw new Error('Updated date is invalid.');
-  return {format:'smartplay-vehicle',schemaVersion:1,id:identifier(input.id,'Configuration ID'),name:text(input.name,'Configuration name',80),baseVehicleId,updatedAt,parameters:validateVehicleParameters(input.parameters)};
+  return {format:'smartrace-vehicle',schemaVersion:1,id:identifier(input.id,'Configuration ID'),name:text(input.name,'Configuration name',80),baseVehicleId,updatedAt,parameters:validateVehicleParameters(input.parameters)};
 }
 
 export function configurationFromVehicle(vehicle:VehicleProfile,name=vehicle.name,id?:string):VehicleConfiguration {
   const parameters=Object.fromEntries(vehicleParameterDefinitions.map(field=>[field.key,vehicle[field.key]??({wheelbaseM:2.7,steeringRatio:14,cgHeightM:.48,staticFrontWeightFraction:.5,frontAeroFraction:.5} as Partial<VehicleParameters>)[field.key]]));
-  return validateVehicleConfiguration({format:'smartplay-vehicle',schemaVersion:1,id:id??`vehicle-${typeof crypto!=='undefined'&&'randomUUID'in crypto?crypto.randomUUID():Date.now().toString(36)}`,name,baseVehicleId:vehicle.id,updatedAt:new Date().toISOString(),parameters:{...parameters,drivetrain:vehicle.drivetrain}});
+  return validateVehicleConfiguration({format:'smartrace-vehicle',schemaVersion:1,id:id??`vehicle-${typeof crypto!=='undefined'&&'randomUUID'in crypto?crypto.randomUUID():Date.now().toString(36)}`,name,baseVehicleId:vehicle.id,updatedAt:new Date().toISOString(),parameters:{...parameters,drivetrain:vehicle.drivetrain}});
 }
 
 export function applyVehicleConfiguration(base:VehicleProfile,input:VehicleConfiguration):VehicleProfile {

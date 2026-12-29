@@ -1,6 +1,6 @@
 # European driver-view reference notes
 
-Distances are approximate metres along Smartplay’s existing forward centerlines to the nearest named apex. Left and right refer to that direction. Reverse playback must keep each feature on its physical side. A camera above the roll hoop shows the helmet and a complete halo arc. The supplied driver-level reference instead has the halo across the top, a thin central upright and a far larger wheel. The car-mounted reference frames below establish landscape, color and sightlines, not an exact eye position.
+Distances are approximate metres along SmartRace’s existing forward centerlines to the nearest named apex. Left and right refer to that direction. Reverse playback must keep each feature on its physical side. A camera above the roll hoop shows the helmet and a complete halo arc. The supplied driver-level reference instead has the halo across the top, a thin central upright and a far larger wheel. The car-mounted reference frames below establish landscape, color and sightlines, not an exact eye position.
 
 I inspected 50 Driver61 Spa and 46 Silverstone onboard stills, a further set of Brands Hatch cockpit and aerial stills, official F1 published preview frames and race-briefing photographs. I could not inspect continuous F1 video playback. The named F1 lap links identify the preview frames. Comparisons distinguish 2016 shots from more recent changes. No imagery is intended for redistribution.
 

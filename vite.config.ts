@@ -30,7 +30,7 @@ export default defineConfig(({ command }) => {
         input: { index: 'index.html', studio: 'studio/index.html' },
         output: {
           manualChunks(id) {
-            if (id.startsWith('\0smartplay-data/')) return id.split('/').pop();
+            if (id.startsWith('\0smartrace-data/')) return id.split('/').pop();
             if (id.endsWith('/src/lib/trackWire.ts')) return 'coordinates';
             if (id.endsWith('/src/data/optimized-setups.json')) return 'setups';
           },

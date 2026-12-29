@@ -46,7 +46,7 @@ This correction does not increase source precision or infer missing banking. The
 2. Obtain the relevant DEM/LAS tile with source metadata, horizontal CRS, vertical datum, units, acquisition date, resolution and accuracy.
 3. Register canonical start/finish and along-track stationing to the same physical route. Inspect road points and transitions; reject no-data values and obvious GPS spikes.
 4. Convert units/datum explicitly, filter terrain noise at a defensible physical scale, and close the profile continuously. Crossfall/banking needs separate left/right surface evidence.
-5. Import a `smartplay-elevation` profile with matched track ID and canonical length, sources and declared registration. Review the height/grade plot and 3D surface before treating timing changes as useful.
+5. Import a `smartrace-elevation` profile with matched track ID and canonical length, sources and declared registration. Review the height/grade plot and 3D surface before treating timing changes as useful.
 
 The importer checks structure, station coverage, numerical plausibility and layout identity. It cannot independently certify a source or the importer's registration claim. Researched built-in profiles are part of the versioned circuit records. User-imported overrides remain browser-local, separate from line presets, and can be exported with their provenance or removed to restore the built-in reference profile, including its flat assumption where applicable.
 

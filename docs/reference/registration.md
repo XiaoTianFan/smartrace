@@ -80,6 +80,10 @@ The left mirror is still about 15 px farther inboard than the mark. At the defau
 
 [![Formula camera on the roll hoop](../screenshots/replay/austin-onboard.jpg)](https://smartrace.xiaotianfanx.com/?view=onboard&track=cota-gp&car=aeroFormula&at=680)
 
+### A second view of the road
+
+The [Austin T19 study](americas.md#austin-turn-19-from-the-airbox) uses a tighter Formula crop. A vertical field of 39.78°, 8.96° down and 4.10° to the right keeps the same optical centre as the wider 48.55° view. At 640 × 360 the reference marks for the outer tyre edges are x = 14 and 599 px. The crowns sit near y = 205 and 202 px and the centre post begins near y = 230 px. The [projection tests](../../tests/onboard.test.ts) allow 10, 11 and 16 px respectively for differences in car, camera and stance. They also check three clear rays above the nose and an exact return to the wide view. The GT and Cup use an estimated tighter crop on their own mounts.
+
 ### GT and Cup
 
 The GT uses the [Nürburgring onboard preview](https://www.dailymotion.com/video/x67rfey), [Mercedes-Fans cockpit photos](https://www.mercedes-fans.de/fotostrecke/vln-nuerburgring-nordschleife-renndebuet-des-neuen-mercedes-amg-gt3.3519.23.html) and [2020 GT3 photos](https://www.motorlegend.com/actualite-automobile/nouvelle-mercedes-amg-gt3-2020/19612.html) as visual references for driver position, the angle of the pillars, tunnel switches and mirror height. The model uses a 62° vertical lens. The [Clio Cup photographs](https://www.dubicars.com/2021-renault-clio-clio-cup-race-car-912838.html) guided the round vents, switch pod, untrimmed door panels and blue sequential lever. Its camera uses 58°. These fittings and lens positions are estimates.

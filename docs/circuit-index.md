@@ -1,6 +1,6 @@
 # The 17 layouts from the driver’s seat
 
-Select a picture to open that point of the lap in [Smartplay](https://smartrace.xiaotianfanx.com/). **Onboard** moves to the camera mounted above or behind the driver. **Reverse** opens the same part of the circuit facing the other way. **Chase** and **Orbit** show two more points on the same layout. Switch to fullscreen by double-clicking the road.
+Select a picture to open that point of the lap in [SmartRace](https://smartrace.xiaotianfanx.com/). **Onboard** moves to the camera mounted above or behind the driver. **Reverse** opens the same part of the circuit facing the other way. **Chase** and **Orbit** show two more points on the same layout. Switch to fullscreen by double-clicking the road.
 
 The 512 × 288 images use the shipped geometry and the forward stock lap. They show the native 3D output with guides enabled. The live site adds the cockpit controls and telemetry. Saved paint and display preferences may change the appearance.
 

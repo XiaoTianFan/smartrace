@@ -1,3 +1,4 @@
+import { readPreference, readFormat } from './interchange';
 import type { CircuitStudySession, LineParameters, LineSetup, TrackDefinition, VehicleProfile } from '../model/schema';
 import { validateVehicleConfiguration } from '../model';
 
@@ -8,8 +9,8 @@ export interface StudyPreset {
   session: CircuitStudySession;
 }
 
-const PRESETS_KEY = 'smartplay.presets.v1';
-const SESSION_KEY = 'smartplay.session.v1';
+const PRESETS_KEY = 'smartrace.presets.v1';
+const SESSION_KEY = 'smartrace.session.v1';
 const MAX_IMPORT_BYTES = 250_000;
 const LIMITS: Record<keyof LineParameters, [number, number]> = {
   apexShift: [-0.35, 0.35], entryWidth: [0, 1], exitWidth: [0, 1], lineBias: [-0.4, 0.4],
@@ -89,7 +90,7 @@ export function validateSession(value: unknown, tracks?: TrackDefinition[], vehi
 }
 
 function readStorage(key: string): string | null {
-  try { return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null; } catch { return null; }
+  try { return typeof localStorage !== 'undefined' ? readPreference(key) : null; } catch { return null; }
 }
 function writeStorage(key: string, value: string): void {
   if (typeof localStorage === 'undefined') return;
@@ -143,7 +144,7 @@ export function deletePreset(id: string): void {
 }
 
 export function exportPreset(preset: StudyPreset): string {
-  return JSON.stringify({ format: 'smartplay-study', ...validatePreset(preset) }, null, 2);
+  return JSON.stringify({ format: 'smartrace-study', ...validatePreset(preset) }, null, 2);
 }
 
 export function importPreset(raw: string, tracks?: TrackDefinition[], vehicles?: VehicleProfile[]): StudyPreset {
@@ -151,7 +152,7 @@ export function importPreset(raw: string, tracks?: TrackDefinition[], vehicles?:
   let source: unknown;
   try { source = JSON.parse(raw); } catch { throw new Error('This file is not valid JSON.'); }
   const object = record(source, 'Preset');
-  if (object.format !== undefined && object.format !== 'smartplay-study') throw new Error('This is not a Smartplay study file.');
+  if (object.format !== undefined && readFormat(object.format) !== 'smartrace-study') throw new Error('This is not a SmartRace study file.');
   return validatePreset(object, tracks, vehicles);
 }
 

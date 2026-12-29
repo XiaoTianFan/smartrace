@@ -12,7 +12,7 @@ export function HeaderControls(props: Props) {
   const {t,language,setLanguage}=useI18n();
   const clockwise = props.track.canonicalDirection === 'clockwise' ? 'forward' : 'reverse';
   return <header className="app-header">
-    <h1 className="wordmark">Smartplay</h1>
+    <h1 className="wordmark">SmartRace</h1>
     <TrackSearch tracks={props.tracks} track={props.track} onTrack={props.onTrack}/>
     <div className="direction-switch" role="group" aria-label={t('Travel direction')}>
       <button type="button" aria-pressed={props.direction === clockwise} onClick={() => props.onDirection(clockwise)}>{t('CW')}</button>

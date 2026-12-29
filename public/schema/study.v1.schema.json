@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://smartrace.xiaotianfanx.com/schema/study.v1.schema.json",
-  "title": "Smartplay study export v1",
+  "title": "SmartRace study export v1",
   "description": "Canonical study export. Each direction slot requires matching base/candidate setup directions. Per-corner edits are bounded additive deltas, not absolute parameters.",
   "type": "object",
   "properties": {
     "format": {
-      "const": "smartplay-study"
+      "const": "smartrace-study"
     },
     "id": {
       "type": "string",

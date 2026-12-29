@@ -24,7 +24,7 @@ function numericDraft(configuration: VehicleConfiguration): NumericDraft {
 function download(configuration: VehicleConfiguration) {
   const blob = new Blob([exportVehicleConfiguration(configuration)], { type: 'application/json' });
   const url = URL.createObjectURL(blob), link = document.createElement('a');
-  link.href = url; link.download = `${configuration.name.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'smartplay-vehicle'}.json`;
+  link.href = url; link.download = `${configuration.name.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'smartrace-vehicle'}.json`;
   link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 

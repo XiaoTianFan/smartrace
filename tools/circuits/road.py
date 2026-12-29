@@ -232,8 +232,29 @@ class Circuit:
             if sign==-1:
                 tarmac=np.maximum(tarmac,23*between(s,1195,1565,81))
                 apron=np.maximum(apron,2.9*between(self.start,-175,177,45))
+                wing=between(s,4880,4990,50)
+                tarmac*=1-.93*wing
+                stones*=1-wing
+                grass+=(9.4-grass)*wing
+                apron+=(1.45-apron)*wing
+                rim[wing>.4]=rgb('168559')
             if sign==1:
                 apron=np.maximum(apron,2.1*between(s,1150,1643,41))
+                # The broad striped infield on the approach to 19 tapers
+                # to a narrow green strip as the radius tightens.
+                wing=between(s,4488,4998,55)
+                width=np.interp(s,[4380,4500,4720,4850,4900,4940,4960,4998,5024],
+                    [0,20,31,34,36,34,29,8,0],left=0,right=0)
+                tarmac+=wing*(width-tarmac)
+                apron+=wing*(1.52-apron)
+                grass+=wing*(6.4-grass)
+                stones*=1-wing
+                rim[wing>.38]=rgb('218d69')
+                strip=between(s,4800,4999,46)
+                take=kerb<1.12*strip
+                kerb[take]=1.12*strip[take]
+                crest[take]=-.024*strip[take]
+                rib[take]=-.021*strip[take]
         if name=='yas-marina':
             apron=np.maximum(apron,1.12);tarmac=np.maximum(tarmac,2.45)
         if name=='spa-francorchamps':
@@ -274,6 +295,11 @@ class Circuit:
             stones[active]=2.5
         if name=='yas-marina':grass*=.21
         edge=self.edges[sign];cap=self.limit(sign)
+        if name=='cota' and sign==-1:
+            from texas import STAND,OUT
+            distance=((STAND[:2]-self.xy)@OUT[:2]-5)/np.maximum(.02,-self.normal@OUT)
+            near=(s>4880)&(s<5092)
+            cap[near]=np.minimum(cap[near],np.maximum(edge[near]+3,distance[near]))
         required=kerb+apron+tarmac+stones+grass
         # Keep a gentle barrier envelope across rapidly appearing inner kerbs.
         reach=np.maximum(blurred(required,4),required*.91)
@@ -312,7 +338,15 @@ class Circuit:
             tick=np.stack([m1*.83+m2*.17,m2*.87+m1*.13,roll(m1)*.9+roll(m2)*.1,m1*.83+m2*.17],1)
             self.builder.add('Enamel',tick[tooth&roll(tooth)],'f9fbfc')
         apronEnd=last+sign*a
-        self.stripe(last,apronEnd,.002,0,'Paint',rim,4.7)
+        if name=='cota':
+            infield=(s>4750)&(s<5024)
+            self.stripe(last,apronEnd,.002,0,'Paint',rim,4.7,~infield)
+            inner=last+sign*np.minimum(.14,.11*a)
+            outer=apronEnd-sign*np.minimum(.18,.14*a)
+            self.stripe(last,inner,.002,.0018,'Paint','f3f2e9',4.7,infield)
+            self.stripe(inner,outer,.0018,.0002,'Paint',rim,4.7,infield)
+            self.stripe(outer,apronEnd,.0002,0,'Paint','eae8e1',4.7,infield)
+        else:self.stripe(last,apronEnd,.002,0,'Paint',rim,4.7)
         paved=apronEnd+sign*t;gravel=paved+sign*g
         self.runoff(sign,apronEnd,paved,corner,pitZone)
         self.stripe(paved,gravel,0,-.028,'Stones','f9edda',4.6)
@@ -327,6 +361,10 @@ class Circuit:
             style[(s>1108)&(s<1665)]=1
             style[(s>2450)&(s<2690)]=2
             style[(s>3660)&(s<3975)]=3
+        if name=='cota' and side==1:
+            from texas import stars
+            style[(s>4450)&(s<5022)]=9
+            stars(self,a,b,style==9)
         if name=='yas-marina':
             style[pit<.2]=4
             # Fixed-width white margin. Two offset blue sweeps appear only
@@ -380,6 +418,7 @@ class Circuit:
         name=self.id;n=self.n
         shade={'cool':'8df69a','meadow':'a9ff8b','parched':'f1d5a8','desert':'f5eddd'}[self.a.turf]
         c=many(shade,n).copy();s=self.s
+        if name=='cota' and side==-1:c[(s>4790)&(s<5040)]=rgb('d4ec9d')
         if name=='red-bull-ring' and side==1:
             paint=np.isin(corner,[9,10])
             for i,col in enumerate(['e8e6e4','d82329','e8e6e4','d82e2c','e8e6e4','dc2627']):
@@ -413,14 +452,30 @@ class Circuit:
             hard|=(s<first)|(s>last)
         if self.id=='spa-francorchamps':hard|=((s>494)&(s<1021)&(side==1))|((s>4305)&(s<4420)&(side==1))
         if self.id=='silverstone' and side==-1:hard|=(s>2350)&(s<2780)
+        plaza=(s>4810)&(s<5138)&(self.id=='cota')&(side==-1)
+        hard|=plaza
         openpit=(side==a.pit[0])&(self.start>a.pit[1]-5)&(self.start<a.pit[2]+5)
         rail=(~hard)&~openpit
         wall=hard&~openpit
         height=np.where(hard,1.08,.89)
         scuff=many('f5f3ec',n).copy()
+        scuff[plaza]=rgb('394477')
+        scuff[plaza&(s>4940)&(s<4950)]=rgb('d76132')
         scuff*=np.where((np.floor(s/4)%2)[:,None],.93,1)
         self.stripe(x,x,-.37,height,'Concrete',scuff,mask=wall,step=2)
         self.stripe(x,x+side*.3,height,height,'Enamel','d6d5cd',mask=wall,step=2)
+        if plaza.any():
+            # Repeating enamel badges follow the same wall quads.
+            for i in np.flatnonzero(plaza[::4])[1:-1]*4:
+                p=self.path[i]+self.normal[i]*(x[i]-side*.03)
+                p1=self.path[i+2]+self.normal[i+2]*(x[i+2]-side*.03)
+                t=p1-p
+                for j in range(3):
+                    k=.052*j
+                    self.builder.quad('Plaza','Letter','49a8d8' if j==0 else 'f4f3f1',
+                        p+t*k+.22*up,p+t*(k+.041)+.22*up,p+t*(k+.106)+.84*up,p+t*(k+.065)+.84*up)
+                for u,v in [(.25,.71),(.75,.91)]:
+                    self.builder.quad('Plaza','Letter','d5dee5',p+t*u+.36*up,p+t*v+.36*up,p+t*v+.69*up,p+t*u+.69*up)
         self.stripe(x,x,-.12,.89,'Guard','e1e4e7',mask=rail,step=2)
         self.stripe(x,x-side*.064,.875,.892,'Steel','d5dadd',mask=rail,step=2)
         stacks=(corner>0)&rail

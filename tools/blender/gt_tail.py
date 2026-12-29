@@ -52,7 +52,7 @@ def gtTailPanel():
     # Curve the lettering onto the return of the bumper at both ends.
     vertices=parts.setdefault(('Exterior',P),([],[],[]))[0]
     first=len(vertices)
-    label('S M A R T P L A Y',(0,gtTail,.564),.073,P)
+    label('S M A R T R A C E',(0,gtTail,.564),.073,P)
     for i in range(first,len(vertices)):
         x,y,z=vertices[i]
         vertices[i]=face(x,z,.0024)
@@ -171,7 +171,7 @@ def gtSpoiler():
         label('SR / '+number,(s*.928,-2.247,1.118),.079,P,(pi/2,0,s*pi/2))
     vv=parts['Exterior',P][0]
     a=len(vv)
-    label('S M A R T P L A Y',(0,0,0),.246,P,(0,0,0),1.047)
+    label('S M A R T R A C E',(0,0,0),.246,P,(0,0,0),1.047)
     for j in range(a,len(vv)):
         x,y,_=vv[j]
         vv[j]=tuple(aero(x/.916,.519-y/.318,1)+V((0,0,.006)))

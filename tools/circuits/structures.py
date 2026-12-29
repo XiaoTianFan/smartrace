@@ -128,6 +128,7 @@ class Station:
 
 def grandstand(c,center,side,length,style,main=False):
     # Overlapping modular bays follow the local tangent on curved terraces.
+    texas=c.id=='cota' and center==5032
     n=max(1,round(length/(20 if main else 17)))
     L=length/n
     for i in range(n):
@@ -146,6 +147,11 @@ def grandstand(c,center,side,length,style,main=False):
         if main and c.id=='sepang':x=max(x,19.5)
         if c.id=='yas-marina' and not main:x+=4.
         w=17.8 if main else 13.5
+        if texas:
+            from texas import STAND,OUT,ALONG
+            q.x=OUT;q.y=ALONG
+            q.base=STAND+q.y*(st-center)
+            x=0;w=19.2
         if style=='low' or c.id in ['jarama','mont-tremblant','brands-hatch']:w=10.3
         if not q.clear(x+w*.5,0,w,L):
             w*=.63
@@ -154,14 +160,24 @@ def grandstand(c,center,side,length,style,main=False):
         b=q.box;p=q.panel
         # Staggered rows, concrete access paths and guard rails.
         col=q.color if i%4!=1 or c.id not in ['istanbul','hockenheim'] else q.accent
-        h=1.45
-        b(x+w*.49,0,-3.6,w,L+.2,9.83,ROCK)
-        b(x,0,.7,.16,L+.18,1.16,WHITE)
+        h=2.6 if texas else 1.45
+        if texas:
+            for xx in [x+.54,x+w*.45,x+w-.66]:
+                for yy in [-.455*L,0,.455*L]:
+                    b(xx,yy,-.9,.19,.18,6.96,METAL,'Steel')
+                    if yy:
+                        q.rod((xx,yy,h-.1),(xx,0,-1),.071,METAL)
+                        q.rod((xx,yy,-1),(xx,0,h-.1),.071,METAL)
+            b(x,0,h-.68,.18,L,1.25,'ae202d')
+            b(x-.1,0,h-.15,.07,L,.09,WHITE)
+        else:
+            b(x+w*.49,0,-3.6,w,L+.2,9.83,ROCK)
+            b(x,0,.7,.16,L+.18,1.16,WHITE)
         decks=2 if style=='double' else 1
         for tier in range(decks):
             dx=x+tier*3.5
             p([(dx,-L/2,h),(dx+.05,-L/2,h-.18),(dx+.05,L/2,h-.18),(dx,L/2,h)],WHITE)
-            slope=.51 if tier else .45
+            slope=.51 if tier else (.443 if texas else .45)
             total=h+w*slope
             p([(dx,-L/2,h),(dx,L/2,h),(dx+w,L/2,total),(dx+w,-L/2,total)],col,'Seats',[(0,0),(.60,0),(.60,1.24),(0,1.24)])
             # Rear rows rise behind each other, preserving real parallax.
@@ -188,6 +204,12 @@ def grandstand(c,center,side,length,style,main=False):
             b(dx+w,0,(total+h-3)/2,.22,L,total-h+3,ROCK)
             b(dx+w*.51,0,h-.14,w,L,.21,'a8aeb2')
             b(dx-.35,0,h+1.04,.10,L,.078,METAL,'Steel')
+            if texas:
+                b(dx+w+.04,0,total+1.28,.082,L,.065,METAL,'Steel')
+                for j in [-.49,-.25,0,.25,.49]:
+                    b(dx+w+.04,L*j,total+.624,.076,.08,1.34,METAL,'Steel')
+                q.rod((dx-.1,-.685,h+1.2),(dx+w,-.685,total+1.2),.039,METAL)
+                q.rod((dx-.1,.685,h+1.2),(dx+w,.685,total+1.2),.039,METAL)
             for j in [-.46,0,.46]:b(dx-.35,L*j,h+.42,.11,.11,1.29,METAL,'Steel')
             if i in (0,n-1):
                 for y in [-L/2,L/2]:
@@ -196,7 +218,7 @@ def grandstand(c,center,side,length,style,main=False):
             h=total+1.7
         if style!='open' and (style!='low' or abs(i-n*.5)<2.8):
             q.canopy(x-2.5,0,h+2.3+(1 if main else 0),w+4.7,L+.42,style)
-        elif i%4==0:
+        elif i%4==0 and not texas:
             b(x+w,0,h+1.7,.099,.099,4.77,METAL,'Steel')
             p([(x+w,0,h+4.04),(x+w,2.29,h+3.92),(x+w,2.29,h+2.57),(x+w,0,h+2.66)],q.accent)
 
@@ -304,7 +326,7 @@ def gantry(c,station,index=0):
         q.box(mid,0,deck+1.74,length+.79,thickness-.12,1.46,'455763','Glass')
         q.box(mid,0,deck+2.54,length+.93,thickness+.32,.26,'b8c4ca','Roof')
         for j in np.arange(-b,a,2.8):q.box(j,-thickness/2,deck+1.7,.1,.1,1.48,WHITE,'Bridge')
-    text=titles.get(c.id,'I N D I A N A P O L I S') if not index else 'S M A R T P L A Y'
+    text=titles.get(c.id,'I N D I A N A P O L I S') if not index else 'S M A R T R A C E'
     size=min(1.17,length*.052)
     for sign in [-1,1]:
         # Text faces oncoming drivers independently in the two directions.

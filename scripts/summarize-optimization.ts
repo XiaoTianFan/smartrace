@@ -126,7 +126,7 @@ export function buildOptimizationSummary(input:unknown){
   for(const r of records){const b=r.search.requestedBudgets,key=`${b.global}/${b.joint}/${b.fine}`;const old=budgetGroups.get(key);if(old)old.cases++;else budgetGroups.set(key,{...b,cases:1});stops.set(r.search.stopReason,(stops.get(r.search.stopReason)??0)+1);}
   const actual={global:total(records.map(r=>r.search.globalEvaluations)),joint:total(records.map(r=>r.search.jointEvaluations)),fine:total(records.map(r=>r.search.fineEvaluations)),validation:total(records.map(r=>r.search.validationEvaluations))};
   return {
-    format:'smartplay-optimization-summary',schemaVersion:1,modelVersion:catalog.modelVersion,optimizerVersion:catalog.optimizerVersion,
+    format:'smartrace-optimization-summary',schemaVersion:1,modelVersion:catalog.modelVersion,optimizerVersion:catalog.optimizerVersion,
     catalogGeneratedAt:catalog.generatedAt,sourceCatalog:'src/data/optimized-setups.json',
     qualification:'Deterministic quasi-static model estimates, not measured racing or GRID telemetry. Improvements compare identical current-model car and track inputs. The bounded search does not establish a globally optimal racing line.',
     coverage:{tracks:tracks.length,stockVehicles:vehicleProfiles.length,directions:directions.length,cases:records.length,validatedCases:records.length},

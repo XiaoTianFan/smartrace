@@ -11,8 +11,8 @@ The published contracts use JSON Schema 2020-12 and retain stable versioned file
 | `track.v1.schema.json` | One complete `TrackDefinition`. |
 | `vehicle.v1.schema.json` | One complete `VehicleProfile`. |
 | `vehicle-configuration.v1.schema.json` | A named complete, bounded physical-parameter snapshot with its base vehicle ID. |
-| `study.v1.schema.json` | The exported preset envelope with `format: "smartplay-study"`, preset metadata, and its `CircuitStudySession`. |
-| `result.v1.schema.json` | `{ "format": "smartplay-lap", "schemaVersion": 1, "result": LapResult }`. The nested result is the exact model output, including samples, setup, corners, sections, diagnostics and assumptions. |
+| `study.v1.schema.json` | The exported preset envelope with `format: "smartrace-study"`, preset metadata, and its `CircuitStudySession`. |
+| `result.v1.schema.json` | `{ "format": "smartrace-lap", "schemaVersion": 1, "result": LapResult }`. The nested result is the exact model output, including samples, setup, corners, sections, diagnostics and assumptions. |
 | `elevation.v1.schema.json` | One self-contained registered `ElevationProfile`, with canonical stations, vertical datum, registration attestation and source objects. |
 | `guides.v1.schema.json` | The raw guide catalog: track ID → `forward` / `reverse` → physical corner ID → `{ entry, apex, exit, gain, sourceIds? }`. |
 
@@ -172,3 +172,7 @@ This visualizes the application's idealized tyre-force budget. It does not estim
 `optimized-setups.v1.schema.json` defines a versioned per-track, per-stock-car, per-direction catalog. Each record carries exact physical input fingerprints, original/global/joint setups and times, a separately labeled historical-model reference, search budgets/counts, and fine-grid plus continuous trajectory acceptance. Fingerprints invalidate cached results when physical track or vehicle data change; model and optimizer versions identify solver/search changes. They are deterministic cache identities, not authentication signatures.
 
 The build automatically runs `scripts/optimize-tracks.ts` for missing or stale combinations. The runtime imports only the generated seeds and metadata, so no long optimization runs in a visitor's browser. The existing study schema already represents the resulting Global values and additive Section adjustments. `LapResult.curvatureMethod` is optional for old archives and distinguishes `trajectory` from `legacy-fitted` results.
+
+## Reading earlier sessions
+
+SmartRace writes new studies, vehicle configurations and elevation profiles under the `smartrace-` prefix. Version 1 files exported before the rename still pass through the same validators. The reader checks existing browser preferences on this origin if a key has no current value. Changes save under the new name and leave the earlier entries intact. Study links still use the original URL structure. A different origin cannot read another site's browser storage.

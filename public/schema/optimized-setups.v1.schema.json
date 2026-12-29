@@ -1,12 +1,12 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://smartrace.xiaotianfanx.com/schema/optimized-setups.v1.schema.json",
-  "title": "Smartplay optimized setup catalog v1",
+  "title": "SmartRace optimized setup catalog v1",
   "description": "Validated per-track, per-vehicle, per-direction line setups with same-model benchmark stages and preserved historical v6 reference. Input fingerprints identify exact immutable simulation inputs; changed inputs require regeneration.",
   "type": "object",
   "properties": {
     "format": {
-      "const": "smartplay-optimized-setups"
+      "const": "smartrace-optimized-setups"
     },
     "schemaVersion": {
       "const": 1

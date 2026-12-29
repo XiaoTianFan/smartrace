@@ -15,7 +15,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const value = useMemo<I18nValue>(() => ({ language, locale: language, setLanguage, t: (source, variables) => translate(language, source, variables) }), [language, setLanguage]);
   useEffect(() => {
     document.documentElement.lang = language;
-    document.title = language === 'zh-CN' ? 'Smartplay · 赛道实验室' : 'Smartplay · Circuit Lab';
+    document.title = language === 'zh-CN' ? 'SmartRace · 赛道实验室' : 'SmartRace · Circuit Lab';
     const description = document.querySelector('meta[name="description"]');
     description?.setAttribute('content', language === 'zh-CN' ? '赛道走线研究：双向驾驶、三维回放、实时遥测与整圈参数优化。' : 'Circuit study with reversible racing lines, 3D driving, synchronized telemetry and whole-lap setup optimization.');
   }, [language]);

@@ -21,7 +21,7 @@ The managed development preview was checked after completing the 102-case catalo
 - Driver-view playback advances to **0:20.571** and automatically focuses the T4 detail panel, while speed, steering and friction update to 265 km/h, 4° left and 33%.
 - Spa's Model / sources drawer shows engine `1.4.1`, current reference **129.830 s**, global result **128.873 s**, joint result **126.732 s**, a **3.056 s** retained gain at 0.5 m and **829 evaluations**. The elevation profile is labeled estimated with a displayed 102.1 m range. `All results CSV` and `All setups JSON` links are present.
 
-Screenshots: `../screenshots/smartplay-v8-spa-map.jpg`, `../screenshots/smartplay-v8-spa-3d.jpg` and `../screenshots/smartplay-v8-spa-results.jpg`.
+Screenshots: `../screenshots/smartrace-v8-spa-map.jpg`, `../screenshots/smartrace-v8-spa-3d.jpg` and `../screenshots/smartrace-v8-spa-results.jpg`.
 
 ## Historical browser verification — v7
 
@@ -34,7 +34,7 @@ The following observations and screenshots document the prior v7 preview. They a
 - Map and 3D driver views show the candidate; playing and pausing advances speed, steering, pedals, friction demand, current corner, and telemetry together.
 - The Model / sources drawer displays the historical reference, corrected reference, global result, joint result, validation spacing, retained gain and evaluation count.
 
-Screenshots: `../screenshots/smartplay-v7-optimized-map.jpg` and `../screenshots/smartplay-v7-search-results.jpg`.
+Screenshots: `../screenshots/smartrace-v7-optimized-map.jpg` and `../screenshots/smartrace-v7-search-results.jpg`.
 
 ## Interpretation
 
