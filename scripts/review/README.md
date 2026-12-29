@@ -1,5 +1,9 @@
 # Inspect replay geometry and materials
 
+For a driver view of the GT or hatch, `CHECK_GLASS=1` renders a second frame with the inner reflection hidden. The check reports the pixel count, mean change, peak channel change and extra triangles before image compression. Use an identical camera pose to compare revisions.
+
+To estimate the download for each reviewed scene, run `TRACE_RESOURCES=1 node scripts/review/check-views.mjs > qa/views.log` after the setup below. Once Vercel has deployed the same revision run `python3 scripts/verify-deployment.py --trace qa/views.log`. The report sums the actual HTTP body sizes for the unique textures, probe, car, track and stock lap requested by the native renderer. It excludes the app shell, fonts, JavaScript, HTTP headers, user-specific edits and any browser cache hits. It estimates a cold scene load independently of any browser timing.
+
 This optional test uses the app's Three.js camera, lighting, instrument and mirror code in a native OpenGL ES 3 context. Run it from the repository root on a supported desktop. The reference machine uses Linux x64, Node 24, ANGLE and the root lockfile. Install the optional renderer separately so its native dependencies never ship on Vercel.
 
 ```sh

@@ -155,11 +155,12 @@ def ring(p,r,t,m,N=48,k=9,axis='x'):
     lathe(p,[(t*sin(TAU*j/k),r+t*cos(TAU*j/k)) for j in range(k+1)],m,N,axis)
 def disk(p,r,h,m,N=24,axis='x'):
     lathe(p,[(-h/2,.00001),(-h/2,r*.95),(-h*.36,r),(h*.36,r),(h/2,r*.95),(h/2,.00001)],m,N,axis)
-def skin(sections,m,N=36,k=5,power=.65):
+def skin(sections,m,N=36,k=5,power=.65,shape=None):
     # Controlled superelliptic cross sections (y, center X, center Z, half width, half height).
     rows=[]
     for y,x,z,w,h in spline(sections,k):
         rows.append([(x+w*sgn(cos(TAU*j/N),power),y,z+h*sgn(sin(TAU*j/N),power)) for j in range(N)])
+    if shape:rows=[[shape(*p) for p in row] for row in rows]
     grid(rows,m,True,True,sections[-1][0]>sections[0][0])
 def ribbon(points,width,m,offset=(0,0,1),k=5):
     path=spline(points,k);rows=[]

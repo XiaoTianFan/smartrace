@@ -36,7 +36,9 @@ export function positionHand(hand:T.Object3D,side:number,steer:number,transfer:b
   const angle=-sign*(halfTurns+exchange)*Math.PI;
   // Follow the curved grip into the exchange. Arcing outwards on the
   // upper side would carry the padded wrist through the driver's sight line.
-  const x=side*((lower?.029:.003)*reach-.019*share),y=-.056*share;
+  // Two opposing thumbs extend almost 59 mm along the grip before the
+  // column scale. Offset each palm by 64 mm where both hands share a side.
+  const x=side*((lower?.029:.003)*reach-.019*share),y=-.064*share;
   hand.position.set(x*Math.cos(angle)-y*Math.sin(angle),x*Math.sin(angle)+y*Math.cos(angle),.045*reach);
   hand.rotation.z=angle;
   hand.updateMatrix();

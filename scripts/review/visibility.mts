@@ -15,7 +15,19 @@ export function visibilityComparison(road:T.Group,car:T.Group){
     });
   });
   car.traverse(obj=>{
-    if(!(obj instanceof T.Mesh)||obj.onBeforeRender===T.Mesh.prototype.onBeforeRender)return;
+    if(!(obj instanceof T.Mesh))return;
+    if(obj.parent?.name.startsWith('rear-')&&!obj.layers.isEnabled(1)){
+      let visible=true;
+      state.push(enabled=>{
+        if(!enabled)visible=obj.visible;
+        obj.visible=enabled?visible:true;
+      });
+    }
+    if(obj.intersectsFrustum!==T.Mesh.prototype.intersectsFrustum){
+      const bounds=obj.intersectsFrustum;
+      state.push(enabled=>{obj.intersectsFrustum=enabled?bounds:T.Mesh.prototype.intersectsFrustum});
+    }
+    if(obj.onBeforeRender===T.Mesh.prototype.onBeforeRender)return;
     if(!['Coachwork','Interior'].includes(obj.parent?.name??''))return;
     const {onBeforeRender,onAfterRender}=obj;
     state.push(enabled=>{

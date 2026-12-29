@@ -48,3 +48,72 @@ test('compressed tyre shells keep axle width, rolling radius and continuous trea
     car.dispose();
   }
 });
+
+test('the fitted suit clears the wheel, gloves and sleeves through a full steering cycle',async()=>{
+  for(const profile of vehicleProfiles){
+    const asset=readFileSync('public/drive/models/'+profile.id+'.glb');
+    const car=await loadVehicle(profile,Uint8Array.from(asset).buffer);
+    try{
+      const suit=car.group.getObjectByName('LapSuit');
+      assert.equal(suit?.parent?.name,'Interior');
+      car.setPose(0,0,0,true);
+      car.group.updateMatrixWorld(true);
+      const point=new Vector3(),upper:Mesh[]=[];
+      let top=-Infinity;
+      suit!.traverse(mesh=>{
+        if(!(mesh instanceof Mesh))return;
+        for(let i=0;i<mesh.geometry.attributes.position.count;i++)
+          top=Math.max(top,mesh.getVertexPosition(i,point).applyMatrix4(mesh.matrixWorld).y);
+      });
+      assert.ok(Number.isFinite(top));
+      car.group.traverse(mesh=>{
+        if(mesh instanceof Mesh&&/^(Sleeve|Hand|Steering|Column)/.test(mesh.parent?.name??''))upper.push(mesh);
+      });
+      assert.ok(upper.length);
+      let bottom=Infinity;
+      // After each half-turn the hands swap grips. Include both the
+      // non-release pose and the complete animation with its finger morphs.
+      for(const release of [false,true])for(let angle=-180;angle<=180;angle+=4){
+        car.setPose(0,angle*Math.PI/180,0,true,release);
+        car.group.updateMatrixWorld(true);
+        for(const mesh of upper){
+          for(let i=0;i<mesh.geometry.attributes.position.count;i++){
+            const y=mesh.getVertexPosition(i,point).applyMatrix4(mesh.matrixWorld).y;
+            bottom=Math.min(bottom,y);
+          }
+        }
+      }
+      console.log('Minimum vertical separation (mm)',profile.id,((bottom-top)*1000).toFixed(1));
+      assert.ok(bottom-top>.01,profile.id+' cockpit overlap');
+      car.setPose(0,0,0,false);
+      assert.equal(suit!.parent!.visible,false);
+    }finally{car.dispose()}
+  }
+});
+
+test('the glass pass shares the original window mesh and stays out of exterior views',async()=>{
+  for(const profile of vehicleProfiles){
+    const bytes=readFileSync('public/drive/models/'+profile.id+'.glb');
+    const car=await loadVehicle(profile,Uint8Array.from(bytes).buffer);
+    try{
+      const outside=car.group.getObjectByName('Exterior-Window');
+      const inside=car.group.getObjectByName('Windscreen');
+      if(profile.id==='aeroFormula'){
+        assert.ok(!inside&&!outside);
+        continue;
+      }
+      assert.ok(outside instanceof Mesh&&inside instanceof Mesh);
+      assert.equal(inside.geometry,outside.geometry);
+      assert.equal(inside.material.depthWrite,false);
+      assert.equal(inside.material.uniforms.cabinReflection.value.name,'glass-'+profile.id);
+      assert.equal(inside.parent?.name,'Interior');
+      for(const driver of [true,false,true]){
+        car.setPose(0,.36,0,driver);
+        car.group.updateMatrixWorld(true);
+        assert.ok(inside.matrixWorld.elements.every((x,i)=>Math.abs(x-outside.matrixWorld.elements[i])<1e-6));
+        assert.equal(inside.parent!.visible,driver);
+        assert.equal(outside.parent!.visible,!driver);
+      }
+    }finally{car.dispose()}
+  }
+});

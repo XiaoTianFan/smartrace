@@ -4,7 +4,9 @@ import {createCanvas,loadImage} from '@napi-rs/canvas';
 import * as T from 'three';
 import fs from 'node:fs';
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
+export const textureFiles=new Set<string>();
 HDRLoader.prototype.load=function(url,refresh){
+ textureFiles.add(url);
  const buf=fs.readFileSync('public'+url);
  const {width,height,data,type}=this.parse(buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength));
  const t=new T.DataTexture(data,width,height,T.RGBAFormat,type);
@@ -42,6 +44,7 @@ const surface=Object.assign(new EventTarget(),{
 });
 let pending=[];
 T.TextureLoader.prototype.load=function(url,refresh){
+  textureFiles.add(url);
   const t=new T.DataTexture();t.flipY=true;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;
   pending.push((async()=>{
     const img=await loadImage(fs.readFileSync('./public'+url));

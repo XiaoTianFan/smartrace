@@ -1,4 +1,4 @@
-import {driverRange} from './cockpitCull';
+import {cockpitBounds,driverRange} from './cockpitCull';
 import {livery,paintCoordinates} from './livery';
 import * as T from 'three';
 import type {VehicleProfile} from '../model';
@@ -6,6 +6,7 @@ import type {CarModel} from './carModel';
 import {disposeGroup,loadModel} from './assets';
 import {knit,rubber,weave} from './detail';
 import {mountMirrors} from './mirrors';
+import {fitWindscreen} from './windscreen';
 import {positionHand} from './driverHands';
 import {mountDisplay} from './wheel';
 
@@ -79,6 +80,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     group.updateMatrixWorld(true);
     const inverse=new T.Matrix4().copy(frame.matrixWorld).invert();
     const proxies=new Set<T.Object3D>();
+    const rearDetail:T.Mesh[]=[];
     const bound=new Set<T.BufferGeometry>(),linked=new Set<T.BufferGeometry>();
     group.traverse(o=>{
       if(o.layers.isEnabled(1)&&o.parent)proxies.add(o.parent);
@@ -89,7 +91,11 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     });
     group.traverse(o=>{
       if(!(o instanceof T.Mesh)||o.layers.isEnabled(1))return;
+      // The rear hubs and tread stay behind the eye even at full head
+      // travel. Only skip the wheel skins if a dedicated caster remains.
+      if(o.parent?.name.startsWith('rear-')&&proxies.has(o.parent))rearDetail.push(o);
       const m:T.MeshStandardMaterial=o.material;
+      if(o.parent?.name==='Interior'||o.parent?.name==='LapSuit')cockpitBounds(o);
       if(!linked.has(o.geometry)&&(o.parent?.name==='Coachwork'||o.parent?.name==='Interior'))
         driverRange(o,driverEye,()=>column.visible);
       const finish=m.name;
@@ -127,6 +133,8 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
         !['Pin','Flash','Chrome','Ceramic','Lamp','Mirror','Ruby','Window'].includes(finish);
       o.receiveShadow=finish!=='Mirror'&&finish!=='Lamp';
     });
+    const glass=exterior.getObjectByName('Exterior-Window');
+    if(glass instanceof T.Mesh)fitWindscreen(glass,frame,interior,baseEye,vehicle.id,refresh);
     const mirrors=mountMirrors(group);
     const lcd=mountDisplay(node('LCD'),wheel,group.getObjectByName('DashLeds'));
     const light=finishes.get('Ruby');
@@ -150,7 +158,10 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
       setPose(road,steer,roll,driver,transfer=true){
         for(const pivot of pivots)pivot.rotation.y=road;
         for(const tire of tires)tire.rotation.x=-roll;
-        exterior.visible=!driver;
+        if(exterior.visible===driver){
+          exterior.visible=!driver;
+          for(const mesh of rearDetail)mesh.visible=!driver;
+        }
         column.visible=interior.visible=driver;
         if(halo)halo.visible=showHalo||!driver;
         wheel.rotation.z=steer;

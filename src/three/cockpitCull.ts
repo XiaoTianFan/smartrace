@@ -1,5 +1,29 @@
 import {BufferAttribute, Vector3, type Mesh, type BufferGeometry} from 'three';
 
+/** A deep footwell often falls just below a landscape shot. Its sphere
+ * extends up to the steering wheel. Test each local box against the six
+ * clip planes, keeping the full box orientation as the car pitches and rolls.
+ * Only for fixed, non-morphing meshes. No per-frame box allocations. */
+export function cockpitBounds(mesh:Mesh){
+  const g=mesh.geometry;
+  if(!g.boundingBox)g.computeBoundingBox();
+  const half=g.boundingBox!.getSize(new Vector3()).multiplyScalar(.5);
+  const center=g.boundingBox!.getCenter(new Vector3()),point=new Vector3();
+  mesh.intersectsFrustum=frustum=>{
+    if(!('planes' in frustum))return frustum.intersectsObject(mesh);
+    const m=mesh.matrixWorld.elements;
+    point.copy(center).applyMatrix4(mesh.matrixWorld);
+    for(const plane of frustum.planes){
+      const {x,y,z}=plane.normal;
+      const radius=half.x*Math.abs(m[0]*x+m[1]*y+m[2]*z)
+        + half.y*Math.abs(m[4]*x+m[5]*y+m[6]*z)
+        + half.z*Math.abs(m[8]*x+m[9]*y+m[10]*z);
+      if(plane.distanceToPoint(point)<-radius-.002)return false;
+    }
+    return true;
+  };
+}
+
 /** Only static body and cabin parts qualify. Bound the driver's rays by
  * the eye and its maximum head travel. If all three vertices are behind
  * every possible near plane then the triangle cannot reach the screen.

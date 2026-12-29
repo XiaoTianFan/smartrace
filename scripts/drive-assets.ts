@@ -13,6 +13,7 @@ export function requireDriveAssets(files:Record<string,string>,
   const required=new Set(materials.map(name=>'/drive/'+name));
   for(const {trackId,vehicleId,direction} of records){
     required.add('/drive/models/'+vehicleId+'.glb');
+    if(vehicleId==='touringRWD'||vehicleId==='momentumFWD')required.add('/drive/glass-'+vehicleId+'.webp');
     required.add('/drive/circuits/'+trackId+'.glb');
     required.add('/drive/light/'+trackId+'.webp');
     required.add('/drive/laps/'+[trackId,vehicleId,direction].join('.')+'.slp');

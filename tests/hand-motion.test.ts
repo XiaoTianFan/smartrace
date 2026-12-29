@@ -99,3 +99,38 @@ test('hands regrip the wheel continuously while the driver sees the complete ste
     car.dispose();
   }
 });
+
+test('opposing thumbs and fingers stay on separate sides of a plane during the transfer',async()=>{
+  const p=new T.Vector3(),axis=new T.Vector3();
+  function support(hand:T.Object3D,sign:number){
+    let far=-Infinity;
+    hand.traverse(mesh=>{
+      if(!(mesh instanceof T.Mesh))return;
+      for(let i=0;i<mesh.geometry.attributes.position.count;i++){
+        mesh.getVertexPosition(i,p).applyMatrix4(mesh.matrixWorld);
+        far=Math.max(far,sign*p.dot(axis));
+      }
+    });
+    return far;
+  }
+  for(const profile of vehicleProfiles){
+    const asset=readFileSync('public/drive/models/'+profile.id+'.glb');
+    const car=await loadVehicle(profile,Uint8Array.from(asset).buffer);
+    try{
+      const left=car.group.getObjectByName('HandL')!,right=car.group.getObjectByName('HandR')!;
+      let closest=Infinity;
+      // The axis joins the centres of the grips. Testing every projected
+      // vertex also bounds the faces between them, including morph targets.
+      for(const sign of [-1,1])for(let angle=82;angle<=151;angle++){
+        car.setPose(0,sign*angle*Math.PI/180,0,true,true);
+        car.group.updateMatrixWorld(true);
+        axis.set(.163,0,.025).applyMatrix4(right.matrixWorld);
+        axis.sub(p.set(-.163,0,.025).applyMatrix4(left.matrixWorld)).normalize();
+        const separation=-support(right,-1)-support(left,1);
+        assert.ok(separation>.006,profile.id+' hands at '+sign*angle+' degrees');
+        closest=Math.min(closest,separation);
+      }
+      console.log('Minimum opposing hand gap (mm)',profile.id,(closest*1000).toFixed(1));
+    }finally{car.dispose()}
+  }
+});

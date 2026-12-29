@@ -214,6 +214,10 @@ class Circuit:
         self.stripe(o,middle,.001,h,'Paint',col,3.1,mask)
         outside=col.copy()
         if name=='red-bull-ring':outside[tooth]=rgb('223968')
+        # Keep the final cross sections available to the offline measurement
+        # report. Nominal layout widths omit pit blending and local clipping.
+        self.away[sign]['bands']=dict(kerb=k,apron=a,paving=t,gravel=g,
+            margin=width-k-a-t-g,crest=h,paint=paint,rim=rim)
         self.stripe(middle,last,h,.002,'Paint',outside,3.1,mask)
         if name=='red-bull-ring' and tooth.any():
             m1=self.coord(middle,h+.004);m2=self.coord(last,.007)

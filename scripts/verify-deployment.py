@@ -1,17 +1,26 @@
 """Verify deployed resources against the checked-out public files over HTTPS.
-Usage: python3 scripts/verify-deployment.py [https://my-site.example]
+Usage: python3 scripts/verify-deployment.py [https://my-site.example] [--trace native.log]
 Requires Python 3.10+ and curl. No credentials or headless browser.
 """
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import urlsplit
-import hashlib, subprocess, sys, re, gzip, json
-root = (sys.argv[1] if len(sys.argv)>1 else 'https://smartrace.xiaotianfanx.com').rstrip('/')
+import argparse, hashlib, subprocess, re, gzip, json
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('root',nargs='?',default='https://smartrace.xiaotianfanx.com')
+parser.add_argument('--trace',type=Path,help='Native review log with TRACE_RESOURCES=1')
+args=parser.parse_args()
+root = args.root.rstrip('/')
 assert urlsplit(root).scheme == 'https'
+wire={}
 def fetch(path, raw=False):
     args = ['curl', '-fsSL', '--retry', '2', '--max-time', '50', '--proto', '=https']
     args += ['-H','Accept-Encoding: gzip'] if raw else ['--compressed']
-    return subprocess.check_output([*args,root+path])
+    # curl reports the HTTP body length before any automatic decompression.
+    result=subprocess.check_output([*args,'--write-out','\n%{size_download}',root+path])
+    data,_,size=result.rpartition(b'\n')
+    wire[path]=int(size)
+    return data
 html=fetch('/').decode()
 assert 'Smartplay' in html
 for name in ('smartplay.svg', 'austin-cockpit.jpg'):
@@ -60,3 +69,12 @@ with ThreadPoolExecutor(max_workers=6) as pool:
         count+=1
         if count%25==0:print('Matched',count,flush=True)
 print(json.dumps({'origin':root,'matched':count,'bytes':total,'entry':entry}))
+if args.trace:
+    records=[json.loads(line[9:]) for line in args.trace.read_text().splitlines() if line.startswith('Requests ')]
+    assert records,'No renderer requests in log'
+    sizes={'/'+file.relative_to('public').as_posix():wire[url] for url,(file,_) in required.items()}
+    for record in records:
+        files=set(record['files'])
+        assert sum(f.endswith('.glb') for f in files)==2 and sum(f.endswith('.slp') for f in files)==1
+        print(json.dumps({'layout':record['track'],'car':record['vehicle'],'files':len(files),
+            'sceneBodyBytes':sum(sizes[f] for f in files)}))

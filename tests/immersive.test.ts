@@ -46,8 +46,20 @@ test('detailed cars retain driver visibility, steering motion and batched geomet
       assert.equal(depth.length,5);
       assert.ok(depth.every(m=>m.layers.mask===2&&m.castShadow&&m.name.startsWith('Shadow-')));
       assert.ok(depth.reduce((n,o)=>n+o.geometry.index!.count/3,0)<12000);
-      assert.equal(ray.intersectObjects(visible,false).length,0,vehicle.id+' blocks center');
+      // The open car has a clear ray. In a closed car it crosses exactly
+      // one transparent pane and must miss every piece of opaque trim.
+      const hits=ray.intersectObjects(visible,false);
+      assert.deepEqual(hits.map(hit=>hit.object.name),
+        vehicle.id==='aeroFormula'?[]:['Windscreen'],vehicle.id+' center sightline');
+      if(hits.length){
+        const pane=hits[0].object as Mesh;
+        assert.ok(!Array.isArray(pane.material));
+        assert.equal(pane.material.transparent,true);
+        assert.equal(pane.material.depthWrite,false);
+      }
       assert.ok(visible.length<96);
+      assert.ok(!visible.some(m=>m.parent?.name.match(/^rear-.*-wheel$/)));
+      assert.equal(depth.filter(m=>m.parent?.name.match(/^rear-.*-wheel$/)).length,2);
       assert.equal(car.group.getObjectByName('Exterior')!.visible,false);
       for(const arm of ['SleeveL','SleeveR']){
         const pose=car.group.getObjectByName(arm)!;
@@ -60,6 +72,10 @@ test('detailed cars retain driver visibility, steering motion and batched geomet
     assert.equal(car.group.getObjectByName('Exterior')?.visible,true);
     assert.equal(car.group.getObjectByName('front-left-steering')?.rotation.y,.23);
     assert.equal(car.group.getObjectByName('rear-right-wheel')?.rotation.x,-45);
+    for(const side of ['left','right']){
+      const skins=car.group.getObjectByName('rear-'+side+'-wheel')!.children.filter(o=>o.layers.test(camera.layers));
+      assert.ok(skins.length>0&&skins.every(s=>s.visible));
+    }
     car.setPaint?.(['#443322','#ee2211','#115522']);
     const shell=car.group.getObjectByName('Coachwork-Lacquer') as Mesh;
     assert.equal((shell.material as any).color.getHexString(),'443322');
@@ -117,6 +133,10 @@ import {sampleLapAtProgress} from '../src/model';
 test('a baseline ghost shares geometry, fades at overlap and follows its own sample',async()=>{
   const vehicle=vehicleProfiles[2],car=await loadVehicle(vehicle,asset('models',vehicle.id));
   const ghost=createGhost(car);
+  for(const side of ['left','right']){
+    const parts=ghost.group.getObjectByName('rear-'+side+'-wheel')!.children;
+    assert.ok(parts.length>0&&parts.every(o=>o.visible&&!o.layers.isEnabled(1)));
+  }
   const lap=simulateLap(tracks[0],vehicle,defaultLineSetup('forward'));
   const a=sampleLapAtProgress(lap,0),b=sampleLapAtProgress(lap,.005);
   car.group.position.set(a.x,a.elevationM,-a.y);

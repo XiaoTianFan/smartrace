@@ -23,7 +23,11 @@ export function createGhost(car:CarModel){
   const material=new T.MeshStandardMaterial({color:0x82cfff,emissive:0x174b70,metalness:.28,roughness:.48,transparent:true,opacity:.45});
   const pivots:T.Object3D[]=[],wheels:T.Object3D[]=[];
   group.traverse(o=>{
-    if(o instanceof T.Mesh){o.material=material;o.castShadow=false;o.receiveShadow=false}
+    if(o instanceof T.Mesh){
+      // A clone taken in driver view inherits the hidden rear wheel skins.
+      if(o.parent?.name.startsWith('rear-'))o.visible=true;
+      o.material=material;o.castShadow=false;o.receiveShadow=false;
+    }
     if(!(o instanceof T.Mesh)){
       if(o.name==='driver-cockpit-insert'||o.name==='cockpit-steering-wheel')o.visible=false;
       if(o.name==='driver-and-exterior-cabin')o.visible=true;

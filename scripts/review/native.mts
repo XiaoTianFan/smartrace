@@ -5,7 +5,7 @@ import { circuitVisibility } from '../../src/three/visibility';
 import { driveCamera } from '../../src/three/camera';
 import * as T from 'three';
 import fs from 'node:fs';
-import {width,height,gl,surface as fake,pending,createCanvas} from './context.mts';
+import {width,height,gl,surface as fake,pending,createCanvas,textureFiles} from './context.mts';
 import {loadVehicle, stockPaint} from '../../src/three/vehicleAsset.ts';
 import {loadCircuit} from '../../src/three/venues.ts';
 import {createTrackScene} from '../../src/three/trackScene.ts';
@@ -39,6 +39,10 @@ const camera=new T.PerspectiveCamera(59,width/height,.075,1200);
 const sun=new T.DirectionalLight('#fff0d7',2.65);
 scene.add(sun,new T.HemisphereLight('#d6e8ff','#b8aba3',1.5),car.group,environment.group);
 const sky=daylight(scene,sun,()=>{});sky.setTrack(track.id);await Promise.all(pending);
+if(process.env.TRACE_RESOURCES){
+ const files=[...textureFiles,replayPath(record),'/drive/circuits/'+track.id+'.glb','/drive/models/'+vehicle.id+'.glb'];
+ console.log('Requests',JSON.stringify({track:track.id,vehicle:vehicle.id,files:files.sort()}));
+}
 const adjust=driveCamera(camera);
 const specs=process.argv.slice(4);
 const lenses = {
@@ -77,6 +81,20 @@ for(const spec of specs){
  compare?.(true);
  const start=performance.now();
  const {data,rear,main}=capture();
+ if(process.env.CHECK_GLASS&&isDriver){
+   const screen=car.group.getObjectByName('Windscreen');
+   if(!screen)throw new Error('The active car has no windscreen');
+   screen.visible=false;
+   const open=capture();
+   screen.visible=true;
+   let changed=0,sum=0,peak=0;
+   for(let j=0;j<data.length;j+=4){
+     const d=Math.max(Math.abs(open.data[j]-data[j]),Math.abs(open.data[j+1]-data[j+1]),Math.abs(open.data[j+2]-data[j+2]));
+     if(d){changed++;sum+=d;peak=Math.max(d,peak)}
+   }
+   console.log('Glass',JSON.stringify({spec,changed,mean:+(sum/changed).toFixed(2),peak,triangles:main-open.main}));
+   if(!changed||peak>48||main-open.main>3000)throw new Error('Check window reflection strength or coverage');
+ }
  if(reference){
    let different=0,worst=0;
    for(let i=0;i<data.length;i++){

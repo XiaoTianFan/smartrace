@@ -55,7 +55,7 @@ def bake_vehicle():
         if part.startswith(('front-','rear-')):group=part.rsplit('-',1)[0]
         elif part.startswith('Sleeve'):group=part
         elif part in ('Gloves','HandL','HandR','Column','Steering','LCD'):group='controls'
-        elif part=='Interior':group='cabin'
+        elif part in ('Interior','LapSuit'):group='cabin'
         else:group='body'
         groups[group].append(obj)
     for group,objects in groups.items():

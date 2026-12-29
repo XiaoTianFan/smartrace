@@ -14,6 +14,7 @@ test('the deploy gate catches missing materials, incomplete GLBs and stray point
   }
   requireDriveAssets(files,catalog.records);
   assert.throws(()=>requireDriveAssets({...files,'/drive/light/cota-gp.webp':''},catalog.records),/light\/cota-gp/);
+  assert.throws(()=>requireDriveAssets({...files,'/drive/glass-touringRWD.webp':''},catalog.records),/glass-touringRWD/);
   for(const suffix of ['.webp','.png','.glb','.slp','.hdr']){
     const id=Object.keys(files).find(path=>path.endsWith(suffix))!;
     const path=files[id];
