@@ -1,3 +1,4 @@
+import {groundLight} from './groundLight';
 import {driveUrl} from '../lib/driveUrl';
 import * as T from 'three';
 import {tracks} from '../data';
@@ -54,19 +55,25 @@ function sceneryMaterial(key:string,texture:(key:string,linear?:boolean)=>T.Text
   switch(key){
     case 'Drive':
       m.map=texture('clean_asphalt');
-      m.normalMap=texture('clean_asphalt_normal',true);m.normalScale.set(.33,.33);
+      m.normalMap=texture('clean_asphalt_normal',true);m.normalScale.set(.43,.43);
       m.aoMap=texture('rubber.png',true);m.aoMap.channel=1;m.aoMap.wrapS=T.ClampToEdgeWrapping;
       // Rubber deposits affect reflected sunlight as well as ambient light.
       // The second UV set follows the dry line, independently of study edits.
-      m.roughness=.78;
+      m.color.setRGB(.74,.87,1.05);
+      m.roughness=.81;
       m.aoMapIntensity=.37;
       m.onBeforeCompile=shader=>{
         shader.fragmentShader=shader.fragmentShader
           .replace('#include <map_fragment>', `#include <map_fragment>
             float deposit = clamp(1.0 - texture2D(aoMap, vAoMapUv).r, 0.0, 0.74);
-            diffuseColor.rgb *= max(0.32, 1.08 - 1.19 * deposit);`)
+            // Keep an irregular aggregate at road scale and a second,
+            // non-aligned variation at the scale of resurfaced patches.
+            vec2 patchUv = mat2(.178,.037,-.037,.178)*vMapUv;
+            float aggregate=clamp((sampledDiffuseColor.g-.063)*6.,-.19,.28);
+            float uneven=clamp((texture2D(map,patchUv).g-.063)*4.2,-.14,.16);
+            diffuseColor.rgb *= max(0.28, 1.05 - 1.26*deposit)*(1.+aggregate+uneven);`)
           .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-            roughnessFactor = max(0.42,roughnessFactor - 0.41*deposit);`);
+            roughnessFactor = clamp(roughnessFactor-.44*deposit+.14*aggregate+.26*uneven,.42,.91);`);
       };
       break;
     case 'Pasture':case 'Ground':
@@ -74,10 +81,18 @@ function sceneryMaterial(key:string,texture:(key:string,linear?:boolean)=>T.Text
     case 'Stones':
       m.map=texture('stadium_limestone_gravel_floor');m.roughness=.96;break;
     case 'Runoff':
-      m.map=texture('asphalt_pit_lane');m.color.setScalar(1.65);break;
+      m.map=texture('asphalt_pit_lane');m.color.setRGB(1.26,1.69,2.24);break;
     case 'Paint':
       m.map=texture('clean_asphalt');m.color.setScalar(10.9);
-      m.normalMap=texture('clean_asphalt_normal',true);m.normalScale.set(.35,.35);m.roughness=.65;break;
+      m.normalMap=texture('clean_asphalt_normal',true);m.normalScale.set(.41,.41);m.roughness=.68;
+      m.onBeforeCompile=shader=>{
+        shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+          // Worn asphalt flecks break up the uniformly colored paint.
+          float chip = 1.-smoothstep(.019,.052,sampledDiffuseColor.g);
+          diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.049,.054,.057),.88*chip);
+        `);
+      };
+      break;
     case 'Concrete':
       m.map=texture('wall');m.color.setScalar(1.6);break;
     case 'Enamel':
@@ -154,6 +169,9 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
       }
       return m;
     }
+    // Imported height profiles can move the ground relative to the
+    // buildings. Only project a baked field onto its authored surface.
+    const sun=correct?undefined:groundLight(track.id,texture);
     const replaced=new Set<T.Material>();
     scene.traverse(o=>{
       if(!(o instanceof T.Mesh))return;
@@ -161,11 +179,12 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
       let mat=materials.get(key);
       if(!mat){
         mat=sceneryMaterial(key,texture,meta.landscape==='desert');
+        if(mat instanceof T.MeshStandardMaterial&&['Drive','Ground','Pasture','Stones','Runoff','Paint'].includes(key))sun?.(mat);
         materials.set(key,mat);
       }
       replaced.add(o.material);o.material=mat;
       if(key==='Drive')o.name='road';
-      o.receiveShadow=!['Glass','Lamp','Wire','Ground'].includes(key);
+      o.receiveShadow=!['Glass','Lamp','Wire'].includes(key);
       o.castShadow=['Facade','Fronds','Bark','Roof','Bridge','Steel','Glass','Tower','Cushion','Concrete','Guard','TyreWall'].includes(key);
       if(o instanceof T.InstancedMesh){
         if(correct){

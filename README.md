@@ -4,9 +4,9 @@
 
 Smartplay is a persistent, bidirectional circuit study app. It combines reconstructed track geometry and elevation, editable racing lines, a deterministic vehicle model, synchronized map/3D playback and distance-aligned pedal traces.
 
-[![Austin from the Formula cockpit](docs/screenshots/replay/austin-cockpit.jpg)](https://smartrace.xiaotianfanx.com/?view=driver&track=cota-gp&car=aeroFormula&at=680)
+[![Austin from the Formula cockpit](public/austin-cockpit.jpg)](https://smartrace.xiaotianfanx.com/?view=driver&track=cota-gp&car=aeroFormula&at=680)
 
-This native Three.js render shows the optimized study at 680 m with the virtual line hidden. The web app adds a minimap, pedal meters, timing and playback controls. Try **3D → Driver** to follow the lap or **Orbit** to inspect the car. Use the sliders button for paint, patterns and camera options. The expand button keeps playback controls with the scene in fullscreen.
+This native Three.js render shows the optimized study at 680 m with the virtual line hidden. The web app adds a minimap, pedal meters, timing and playback controls. Try **3D → Driver** to follow the lap or **Orbit** to inspect the car. Use the sliders button for paint, patterns and camera options. Double-click the road to enter fullscreen. With the 3D view focused, press **F** to toggle fullscreen or **Space** to play and pause.
 
 The repository contains [three editable cars and 17 circuit layouts](models), the [Blender build and review tools](tools/README.md), and versioned [web assets](public/drive). See the [replay guide](docs/drive-3d.md) for track sources, model limits, screenshots and measured preparation times.
 

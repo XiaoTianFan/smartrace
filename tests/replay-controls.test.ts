@@ -50,6 +50,48 @@ test('fullscreen transport and expanded fallback support seeking, restart, speed
   await act(async()=>app.unmount());
 });
 
+test('the focused 3D scene handles shortcuts and temporarily hides idle transport during playback',async t=>{
+  const {doc,scene,node}=mockDocument();
+  t.mock.timers.enable({apis:['setTimeout']});
+  let app!:ReactTestRenderer;
+  const events:boolean[]=[];
+  let plays=0;
+  const props={playing:true,time:40,duration:98,rate:1,onPlay(){plays++},onRestart(){},onRate(){},
+    onScrub(){},onFullscreen(value:boolean){events.push(value)}};
+  await act(async()=>{app=create(createElement(ReplayControls,props),{createNodeMock:()=>node})});
+  let inField=false;
+  Object.assign(doc,{closest(selector:string){
+    if(selector==='.scene-viewport')return scene;
+    if(selector==='.drive-canvas-host')return node;
+    return inField?node:null;
+  }});
+  const key=async(key:string)=>act(async()=>{doc.dispatchEvent(Object.assign(new Event('keydown'),{key}))});
+  await key('f');
+  assert.deepEqual(events,[true]);
+  const idle=()=>app.root.findByProps({className:'drive-transport'}).props['data-idle'];
+  assert.equal(idle(),false);
+  await act(async()=>{t.mock.timers.tick(2650)});
+  assert.equal(idle(),true);
+  await act(async()=>{doc.dispatchEvent(new Event('pointerdown'))});
+  assert.equal(idle(),false);
+  await key(' ');assert.equal(plays,1);
+  inField=true;
+  await key(' ');await key('f');
+  assert.equal(plays,1);
+  assert.equal(doc.fullscreenElement,scene);
+  inField=false;
+  await act(async()=>{doc.dispatchEvent(new Event('dblclick'))});
+  assert.equal(doc.fullscreenElement,null);
+  assert.deepEqual(events,[true,false]);
+  await key('f');
+  await act(async()=>{app.update(createElement(ReplayControls,{...props,playing:false}))});
+  await act(async()=>{t.mock.timers.tick(3100)});
+  assert.equal(idle(),false);
+  await act(async()=>app.unmount());
+  assert.equal(doc.fullscreenElement,null);
+  assert.deepEqual(events,[true,false,true,false]);
+});
+
 test('camera preference links and paint changes are retained independently per car',async()=>{
   const {doc,node}=mockDocument();
   window.location.search='?view=driver';

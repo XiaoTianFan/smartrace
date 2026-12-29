@@ -16,7 +16,7 @@ Each layout opens looking down the start straight. Look in **05 Cameras** for an
 
 ## Reproduce the editable geometry
 
-The reference environment uses Linux, Node 24, Blender 4.3.2, a C++17 compiler with OpenMP, Embree 4 headers and runtime, Liberation Sans Bold Italic, NumPy and SciPy. The system Blender must be able to import both Python packages. On Debian with a matching Blender package, install `blender python3-numpy python3-scipy fonts-liberation libembree-dev g++`. If you use another Blender distribution, supply the Python dependencies in that distribution's Python environment. The bake helper links to the Linux Embree 4 soname.
+The reference environment uses Linux, Node 24, Blender 4.3.2, a C++17 compiler with OpenMP, Embree 4 headers and runtime, libwebp, Liberation Sans Bold Italic, NumPy and SciPy. The system Blender must be able to import both Python packages. On Debian with a matching Blender package, install `blender python3-numpy python3-scipy fonts-liberation libembree-dev libwebp7 g++`. If you use another Blender distribution, supply the Python dependencies in that distribution's Python environment. The bake helper links to the Linux Embree 4 soname.
 
 ```sh
 npm ci
@@ -28,6 +28,7 @@ blender -t 3 -b --python-exit-code 2 -P tools/blender/fronds.py
 blender -t 3 -b --python-exit-code 2 -P tools/blender/safety.py
 python3 tools/circuits/texture_fields.py
 SAVE_BLEND=1 tools/circuits/build.sh
+OPENBLAS_NUM_THREADS=1 blender -t 2 -b --python-exit-code 2 -P tools/circuits/sun.py
 blender -b --python-exit-code 2 -P tools/blender/check_scenes.py
 npm run audit:assets
 npm run audit:clearance
@@ -49,6 +50,8 @@ The [car stage](blender/studio.py) and [track stage](circuits/studio.py) run aft
 [safety.py](blender/safety.py) produces [Safety.blend](../models/scenery/Safety.blend) with three orthographic cameras. Its 4.08 m modules tile along the length of the barriers. [paddock.py](circuits/paddock.py) defines the pit terraces, projecting balconies, gallery roofs and other site-specific details. See [reference photographs](../docs/reference/paddocks.md).
 
 The [lighting profiles](../src/three/lighting.json) use degrees of azimuth east toward south and degrees of elevation above the horizon. They set direct sunlight, sky balance and fog. The Blender stage shares the sun direction, color, power and environment strength. The web renderer snaps the moving shadow in the light's local coordinates. When changing only the lighting of a layout, reopen its clean `qa/<layout>.blend` and rerun [studio.py](circuits/studio.py).
+
+When geometry, sun azimuth or elevation changes, run [sun.py](circuits/sun.py) after saving the edited circuit. Append `-- cota-gp` to the command above to bake just Austin. [sun.cpp](blender/sun.cpp) traces rays toward the sun from the ground in each saved Blender scene, including cutouts in the tree canopy. The build scripts compile this helper via [bake.sh](blender/bake.sh). Keep the resulting [WebP fields](../public/drive/light) and their [coordinates and light directions](../src/three/sunlight.json) together. The production build checks them against the lighting profiles.
 
 The converted texture assets are included. To regenerate the two reflection probes, download the 1K HDR files named in [probes.mjs](circuits/probes.mjs) to `qa/ibl` and run the converter.
 

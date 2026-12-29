@@ -14,6 +14,7 @@ export function requireDriveAssets(files:Record<string,string>,
   for(const {trackId,vehicleId,direction} of records){
     required.add('/drive/models/'+vehicleId+'.glb');
     required.add('/drive/circuits/'+trackId+'.glb');
+    required.add('/drive/light/'+trackId+'.webp');
     required.add('/drive/laps/'+[trackId,vehicleId,direction].join('.')+'.slp');
   }
   const missing=[...required].filter(url=>!files[url]);

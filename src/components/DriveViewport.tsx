@@ -273,7 +273,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
   const steeringDirection = Math.abs(wheel) < .5 ? '·' : t(wheel > 0 ? 'L' : 'R');
   return <div className="drive-viewport" data-camera={cameraMode} data-render-status={status} data-instruments={settings.instruments} data-renderer={rendererKind ?? 'initializing'} data-progress={frame.progress.toFixed(6)}
     aria-label={t(cameraMode === 'orbit'?'Orbit camera':cameraMode === 'driver' ? driverViewName : chaseViewName)}>
-    <div className="drive-canvas-host" ref={canvasHost} tabIndex={cameraMode==='orbit'?0:undefined}
+    <div className="drive-canvas-host" ref={canvasHost} tabIndex={0} aria-keyshortcuts="F Space"
       aria-label={cameraMode==='orbit'?t("Drag or use the arrow keys to rotate the camera"):undefined}/>
     {status==='ready'&&cameraMode==='orbit'&&<div className="orbit-lens">
       <button type="button" aria-label={t("Zoom out")} onClick={()=>inspect(1/1.15)}>−</button>

@@ -14,6 +14,8 @@ def fetch(path, raw=False):
     return subprocess.check_output([*args,root+path])
 html=fetch('/').decode()
 assert 'Smartplay' in html
+for name in ('smartplay.svg', 'austin-cockpit.jpg'):
+    assert '/'+name in html and fetch('/'+name)==Path('public', name).read_bytes(),name
 entry=re.search(r'<script[^>]+src="(/assets/index-[^"]+\.js)"',html)[1]
 code=fetch(entry).decode()
 # Include every statically linked JS or CSS chunk. A stale entry can refer

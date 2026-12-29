@@ -26,6 +26,10 @@ import { useI18n } from './i18n';
 
 // Leave map zoom and pan mounted, but skip its SVG work behind the 3D canvas.
 const SectionRail=memo(CircuitSections);
+// Preserve chart zoom and inspector inputs while the entire workspace is
+// behind fullscreen playback. Resume at the current sample on exit.
+const BehindScene=memo(({children}:{held:boolean;children:React.ReactNode})=>children,
+  (previous,next)=>previous.held&&next.held);
 const RetainedMap=memo(({hidden,...props}:React.ComponentProps<typeof TrackViewport>&{hidden:boolean})=><TrackViewport {...props}/>,
   (prev,next)=>prev.hidden&&next.hidden);
 const DriveViewport=lazy(()=>import('./components/DriveViewport').then(module=>({default:module.DriveViewport})));
@@ -74,6 +78,8 @@ export default function App() {
   const [rate,setRate]=useState(1);
   const [showBaseline,setShowBaseline]=useState(true);
   const [mainView,setMainView]=useState<MainView>(()=>readViewPreference().view);
+  const [fullscreen,setFullscreen]=useState(false);
+  const held=fullscreen&&mainView==='drive';
   const [mapVisited,setMapVisited]=useState(mainView==='map');
   useEffect(()=>{if(mainView==='map')setMapVisited(true)},[mainView]);
   const [drivingCamera,setDrivingCamera]=useState<DrivingCamera>(()=>readViewPreference().camera);
@@ -154,7 +160,7 @@ export default function App() {
   return <div className="smartplay-app">
     {header}
     <main className="workspace">
-      <SectionRail comparison={comparison} selectedId={selected} onSelect={selectSection}/>
+      <BehindScene held={held}><SectionRail comparison={comparison} selectedId={selected} onSelect={selectSection}/></BehindScene>
       <section className="scene-viewport" aria-label={t('Circuit viewing area')} data-view={mainView} aria-busy={pending}>
         {(pending||failed)&&<output className="study-pending" role="status">{t(failed?'Unable to solve this edit. Showing the previous lap.':'Updating lap…')}</output>}
         <ViewModeControls view={mainView} camera={drivingCamera} onView={setMainView} onCamera={setDrivingCamera}/>
@@ -168,13 +174,13 @@ export default function App() {
             </Suspense>
           </DriveErrorBoundary>
         </div>}
-        {mainView==='drive'&&<ReplayControls playing={playing} time={candidateFrame.playbackTimeS} duration={candidateLap.lapTimeS} rate={rate} onPlay={()=>setPlaying(value=>!value)} onRestart={restartPlayback} onRate={setRate} onScrub={seconds=>{setPlaying(false);setPlaybackEpoch(v=>v+1);setElapsed(Math.min(seconds,candidateLap.lapTimeS-.00001))}}/>}
+        {mainView==='drive'&&<ReplayControls onFullscreen={setFullscreen} playing={playing} time={candidateFrame.playbackTimeS} duration={candidateLap.lapTimeS} rate={rate} onPlay={()=>setPlaying(value=>!value)} onRestart={restartPlayback} onRate={setRate} onScrub={seconds=>{setPlaying(false);setPlaybackEpoch(v=>v+1);setElapsed(Math.min(seconds,candidateLap.lapTimeS-.00001))}}/>}
         <SectorTimingOverlay track={track} lap={comparison.candidate} frame={candidateFrame} view={mainView} playing={playing} playbackEpoch={playbackEpoch}/>
         {track.sources.some(source=>source.url.includes('openstreetmap.org'))&&<a className="scene-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{t('© OpenStreetMap contributors')}</a>}
       </section>
-      <TurnInspector comparison={comparison} frame={candidateFrame} selectedId={selected} setup={active.candidate} vehicle={vehicle} guide={guide} onParameter={setParameter} onReset={reset} onSetBaseline={pinBaseline} onResetBaseline={resetBaseline}/>
+      <BehindScene held={held}><TurnInspector comparison={comparison} frame={candidateFrame} selectedId={selected} setup={active.candidate} vehicle={vehicle} guide={guide} onParameter={setParameter} onReset={reset} onSetBaseline={pinBaseline} onResetBaseline={resetBaseline}/></BehindScene>
     </main>
-    <TelemetryDock candidate={comparison.candidate} baseline={comparison.base} frame={candidateFrame} elapsed={candidateFrame.playbackTimeS} playing={playing} rate={rate} showBaseline={showBaseline} selectedId={selected} trackLength={track.lengthM} mode={mainView} lens={mainView==='map'?lens:FULL_LENS} onPlay={()=>setPlaying(value=>!value)} onRestart={restartPlayback} onRate={setRate} onSeek={seek}/>
+    <BehindScene held={held}><TelemetryDock candidate={comparison.candidate} baseline={comparison.base} frame={candidateFrame} elapsed={candidateFrame.playbackTimeS} playing={playing} rate={rate} showBaseline={showBaseline} selectedId={selected} trackLength={track.lengthM} mode={mainView} lens={mainView==='map'?lens:FULL_LENS} onPlay={()=>setPlaying(value=>!value)} onRestart={restartPlayback} onRate={setRate} onSeek={seek}/></BehindScene>
     {notice&&<output className="app-notice" aria-live="polite">{t(notice)}</output>}
     {drawer==='presets'&&<PresetDrawer session={session} tracks={tracks} vehicles={vehicleProfiles} onLoad={loadStudy} onClose={()=>setDrawer(null)}/>}
     {drawer==='model'&&<ModelDrawer track={track} vehicle={vehicle} comparison={comparison} optimization={optimization} onApplyOptimized={applyOptimized} onApplyReference={applyReference} onElevationImport={importElevation} onElevationReset={resetElevation} onClose={()=>setDrawer(null)}/>}
