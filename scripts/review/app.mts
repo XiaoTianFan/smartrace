@@ -17,7 +17,8 @@ import {lineSamples} from '../../src/model/lineSeries.ts';
 test('study link, seek, transport, edit, baseline comparison and camera survive one mounted session',async()=>{
   const workers:Thread[]=[];
   Object.assign(globalThis,{Worker:class extends Thread{constructor(){super();workers.push(this)}}});
-  window.location.search='?view=driver&track=cota-gp&car=aeroFormula&at=680';
+  window.location.search='?view=driver&track=cota-gp&car=aeroFormula&at=680&lens=42';
+  Object.assign(globalThis,{location:window.location});
   let component:ReactTestRenderer|undefined;
   const find=(name:string)=>component!.root.findByProps({className:name});
   const viewport=()=>find('drive-viewport');
@@ -27,7 +28,8 @@ test('study link, seek, transport, edit, baseline comparison and camera survive 
   try{
     await act(async()=>{
       const app=createElement(I18nProvider,null,createElement(Suspense,{fallback:'starting'},createElement(App)));
-      component=create(app,{createNodeMock:()=>host});
+      component=create(app,{createNodeMock:el=>(el.props as {className?:string}).className==='drive-transport'
+        ?{getBoundingClientRect:()=>({height:48})}:host});
     });
     for(let i=0;i<600;i++){
       if(component!.root.findAllByProps({'data-render-status':'ready'}).length)break;
@@ -52,7 +54,19 @@ test('study link, seek, transport, edit, baseline comparison and camera survive 
     }
     assertCompactLap();
     console.log('Study entry',entry);
+    const toggleOptions=async()=>act(async()=>{find('options-toggle').props.onClick()});
+    const lens=()=>find('lens-range').findByType('input');
+    await toggleOptions();
+    assert.equal(lens().props.value,42);
+    await setInput(lens(),59);await flush();
+    assert.notEqual(signature(),entry);
+    await setInput(lens(),42);await flush();
+    assert.equal(lens().props.value,42);
+    assert.equal(viewport().props['data-progress'],(680/track.lengthM).toFixed(6));
+    await toggleOptions();
     await press('Fullscreen');assert.equal(doc.fullscreenElement,scene);
+    await flush();
+    assert.notEqual(signature(),entry);
     const at=viewport().props['data-progress'];
     await press('Onboard camera');await flush();
     assert.equal(viewport().props['data-camera'],'onboard');

@@ -29,6 +29,7 @@ export function attachContact(scene:Group){
     pivots.set(car.halfTrack,car.halfBase,Math.cos(roadWheelRad),Math.sin(roadWheelRad));
   });
   return (mat:MeshStandardMaterial)=>{
+    mat.userData.underbody={atlas,worldToCar,pivots};
     const key=mat.customProgramCacheKey(),prior=mat.onBeforeCompile.bind(mat);
     mat.customProgramCacheKey=()=>key+'-underbody';
     mat.onBeforeCompile=(program,renderer)=>{

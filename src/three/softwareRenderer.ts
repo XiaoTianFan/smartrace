@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import {canPhotograph} from './photograph';
 import { SVGRenderer } from 'three/addons/renderers/SVGRenderer.js';
 
-/** One scene/camera contract for GPU rendering and Three's official CPU vector renderer. */
+/** Shared scene and camera, including the optional software paths. */
 export interface DriveRenderer {
-  kind: 'webgl' | 'svg';
+  kind: 'webgl' | 'canvas' | 'svg';
+  ready?:Promise<boolean>;
+  pending?:()=>boolean;
   photo?:THREE.WebGLRenderer;
   domElement: HTMLCanvasElement | SVGElement;
   setSize: (width: number, height: number) => void;
@@ -12,7 +14,8 @@ export interface DriveRenderer {
   dispose: () => void;
 }
 
-export function createDriveRenderer(): DriveRenderer {
+export function createDriveRenderer(vectorOnly=false,wake?:()=>void): DriveRenderer {
+  if(vectorOnly)return vectorRenderer();
   try {
     const canvas = document.createElement('canvas');
     const attributes: WebGLContextAttributes = { antialias: true, alpha: false, powerPreference: 'high-performance' };
@@ -48,6 +51,32 @@ export function createDriveRenderer(): DriveRenderer {
       dispose: () => { renderer.dispose(); renderer.forceContextLoss(); },
     };
   } catch {
+    // Do not download the software rasterizer on the WebGL path. A blocked
+    // WebAssembly fetch or a 2D context failure can still use SVG.
+    if(typeof WebAssembly!=='undefined'&&typeof WebAssembly.instantiate==='function'){
+      const canvas=document.createElement('canvas');
+      if(canvas.getContext('2d',{alpha:false})){
+        let active=true,width=1,height=1;
+        let engine:Pick<DriveRenderer,'render'|'setSize'|'dispose'|'pending'>|undefined;
+        const ready=import('./portableRenderer').then(m=>m.portableRenderer(canvas,wake)).then(renderer=>{
+          if(!active){renderer.dispose();return false}
+          engine=renderer;engine.setSize(width,height);
+          return true;
+        }).catch(()=>false);
+        return {
+          kind:'canvas',domElement:canvas,ready,
+          pending:()=>!!engine?.pending?.(),
+          setSize(w,h){width=w;height=h;engine?.setSize(w,h)},
+          render(...args){engine?.render(...args)},
+          dispose(){active=false;engine?.dispose();engine=undefined;canvas.width=canvas.height=1}
+        };
+      }
+    }
+    return vectorRenderer();
+  }
+}
+
+function vectorRenderer():DriveRenderer {
     const renderer = new SVGRenderer();
     renderer.setPrecision(2);
     renderer.setQuality('high');
@@ -58,7 +87,6 @@ export function createDriveRenderer(): DriveRenderer {
       render: (scene, camera) => renderer.render(scene, camera),
       dispose: () => { renderer.clear(); renderer.domElement.replaceChildren(); },
     };
-  }
 }
 
 const trackOrder: Record<string, number> = {

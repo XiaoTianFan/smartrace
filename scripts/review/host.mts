@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {act} from 'react';
 import fs from 'node:fs';
+import {Worker as NodeWorker} from 'node:worker_threads';
+import {pathToFileURL} from 'node:url';
 
 // Match the release renderer for prop inspection. React's development-only
 // performance timeline recursively reads all enumerable getters when two
@@ -12,14 +14,44 @@ import fs from 'node:fs';
 // before react-test-renderer loads lets us test actual view access.
 Reflect.deleteProperty(console,'timeStamp');
 
+const software=process.env.SOFTWARE==='1';
+let rendering:Promise<void>|undefined;
+if(software&&process.env.RASTER_WORKER){
+  const workerData=pathToFileURL(process.env.RASTER_WORKER).href;
+  Object.assign(globalThis,{Worker:class{
+    thread=new NodeWorker(new URL('../../tests/worker-host.mjs',import.meta.url),{workerData});
+    onmessage?:(e:{data:unknown})=>void;
+    private complete?:()=>void;
+    private fail?:(e:unknown)=>void;
+    constructor(){
+      this.thread.on('error',error=>{console.error(error);this.fail?.(error)});
+      this.thread.on('message',data=>{this.onmessage?.({data});this.complete?.();rendering=undefined});
+    }
+    postMessage(data:unknown,transfer:ArrayBuffer[]=[]){
+      if(!(data instanceof WebAssembly.Module)){
+        assert.equal(rendering,undefined,'extra frame in flight');
+        rendering=new Promise<void>((resolve,reject)=>{this.complete=resolve;this.fail=reject});
+      }
+      this.thread.postMessage(data,transfer);
+    }
+    terminate(){void this.thread.terminate()}
+  }});
+}
+export const display=software?createCanvas(width,height):null;
+const target=new EventTarget();
+if(display)Object.assign(display,{
+  remove(){},setAttribute:surface.setAttribute,getAttribute:surface.getAttribute,
+  addEventListener:target.addEventListener.bind(target),removeEventListener:target.removeEventListener.bind(target)
+});
+if(software)surface.getContext=()=>null;
 const host=Object.assign(new EventTarget(),{
   style:{},clientWidth:width,clientHeight:height,closest(){return scene},
-  appendChild(view:unknown){assert.equal(view,surface)},
+  appendChild(view:unknown){assert.equal(view,display??surface)},
   getBoundingClientRect:()=>({width,height}),focus(){},contains(){return false},
   setPointerCapture(){}
 });
 const queue=new Map<number,FrameRequestCallback>();
-let serial=0,canvasCreated=false;
+let serial=0,canvasCreated=false,displayCreated=false;
 const storage=new Map();
 const reads:string[]=[];
 const doc=Object.assign(new EventTarget(),{
@@ -28,6 +60,7 @@ const doc=Object.assign(new EventTarget(),{
   async exitFullscreen(){this.fullscreenElement=null;this.dispatchEvent(new Event('fullscreenchange'))},
   createElement(k:string){
     if(k==='canvas'&&!canvasCreated){canvasCreated=true;return surface}
+    if(display&&!displayCreated&&k==='canvas'){displayCreated=true;return display}
     return createCanvas(1,1)
   },
   createElementNS(){return surface}
@@ -40,7 +73,12 @@ Object.assign(globalThis,{
   ResizeObserver:class{observe(){}disconnect(){}},
   requestAnimationFrame(fn:FrameRequestCallback){queue.set(++serial,fn);return serial},
   cancelAnimationFrame(i:number){queue.delete(i)},
-  fetch:async (url:string)=>{
+  fetch:async (url:string|URL)=>{
+    if(url instanceof URL){
+      assert.ok(software);
+      assert.equal(url.href,new URL('../../src/three/portable.wasm',import.meta.url).href);
+      return new Response(fs.readFileSync(url));
+    }
     reads.push(url);
     assert.ok(/^\/drive\/[a-zA-Z0-9._\/-]+$/.test(url)&&!url.includes('..'));
     return new Response(fs.readFileSync('public'+url))
@@ -53,6 +91,16 @@ Object.defineProperty(globalThis,'localStorage',{value:{
 },configurable:true});
 
 function signature() {
+  if(display){
+    const {data}=display.getContext('2d').getImageData(0,0,display.width,display.height);
+    // Canvas starts at the top-left, GL at the bottom-left. The top
+    // strip of the GT driver camera contains almost entirely roof lining.
+    // Sample the full field, including every quadrant and all channels.
+    const codes=new Set<number>();
+    for(let i=0;i<data.length;i+=17)codes.add(data[i]);
+    assert.ok(codes.size>96,'software frame has insufficient contrast');
+    return createHash('sha256').update(data).digest('hex').slice(0,16);
+  }
   const pixels=new Uint8Array(width*height*4);
   gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
   assert.equal(gl.getError(),0);
@@ -62,8 +110,11 @@ function signature() {
 async function flush(){
   await act(async()=>{
     await Promise.all(pending);
-    const list=[...queue.values()];queue.clear();
-    for(const draw of list)draw(performance.now()+100);
+    do{
+      const list=[...queue.values()];queue.clear();
+      for(const draw of list)draw(performance.now()+100);
+      if(rendering)await rendering;
+    }while(software&&queue.size);
   });
 }
 

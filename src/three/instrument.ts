@@ -1,5 +1,8 @@
 import * as T from 'three';
 
+/** Physical screen dimensions relative to the LCD anchor, in metres. */
+export const panel={width:.14,height:.085,z:.0013} as const;
+
 // One immutable glyph sheet per cockpit. The LCD takes a four-float vector
 // per update, including arbitrary jumps while seeking. LEDs are independent.
 export function mountLCD(lcd:T.Object3D){
@@ -25,8 +28,9 @@ export function mountLCD(lcd:T.Object3D){
       .replace('#include <map_pars_fragment>','#include <map_pars_fragment>\n'+lcdSource)
       .replace('#include <map_fragment>',lcdFragment);
   };
-  const screen=new T.Mesh(new T.PlaneGeometry(.14,.085),mat);
-  screen.name='lap-display';screen.position.z=.0013;
+  const screen=new T.Mesh(new T.PlaneGeometry(panel.width,panel.height),mat);
+  screen.userData.values=display;
+  screen.name='lap-display';screen.position.z=panel.z;
   lcd.add(screen);
   return display;
 }

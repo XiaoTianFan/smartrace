@@ -12,6 +12,8 @@ Choose **3D**, then **Driver**, **Onboard**, **Chase** or **Orbit**. In Orbit, d
 
 Use the expand button, double-click the road, or focus the 3D view and press **F** to toggle fullscreen. **Space** starts and pauses playback when the 3D view has focus. In fullscreen, the timeline fades after 2.6 seconds of inactivity while playing. Move the pointer, tap the view or use the keyboard to bring it back. The same expand button or **Escape** returns to the studio. Where native fullscreen is unavailable the view expands within the page.
 
+In fullscreen, the driver camera fits the road and instruments above the playback controls. The rest of the cockpit fills the area behind the controls and becomes visible when they fade. The field of view stays steady as the controls reappear.
+
 With camera motion enabled, the driver looks about half a second along the solved line, with a preview distance of 7 to 42 m. Grade and bank are measured relative to the current car pose. The lens and head position also respond to modeled speed, acceleration and steering. Seeking uses the same calculations as uninterrupted playback. Disable motion or enable system reduced motion for a fixed eye point.
 
 The Formula car has a rotating wheel display. The GT and cup hatch have fixed instrument clusters and separate steering controls. Green LEDs indicate throttle and orange-red LEDs indicate braking. The screen reports modeled speed, steering and both pedals. The simulator does not supply a gearbox or engine-speed channel. Each car has six starting color schemes and three editable paint channels. Choose Sweep, Twin stripes or Two-tone. The two additional patterns use coordinates fixed to the bodywork and preserve the original sculpted trim. The three finishes control the gloss of the clear coat and wear along the sills. **Satin** softens reflections. **Race-worn** adds scuffs and deposits, including a light film on the outside of the glass. The same wear remains in place throughout the lap. The browser remembers colours, pattern and finish separately for each vehicle. **Reset camera** leaves all three alone. **Factory colors** restores the selected car's original livery.
@@ -31,6 +33,16 @@ The four hubs now follow the rendered road separately. A short history of simula
 Use **View and livery → Compare body dimensions** to open [Vehicle studio](https://smartrace.xiaotianfanx.com/studio/). Compare two generations at a common physical scale, then choose **Open replay** for the corresponding on-track view. [Measurements](reference/coachwork.md) include tyre and glass heights and the dimensions of the reference cars.
 
 In **Onboard**, open **View and livery**. **Wide** shows the wheel, mirrors and road. **Track focus** keeps the camera at its mounting point and narrows the view around the approaching corner. The choice is saved per car. [Try it at Austin Turn 19](https://smartrace.xiaotianfanx.com/?view=onboard&track=cota-gp&car=aeroFormula&at=4900&framing=track). Link to either framing with `framing=wide` or `framing=track` and a car ID.
+
+### Set the driver lens
+
+Open **View and livery** in Driver and move **Lens** toward 42° for a closer look at the hands, displays and pedal bars. The default 59° shows more of the road and mirrors. At 73° you see the widest view. The camera tilts down slightly at tighter settings so the rotating Formula display stays in frame. The tilt follows the turn with motion enabled. The eye point stays attached to the seat. Speed can add up to 3.5° to the chosen angle and tall windows widen the view to keep both grips visible.
+
+| [Austin · Formula](https://smartrace.xiaotianfanx.com/?view=driver&track=cota-gp&car=aeroFormula&at=680&lens=42) | [Spa · GT](https://smartrace.xiaotianfanx.com/?view=driver&track=spa-francorchamps-gp&car=touringRWD&at=914&lens=42) | [Yas Marina · Cup](https://smartrace.xiaotianfanx.com/?view=driver&track=yas-marina-gp&car=momentumFWD&at=3700&lens=42) |
+| --- | --- | --- |
+| ![Rotating display and pedal bars at Austin](screenshots/replay/formula-lens42.jpg) | ![Braking uphill at Spa](screenshots/replay/gt-lens42.jpg) | ![Fixed instrument cluster through the wheel at Yas Marina](screenshots/replay/cup-lens42.jpg) |
+
+For a link that opens with a particular driver lens, add `&lens=42` through `&lens=73` in whole degrees. Omit this parameter to keep the viewer's own setting. The [camera check](reference/verification.md#on-track-checks) measures the panel edges even as the car pitches and rolls. At large steering angles a sleeve or rim can briefly block a readout. Leave **Telemetry overlay** on to see those same values in the overlay.
 
 ## Photograph a replay
 
@@ -76,7 +88,7 @@ The [kerb profiles](../tools/README.md#kerb-profiles) vary across the lap. Of 1,
 
 ## Runtime
 
-The Vite production build needs Node and the root lockfile. No Blender, native geometry tools, database or third-party asset requests are required on Vercel. Content hashes in the output paths let unchanged cars, layouts, replays, probes and textures stay cached across deployments. The app requests the selected car and circuit only in the 3D view. It can render a simplified SVG scene without WebGL 2.
+The Vite production build needs Node and the root lockfile. No Blender, native geometry tools, database or third-party asset requests are required on Vercel. Content hashes in the output paths let unchanged cars, layouts, replays, probes and textures stay cached across deployments. The app requests the selected car and circuit only in the 3D view. When WebGL 2 is unavailable the [software renderer](../tools/portable/README.md) can draw the same cars and circuit on Canvas 2D. The browser loads its WebAssembly module, drawing code and render worker only on demand. One frame can be in flight. A seek replaces a pending view and the next frame uses the latest pose. This path uses simpler lighting and can be slower. If the software module cannot run, a small SVG scene is still available.
 
 * The circuit GLBs occupy 53,753,448 bytes across the full catalogue, down from 54,499,964 before the kerb update. [Local reflections](../src/three/reflections.ts) use one additional map for the selected layout. The median map is 196,500 bytes. The 17 maps contain 10,464 locations altogether. Two horizon samples follow the car. The upper reflections use the [same panorama](../src/three/horizon.ts), direction of sunlight and cloud cover as the sky in the camera view. The maps approximate the surrounding buildings and road. They do not reflect moving cars. The sky remains available while the local map downloads. No extra camera pass is needed.
 * The [offline tools](../tools/README.md) construct editable Blender files, bake contact shading, export glTF and compress geometry using Meshopt. The browser binds named wheel, sleeve, hand, steering and body nodes. Paired hands and wheels can share geometry while keeping their own animation controls. A shared rear-facing camera feeds the mirrors.
@@ -98,6 +110,7 @@ The Vite production build needs Node and the root lockfile. No Blender, native g
 * A bounded cache reuses identical studies without changing the optimizer or exporting shared editable setup state.
 * On a 3D entry the renderer starts loading while React prepares the study. Resource hints name the selected car, circuit, light probe, sky and road surface. Map-only sessions skip these downloads.
 * The production build [packs regularly spaced coordinates](../scripts/pack-catalog.ts) into columns of integer differences. Each layout goes through an exact round trip with the [runtime decoder](../src/lib/trackWire.ts). A layout that fails the equality check ships in the original format. In one Vite build these catalog chunks fell from 440.49 kB to 121.85 kB gzipped, including the decoder. The downloadable source datasets are unchanged.
+* The [build](../vite.config.ts) splits Three.js into core, WebGL and loaders. Only the 3D view requests them. Rebuilding with the previous camera code changed the view module but left all three library files identical, totalling 707,079 bytes before compression. They can stay in the browser cache across such updates. A cold visit still downloads these files when opening 3D.
 
 ## Surface and light sources
 
@@ -121,7 +134,7 @@ The [suit clearance test](../tests/blender-car.test.ts) checks the exported vert
 
 [Triangle-level clearance](reference/interior.json) covers 3,861 poses in the three compressed models, including alternate grip states. Between −450° and +450° the [offline audit](../tools/blender/clearance.ts) found zero triangle crossings for the tested pairs at one-degree intervals. It checks moving controls and sleeves against the cabin, opposing arms against one another and sleeves against the wheel. Palm contact with the grips is intentional. The results are discrete checks of this particular rig. They do not measure comfort or certify a physical safety margin.
 
-The [visibility comparison](reference/visibility.json) used 85 native 512 × 288 images across all 17 layouts. With the same shadows and guides, drawing the visible ranges produced identical RGBA output to drawing complete meshes. The main camera, shadow and mirror passes submitted 38,289,439 triangles in total, down from 57,322,191 (33.2%). The 34 driver views alone dropped from 24,911,900 to 14,686,788 (41.0%). The counts compare the same set of cameras and shading. They measure submitted geometry, separate from frame rate or loading time. [Repeat the check](../scripts/review).
+The [visibility comparison](reference/visibility.json) used 85 native 512 × 288 images across all 17 layouts. With the same shadows and guides, drawing the visible ranges produced identical RGBA output to drawing complete meshes. The main camera, shadow and mirror passes submitted 38,624,591 triangles in total, down from 57,630,749 (33.0%). The 34 driver views alone dropped from 25,069,770 to 14,871,252 (40.7%). The counts compare the same set of cameras and shading. They measure submitted geometry, separate from frame rate or loading time. [Repeat the check](../scripts/review).
 
 Run `npm test`, `npm run audit:assets` and [`npm run benchmark:replay`](../scripts/benchmark-replay.mjs). This benchmark measures local lap preparation. Network latency, DOM layout, WebGL, shaders and presentation are outside the measurement.
 
@@ -131,11 +144,11 @@ These are the medians of 5 trials with Node 24.22.3 on Linux, pinned to one logi
 
 | Layout and profile | Original pair | First solve | Stock with plots | Pair / stock | First / stock | In memory |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Indianapolis Sport Historic · Formula | 10,839.94 ms | 7,851.68 ms | 103.71 ms | 104.5× | 75.7× | 0.845 ms |
-| Austin · GT | 24,478.48 ms | 20,323.28 ms | 184.57 ms | 132.6× | 110.1× | 0.612 ms |
-| Spa, reverse · Formula | 17,207.91 ms | 14,149.09 ms | 108.45 ms | 158.7× | 130.5× | 0.445 ms |
-| Yas Marina · Hatch | 15,265.03 ms | 12,421.17 ms | 53.05 ms | 287.7× | 234.1× | 0.252 ms |
+| Indianapolis Sport Historic · Formula | 2,914.12 ms | 2,122.15 ms | 27.41 ms | 106.3× | 77.4× | 0.155 ms |
+| Austin · GT | 4,017.11 ms | 3,221.48 ms | 25.56 ms | 157.1× | 126.0× | 0.151 ms |
+| Spa, reverse · Formula | 4,908.56 ms | 3,707.72 ms | 23.62 ms | 207.8× | 157.0× | 0.238 ms |
+| Yas Marina · Hatch | 3,629.15 ms | 2,950.38 ms | 24.27 ms | 149.5× | 121.6× | 0.093 ms |
 
-The median of the four speedup ratios was 145.65× against two solves and 120.30× against the first solve alone. Results depend on CPU load, runtime warmup, layout and vehicle. This does not establish a 100× improvement across the website. Edited configurations still use the live model.
+The median of the four speedup ratios was 153.30× against two solves and 123.80× against the first solve alone. Results depend on CPU load, runtime warmup, layout and vehicle. This does not establish a 100× improvement across the website. Edited configurations still use the live model.
 
-Run `python3 scripts/verify-deployment.py` from the repository root to check the public build, 3D chunk and every published asset against the checked-out files. Run it after Vercel has finished deploying that revision.
+After building locally, run `python3 scripts/verify-deployment.py --dist dist` from the repository root to check the public build, 3D chunk and every published asset against the checked-out files. Run it after Vercel has finished deploying that revision.

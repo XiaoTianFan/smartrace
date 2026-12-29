@@ -2,11 +2,12 @@ import {useEffect, useEffectEvent, useLayoutEffect, useRef, useState} from 'reac
 import {useI18n} from '../i18n';
 import {Icon, formatTime} from './Icons';
 
-type Props = {playing:boolean; time:number; duration:number; rate:number; onPlay:()=>void; onRestart:()=>void; onRate:(rate:number)=>void; onScrub:(seconds:number)=>void; onFullscreen?:(expanded:boolean)=>void};
+type Props = {playing:boolean; time:number; duration:number; rate:number; onPlay:()=>void; onRestart:()=>void; onRate:(rate:number)=>void; onScrub:(seconds:number)=>void; onFullscreen?:(expanded:boolean,transportHeight:number)=>void};
 
 export function ReplayControls(props:Props) {
   const {t}=useI18n();
   const button=useRef<HTMLButtonElement>(null);
+  const transport=useRef<HTMLDivElement>(null);
   const [expanded,setExpanded]=useState(false);
   const [fallback,setFallback]=useState(false);
   const [idle,setIdle]=useState(false);
@@ -14,8 +15,19 @@ export function ReplayControls(props:Props) {
   const {onFullscreen}=props;
   useLayoutEffect(()=>{
     if(!full)return;
-    onFullscreen?.(true);
-    return ()=>onFullscreen?.(false);
+    const bar=transport.current!;
+    let last=0;
+    // The bar includes the safe-area inset. Transforms used when it
+    // fades out do not change the measured height or the optics.
+    const measure=()=>{
+      const height=bar?.getBoundingClientRect?.().height||48;
+      if(height!==last)onFullscreen?.(true,height);
+      last=height;
+    };
+    measure();
+    const observer=typeof ResizeObserver==='undefined'?null:new ResizeObserver(measure);
+    if(bar)observer?.observe(bar,{box:'border-box'});
+    return ()=>{observer?.disconnect();onFullscreen?.(false,0)};
   },[full,onFullscreen]);
 
   const shortcut=useEffectEvent((e:KeyboardEvent)=>{
@@ -100,7 +112,7 @@ export function ReplayControls(props:Props) {
         <path d={full?'M9 3V9H3 M15 3V9H21 M9 21V15H3 M15 21V15H21':'M3 9V3H9 M15 3H21V9 M3 15V21H9 M15 21H21V15'}/>
       </svg>
     </button>
-    {full&&<div className="drive-transport" data-idle={idle&&props.playing}>
+    {full&&<div ref={transport} className="drive-transport" data-idle={idle&&props.playing}>
       <button type="button" onClick={props.onPlay} aria-label={t(props.playing?'Pause playback':'Play lap')}><Icon name={props.playing?'pause':'play'}/></button>
       <button type="button" onClick={props.onRestart} aria-label={t("Restart lap")}><Icon name="reset"/></button>
       <output>{formatTime(props.time,2)}</output>

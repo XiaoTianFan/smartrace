@@ -31,6 +31,16 @@ For `native.mts`, the last arguments are stations in metres in the selected dire
 
 Set `GUIDES=1` for racing lines, `HALO=0` to remove the middle post, `STILL=1` to disable camera motion or `FOV=63` for a different driver lens. Override colors with `PAINT='#152b48,#ef3820,#f7fcfa'`. `SSAA=2` outputs half-size renders after supersampling. For culling comparisons, repeat a run with `DISABLE_TILES=1` and a second `STAMP`. The compared files should have the same pixels.
 
+To reproduce the fullscreen phone framing from the [display check](../../docs/reference/displays.json), run the following. This draws the entire camera image, including the extra area behind the 69 px playback bar. The HTML controls themselves are separate from the WebGL pass.
+
+```sh
+W=844 H=390 FOV=59 TRANSPORT_PX=69 REVERSE=1 CHECK_VISIBILITY=1 STAMP=phone node --import tsx scripts/review/native.mts cota-gp aeroFormula 1720 1730
+```
+
+## Canvas 2D
+
+The [software checks](../../tools/portable/README.md) use this host with `SOFTWARE=1`. Set `RASTER_WORKER` to the path of the built portable worker to compare the asynchronous and direct paths. Set `SAVE_FRAMES=1` to inspect the generated canvas images.
+
 ## Material checks
 
 `CHECK_CONTACT=1` renders each exterior view twice and reports how the [road projection](../../src/three/roadContact.ts) changed the image. It fails if the projection adds draws, increases triangle count, brightens any channel by more than one code value or has no effect. At the first position it also compares the first image with a repeat after the environment map has been filtered. This avoids comparing counters that Three.js resets inside its initial reflection pass.

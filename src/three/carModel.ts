@@ -14,6 +14,7 @@ export interface CarModel {
   /** Driver camera and look-at point in the car's local coordinates. */
   driverEye: THREE.Vector3;
   driverLook: THREE.Vector3;
+  displayOnWheel?: boolean;
   onboard?: ReturnType<typeof import('./onboard').onboardMount>;
   /** Positive angles steer left; positive roll is forward distance / tire radius. */
   setPose(roadWheelRad: number, steeringWheelRad: number, wheelRotationRad: number, driverView: boolean, transfer?: boolean, onboard?:boolean): void;

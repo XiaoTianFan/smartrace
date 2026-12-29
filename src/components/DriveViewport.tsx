@@ -1,7 +1,7 @@
 import { attachInspection, inspectionView, inspectionAngle, startingInspection, zoomView } from '../three/inspection';
 import type { DrivingCamera } from './ViewModeControls';
 import { circuitVisibility } from '../three/visibility';
-import { driveCamera } from '../three/camera';
+import { driveCamera, frameViewport } from '../three/camera';
 import {DriveOptions,loadViewSettings} from './DriveOptions';
 import {loadVehicle,stockPaint} from '../three/vehicleAsset';
 import {createGhost} from '../three/ghost';
@@ -32,6 +32,7 @@ interface Props {
   frame: LapFrame;
   vehicle: VehicleProfile;
   cameraMode: DriveCameraMode;
+  transportHeight?: number;
   playing: boolean;
   onMapView?: () => void;
   onPause?: () => void;
@@ -65,7 +66,7 @@ const chaseViewName = 'Car-following chase perspective';
 
 /** The existing lap clock owns animation. Every frame, including a paused seek,
  * places the car and its rigidly attached camera from that exact sample. */
-export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVisibility,track, lap, frame, vehicle, cameraMode, playing, onPause, onMapView }: Props) {
+export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVisibility,track, lap, frame, vehicle, cameraMode, playing, onPause, onMapView,transportHeight=0 }: Props) {
   const {t} = useI18n();
   const canvasHost = useRef<HTMLDivElement>(null);
   const [initialOrbit]=useState(startingInspection);
@@ -85,10 +86,11 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
   const clean=photoOpen&&cameraMode==='orbit'&&!playing;
   const settings=useMemo(()=>clean?{...preferences,guides:false,instruments:false}:preferences,[preferences,clean]);
   const [retry,setRetry]=useState(0);
-  const latest = useRef({ lap, frame, cameraMode, playing,baseline,baselineFrame,showBaseline,settings,trackLengthM:track.lengthM });
+  const vectorOnly=useRef(false);
+  const latest = useRef({ lap, frame, cameraMode, playing,baseline,baselineFrame,showBaseline,settings,trackLengthM:track.lengthM,transportHeight });
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [rendererKind, setRendererKind] = useState<DriveRenderer['kind'] | null>(null);
-  latest.current = { lap, frame, cameraMode, playing,baseline,baselineFrame,showBaseline,settings,trackLengthM:track.lengthM };
+  latest.current = { lap, frame, cameraMode, playing,baseline,baselineFrame,showBaseline,settings,trackLengthM:track.lengthM,transportHeight };
 
   useLayoutEffect(()=>{
     if(cameraMode!=='orbit'||playing||status!=='ready')setPhotoOpen(false);
@@ -99,7 +101,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
     if (!host) return;
     let renderer: DriveRenderer;
     try {
-      renderer = createDriveRenderer();
+      renderer = createDriveRenderer(vectorOnly.current,()=>refresh());
     } catch (error) {
       console.error('SmartRace could not initialize the 3D renderer.', error);
       setStatus('unavailable');
@@ -119,13 +121,14 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
     scene.add(ambient, sun);
     const camera = new THREE.PerspectiveCamera(68, 1, .084, renderer.kind === 'svg' ? 500 : 1200);
     const updateCamera = driveCamera(camera);
+    let width=1,height=1,lastInset=-1;
     let queued=0;
     const refresh=()=>{
       if(!queued&&runtime.current===current)queued=requestAnimationFrame(()=>{queued=0;if(runtime.current===current)current.draw()});
     };
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
     const current: SceneRuntime = {
-      refresh,lighting:renderer.kind==='webgl'?daylight(scene,sun,refresh):undefined,
+      refresh,lighting:renderer.kind==='svg'?undefined:daylight(scene,sun,refresh),
       renderer, scene, camera, road: null, car: null, contextLost: false,
       lap: null, previousProgress: 0, previousPlaying: false, completedLaps: 0,
       waiting:true,
@@ -139,7 +142,15 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
     };
     current.draw = () => {
       if (current.waiting || current.contextLost || !current.car || !current.road) return;
+      // Coalesce software frames before repeating the four wheel probes,
+      // camera and driver pose. The worker wakes the latest request.
+      if(renderer.pending?.())return;
       const input = latest.current;
+      const inset=input.cameraMode==='driver'?input.transportHeight:0;
+      if(lastInset!==inset){
+        frameViewport(camera,width,height,inset);
+        lastInset=inset;
+      }
       const pose = poseAtFrame(input.lap, input.frame);
       const car = current.car;
       current.lighting?.follow(pose.position,pose.forward,input.cameraMode);
@@ -176,7 +187,16 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
       current.ghost?.update(input.baseline,input.baselineFrame,input.showBaseline,camera,current.surface,current.vehicle,motion);
       if (renderer.kind === 'svg') updateSoftwareBoardOrder(current.road.group, camera);
       const renderStarted = performance.now();
-      renderer.render(scene, camera,input.playing,isDriver?car.mirrors:undefined);
+      try{
+        renderer.render(scene, camera,input.playing,isDriver?car.mirrors:undefined);
+      }catch(error){
+        if(renderer.kind!=='canvas')throw error;
+        current.waiting=true;
+        vectorOnly.current=true;
+        console.warn('SmartRace switched to the vector view.',error);
+        setRetry(v=>v+1);
+        return;
+      }
       invalidate.current?.();
       const renderMs = performance.now() - renderStarted;
       const previousMs = Number(renderer.domElement.getAttribute('data-render-ms')) || renderMs;
@@ -185,10 +205,10 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
     runtime.current = current;
     const resize = () => {
       const rect = host.getBoundingClientRect();
-      const width = Math.max(1, rect.width), height = Math.max(1, rect.height);
+      width=Math.max(1,rect.width);
+      height=Math.max(1,rect.height);
       renderer.setSize(width, height);
-      camera.aspect = width / height;
-      camera.updateProjectionMatrix();
+      lastInset=-1;
       current.draw();
     };
     const observer = new ResizeObserver(resize);
@@ -226,8 +246,8 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
   useLayoutEffect(() => {
     const current=runtime.current;
     if(!current)return;
-    const gpu=current.renderer.kind==='webgl';
-    const sameRoad=gpu&&current.track===track&&current.road?.group.userData.direction===lap.direction;
+    const detailed=current.renderer.kind!=='svg';
+    const sameRoad=detailed&&current.track===track&&current.road?.group.userData.direction===lap.direction;
     const sameVehicle=current.vehicle===vehicle&&!!current.car;
     let cancelled=false;
     const update=async()=>{
@@ -236,28 +256,33 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
         current.waiting=true;
         setStatus('loading');
       }
-      const makeRoad=async()=>sameRoad?current.road!:gpu?loadTrackScene(track,lap,current.refresh):createTrackScene(track,lap);
-      const makeCar=async()=>sameVehicle?current.car!:gpu?loadVehicle(vehicle,undefined,current.refresh):createCarModel(vehicle);
+      const makeRoad=async()=>sameRoad?current.road!:detailed?loadTrackScene(track,lap,current.refresh):createTrackScene(track,lap);
+      const makeCar=async()=>sameVehicle?current.car!:detailed?loadVehicle(vehicle,undefined,current.refresh):createCarModel(vehicle);
       // Settle both requests, even if one fails. A cancelled setup change must
       // dispose the successful half without touching a retained scene.
-      const [r,c]=await Promise.allSettled([makeRoad(),makeCar()]);
-      if(cancelled||r.status==='rejected'||c.status==='rejected'){
+      const [r,c,engine]=await Promise.allSettled([makeRoad(),makeCar(),current.renderer.ready??true]);
+      if(cancelled||r.status==='rejected'||c.status==='rejected'||engine.status==='rejected'||!engine.value){
         if(!sameRoad&&r.status==='fulfilled')r.value.dispose();
         if(!sameVehicle&&c.status==='fulfilled')c.value.dispose();
         if(cancelled)return;
+        if(engine.status==='rejected'||!engine.value){
+          vectorOnly.current=true;
+          setRetry(v=>v+1);
+          return;
+        }
         throw r.status==='rejected'?r.reason:c.status==='rejected'?c.reason:new Error('Could not load 3D view');
       }
       const road=r.value,car=c.value;
       if(sameRoad)road.updateLap(lap);
-      if(!gpu){prepareSoftwareTrack(road.group);prepareSoftwareCar(car.group)}
+      if(!detailed){prepareSoftwareTrack(road.group);prepareSoftwareCar(car.group)}
       if(current.road!==road){
         current.road?.group.removeFromParent();current.road?.dispose();
-        current.surface=gpu?roadHeight(road.group):undefined;
-        if(gpu)circuitVisibility(road.group);
+        current.surface=detailed?roadHeight(road.group):undefined;
+        if(detailed)circuitVisibility(road.group);
       }
       if(current.car!==car){
         current.ghost?.dispose();current.car?.group.removeFromParent();current.car?.dispose();
-        if(gpu){
+        if(detailed){
           current.ghost=createGhost(car);
           current.scene.add(current.ghost.group);
         }
@@ -282,7 +307,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
   },[track,lap,vehicle,retry]);
 
   useLayoutEffect(()=>{runtime.current?.applySettings()},[settings]);
-  useLayoutEffect(()=>{runtime.current?.draw()},[frame,cameraMode,playing,baseline,baselineFrame,showBaseline,settings]);
+  useLayoutEffect(()=>{runtime.current?.draw()},[frame,cameraMode,playing,baseline,baselineFrame,showBaseline,settings,transportHeight]);
   // Translate the canvas label without rebuilding the scene or moving its camera.
   useLayoutEffect(() => {
     runtime.current?.renderer.domElement.setAttribute('aria-label',t('{track}: three-dimensional driving view',{track:t(track.shortName)}));
@@ -338,14 +363,14 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
         </svg>
       </button>}
     </div>}
-    {!photo&&rendererKind==='webgl'&&status==='ready'&&<DriveOptions settings={settings} model={vehicle.id} change={changeSettings} driver={cameraMode==='driver'} onboard={cameraMode==='onboard'}/>}
+    {!photo&&rendererKind&&rendererKind!=='svg'&&status==='ready'&&<DriveOptions settings={settings} model={vehicle.id} change={changeSettings} driver={cameraMode==='driver'} onboard={cameraMode==='onboard'}/>}
     {!photo && status === 'ready' && settings.instruments && <DriveMinimap track={track} lap={lap} frame={frame} />}
     {status !== 'ready' && <div className="drive-status" role="status">
       <span>{t(status === 'loading' ? 'Building 3D view' : '3D rendering is unavailable in this browser.')}</span>
       {status==='unavailable'&&<button type="button" onClick={()=>setRetry(v=>v+1)}>{t('Retry 3D view')}</button>}
       {status === 'unavailable' && onMapView && <button type="button" onClick={onMapView}>{t("Return to map")}</button>}
     </div>}
-    {rendererKind==='webgl'&&status==='ready'&&<button className="ghost-toggle" type="button" title={t('Show baseline ghost when separated')} aria-pressed={showBaseline} onClick={onBaselineVisibility}>
+    {rendererKind&&rendererKind!=='svg'&&status==='ready'&&<button className="ghost-toggle" type="button" title={t('Show baseline ghost when separated')} aria-pressed={showBaseline} onClick={onBaselineVisibility}>
       <svg width="19" height="15" viewBox="0 0 24 18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M2 14V9L5 7 7 3H17L19 7 22 9V14H2ZM5 7H19M4 11H8M16 11H20M5 14V17M19 14V17"/></svg>
       {t('Baseline')}
     </button>}

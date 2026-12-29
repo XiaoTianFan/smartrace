@@ -36,6 +36,7 @@ export function paintCoordinates(mesh: Mesh, inverse: Matrix4) {
  * use the existing PBR material without another draw or texture upload. */
 export function livery(material: MeshStandardMaterial, formula: boolean) {
   const stripe = {value:new Color()}, pin = {value:new Color()}, layout = {value:0};
+  material.userData.palette={stripe,pin,layout,formula};
   // The base coat carries a broad tint. Retain a sharper neutral reflection
   // in the transparent varnish even when the player chooses a dark colour.
   material.roughness=.203;

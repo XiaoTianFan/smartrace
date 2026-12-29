@@ -2,6 +2,7 @@ import {lineSamples} from '../model/lineSeries';
 import {ovalSlope} from '../lib/ovalBank';
 import {viewGeometry} from '../lib/viewGeometry';
 import {loadCircuit} from './venues';
+import {placeBoards} from './boardSigns';
 import {roadExposure,type Exposure} from './roadExposure';
 import {roadContact,type Receiver} from './roadContact';
 import {disposeGroup} from './assets';
@@ -309,7 +310,8 @@ export function createTrackScene(track: TrackDefinition, lap: LapResult, venue?:
   };
   updateLap(lap);
 
-  for (const marker of buildDistanceBoards(track, geometry)) group.add(makeDistanceBoard(marker));
+  const boards=buildDistanceBoards(track,geometry);
+  for(const marker of venue?placeBoards(group,track.id,boards):boards)group.add(makeDistanceBoard(marker));
 
   group.userData.trackId = track.id;
   group.userData.direction = lap.direction;

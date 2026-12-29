@@ -1,5 +1,10 @@
 import {BufferAttribute, Vector3, type Mesh, type BufferGeometry} from 'three';
 
+// A ghost shares the buffer but has a different visible range. Keep
+// ranges per mesh, including on renderers without onBeforeRender hooks.
+const driverRanges=new WeakMap<Mesh,()=>number>();
+export function driverIndexLimit(mesh:Mesh){return driverRanges.get(mesh)?.()??Infinity}
+
 /** A deep footwell often falls just below a landscape shot. Its sphere
  * extends up to the steering wheel. Test each local box against the six
  * clip planes, keeping the full box orientation as the car pitches and rolls.
@@ -39,9 +44,10 @@ export function driverRange(mesh:Mesh,eye:Vector3,driver:()=>boolean){
   const ahead=new Uint8Array(p.count);
   for(let i=0;i<p.count;i++){
     xyz.fromBufferAttribute(p,i).applyMatrix4(matrix).sub(eye);
-    // At most 1.85 m yaw and 4.1 m pitch at 18 m, plus 4 cm of head travel.
+    // Allow the tighter lens's 6.58 m downward aim at 18 m, the same
+    // 1.85 m horizontal aim and the full range of eye movement.
     // The conservative envelope includes the entire image, even in portrait.
-    ahead[i]=Number(xyz.z<.065+.13*Math.abs(xyz.x)+.27*Math.abs(xyz.y));
+    ahead[i]=Number(xyz.z<.065+.13*Math.abs(xyz.x)+.39*Math.abs(xyz.y));
   }
   const a=idx.array;
   let count=0;
@@ -62,6 +68,8 @@ export function driverRange(mesh:Mesh,eye:Vector3,driver:()=>boolean){
   // contents intact. A clone for the ghost shares this geometry without
   // copying the callbacks. Restore the full interval after each draw.
   g.setIndex(new BufferAttribute(sorted,1));
-  mesh.onBeforeRender=()=>{g.setDrawRange(0,driver()?count:Infinity)};
+  const limit=()=>driver()?count:Infinity;
+  driverRanges.set(mesh,limit);
+  mesh.onBeforeRender=()=>{g.setDrawRange(0,limit())};
   mesh.onAfterRender=()=>{g.setDrawRange(0,Infinity)};
 }

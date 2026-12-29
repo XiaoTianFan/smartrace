@@ -39,9 +39,9 @@ export function mountMirrors(body:T.Group,mount?:T.Object3D){
       last=-Infinity;
       panes.forEach((original,mesh)=>mesh.material=driver?material:original);
     },
-    render(renderer:T.WebGLRenderer,scene:T.Scene,playing:boolean){
+    view(playing:boolean,interval=65){
       const now=performance.now();
-      if(playing&&now-last<65)return;
+      if(playing&&now-last<interval)return;
       last=now;
       camera.position.set(0,1.05,1.10);
       camera.quaternion.copy(body.quaternion);
@@ -52,6 +52,10 @@ export function mountMirrors(body:T.Group,mount?:T.Object3D){
       camera.up.copy(y).applyQuaternion(camera.quaternion);
       camera.position.applyQuaternion(body.quaternion).add(body.position);
       camera.quaternion.multiply(reverse);
+      return {camera,body};
+    },
+    render(renderer:T.WebGLRenderer,scene:T.Scene,playing:boolean){
+      if(!this.view(playing))return;
       const visible=body.visible,old=renderer.getRenderTarget(),auto=renderer.shadowMap.autoUpdate;
       // Reuse the previous frame's local shadow without another depth pass.
       body.visible=false;

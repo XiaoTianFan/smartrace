@@ -24,7 +24,7 @@ export function loadViewSettings():ViewSettings{
     const saved=JSON.parse(readPreference(key)||'null');
     for(const x of ['guides','instruments','pillar','motion'] as const)
       if(typeof saved?.[x]==='boolean')settings[x]=saved[x];
-    if(Number.isFinite(saved?.fov)&&saved.fov>=51&&saved.fov<=73)settings.fov=saved.fov;
+    if(Number.isFinite(saved?.fov)&&saved.fov>=42&&saved.fov<=73)settings.fov=saved.fov;
     for(const id of Object.keys(stockPaint)){
       const layout=saved?.patterns?.[id];
       if(patterns.includes(layout))settings.patterns[id]=layout;
@@ -38,6 +38,9 @@ export function loadViewSettings():ViewSettings{
   if(typeof location!=='undefined'&&!location.hash){
     const query=new URLSearchParams(location.search);
     const id=query.get('car'),frame=query.get('framing');
+    const lens=Number(query.get('lens'));
+    if(query.get('view')==='driver'&&Number.isInteger(lens)&&lens>=42&&lens<=73)
+      settings.fov=lens;
     if(query.get('view')==='onboard'&&id&&Object.hasOwn(stockPaint,id)&&(frame==='track'||frame==='wide'))
       settings.framing[id]=frame;
   }
@@ -101,7 +104,7 @@ export const DriveOptions=memo(function DriveOptions({model,settings,change,driv
       <header><strong>{t('Camera')}</strong>
         <button type="button" onClick={()=>set({...defaults,paint:settings.paint,patterns:settings.patterns,finishes:settings.finishes,framing:{...settings.framing,[model]:'wide'}})}>{t('Reset camera')}</button>
       </header>
-      {driver&&<label className="lens-range">{t('Lens')}<input type="range" min="51" max="73" step="1" value={settings.fov} onChange={e=>set({fov:+e.target.value})}/><output>{settings.fov}°</output></label>}
+      {driver&&<label className="lens-range">{t('Lens')}<input type="range" min="42" max="73" step="1" value={settings.fov} onChange={e=>set({fov:+e.target.value})}/><output>{settings.fov}°</output></label>}
       {onboard&&<div className="paint-patterns" role="group" aria-label={t('Onboard framing')}>
         {(['wide','track'] as const).map(view=><button key={view} type="button"
           aria-pressed={(settings.framing[model]??'wide')===view}

@@ -12,17 +12,28 @@ import {tracks} from '../../src/data/index.ts';
 import {vehicleProfiles,sampleLapAtProgress} from '../../src/model/index.ts';
 import {optimizationRecordFor} from '../../src/lib/optimizedDefaults.ts';
 import {getStockLap} from '../../src/lib/replayLaps.ts';
+import {lineSamples} from '../../src/model/lineSeries.ts';
 
-test('mounted WebGL view loads, seeks, changes camera, repaints and replaces the car and circuit',async()=>{
+test('mounted driving view loads, seeks, changes camera, repaints and replaces the car and circuit',async()=>{
   let component:ReactTestRenderer|undefined;
   const view=()=>component!.root.findByProps({className:'drive-viewport'});
-  async function draw(id:string,car:string,station:number,cameraMode:'driver'|'onboard'|'chase'|'orbit',playing=false){
+  async function draw(id:string,car:string,station:number|'full-lock',cameraMode:'driver'|'onboard'|'chase'|'orbit',playing=false,transportHeight=0){
     const track=tracks.find(t=>t.id===id)!,vehicle=vehicleProfiles.find(v=>v.id===car)!;
     const record=optimizationRecordFor(track,vehicle,'forward')!;
     if(!laps.has(record))laps.set(record,await getStockLap(track,vehicle,record));
     const lap=laps.get(record);assert.ok(lap);
-    const frame=sampleLapAtProgress(lap,station/track.lengthM);
-    const element=createElement(DriveViewport,{track,vehicle,lap,frame,cameraMode,playing,
+    let fraction=typeof station==='number'?station/track.lengthM:0;
+    if(station==='full-lock'){
+      const samples=lineSamples(lap);
+      let max=0;
+      for(let i=0;i<samples.length;i++){
+        const turn=Math.abs(samples[i].steeringWheelDeg);
+        if(turn>max){max=turn;fraction=i/samples.length}
+      }
+      assert.ok(max>45);
+    }
+    const frame=sampleLapAtProgress(lap,fraction);
+    const element=createElement(DriveViewport,{track,vehicle,lap,frame,cameraMode,playing,transportHeight,
       baseline:lap,baselineFrame:frame,showBaseline:true,onBaselineVisibility(){}});
     await act(async()=>{
       if(component)component.update(element);
@@ -31,19 +42,34 @@ test('mounted WebGL view loads, seeks, changes camera, repaints and replaces the
     for(let i=0;i<60&&view().props['data-render-status']==='loading';i++)
       await act(async()=>{await new Promise(resolve=>setImmediate(resolve))});
     await flush();
-    assert.equal(view().props['data-renderer'],'webgl');
+    assert.equal(view().props['data-renderer'],process.env.SOFTWARE==='1'?'canvas':'webgl');
     assert.equal(view().props['data-render-status'],'ready');
     assert.equal(view().props['data-camera'],cameraMode);
     assert.equal(view().props['data-progress'],frame.progress.toFixed(6));
     const meters=component!.root.findAllByProps({role:'meter'});
     assert.deepEqual(meters.map(m=>m.props['aria-valuenow']),[Math.round(frame.brakePct),Math.round(frame.throttlePct)]);
+    const reading=(className:string)=>view().findByProps({className}).children;
+    assert.equal(reading('map-speed')[0],frame.speedKph.toFixed(0));
+    const steer=frame.steeringWheelDeg;
+    const arrow=Math.abs(steer)<.5?'·':steer>0?'L':'R';
+    assert.equal(reading('steering-reading').join(''),arrow+' '+Math.abs(steer).toFixed(0)+'°');
+    if(station==='full-lock')console.log('Steering angle',car,steer.toFixed(1));
     const pixelHash=signature();
-    console.log(id,car,station,cameraMode,pixelHash);
+    if(process.env.SOFTWARE==='1'&&process.env.SAVE_FRAMES){
+      const {display}=await import('./host.mts');
+      const {writeFileSync,mkdirSync}=await import('node:fs');
+      mkdirSync('qa',{recursive:true});
+      writeFileSync('qa/mounted-'+id+'-'+car+'-'+station+'-'+cameraMode+'.png',display!.toBuffer('image/png'));
+    }
+    console.log(id,car,station,cameraMode,pixelHash,transportHeight);
     return pixelHash;
   }
   const laps=new Map();
   try{
     const a=await draw('cota-gp','aeroFormula',680,'driver');
+    assert.notEqual(await draw('cota-gp','aeroFormula',680,'driver',false,69),a);
+    assert.equal(await draw('cota-gp','aeroFormula',680,'driver'),a);
+    await draw('cota-gp','aeroFormula','full-lock','driver');
     const b=await draw('cota-gp','aeroFormula',817,'driver',true);
     const onboard=await draw('cota-gp','aeroFormula',817,'onboard',true);
     const control=async(children:string)=>act(async()=>{component!.root.findByProps({children}).props.onClick()});
@@ -122,11 +148,13 @@ test('mounted WebGL view loads, seeks, changes camera, repaints and replaces the
       assert.equal(reads.filter(path=>path.endsWith('.glb')).length,2);
     }
     await draw('cota-gp','touringRWD',681,'driver');
+    await draw('cota-gp','touringRWD','full-lock','driver');
     await draw('cota-gp','touringRWD',681,'onboard');
     assert.equal(reads.filter(path=>path.endsWith('.glb')).length,3);
     await draw('yas-marina-gp','touringRWD',4415,'driver');
     assert.equal(reads.filter(path=>path.endsWith('.glb')).length,4);
     await draw('yas-marina-gp','momentumFWD',4415,'orbit');
+    await draw('yas-marina-gp','momentumFWD','full-lock','driver');
     await draw('yas-marina-gp','momentumFWD',4415,'onboard');
     assert.equal(reads.filter(path=>path.endsWith('.glb')).length,5);
   }finally{

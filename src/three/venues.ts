@@ -1,4 +1,5 @@
 import {addTreeLines} from './canopy';
+import {installWindows,mapWindows} from './windowBay';
 import {groundLight} from './groundLight';
 import {attachExposure} from './roadExposure';
 import {attachContact} from './roadContact';
@@ -190,6 +191,7 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
     const expose=attachExposure(scene);
     const contact=attachContact(scene);
     const replaced=new Set<T.Material>();
+    let windows=0;
     scene.traverse(o=>{
       if(!(o instanceof T.Mesh))return;
       const key=o.name.split('-')[0];
@@ -220,6 +222,7 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
       if(key==='Paint'&&o.geometry.getAttribute('uv1')){
         o.geometry.setAttribute('panelUV',o.geometry.getAttribute('uv1'));
       }
+      if(key==='Glass')windows+=mapWindows(o.geometry);
       replaced.add(o.material);o.material=mat;
       if(key==='Relief'){
         o.geometry.computeBoundingSphere();
@@ -270,6 +273,8 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
       }
       o.geometry.computeBoundingSphere();
     });
+    const glazing=materials.get('Glass');
+    if(windows&&glazing instanceof T.MeshStandardMaterial)installWindows(glazing,texture('interiors'));
     replaced.forEach(m=>m.dispose());
     if(!scene.getObjectByName('road'))throw new Error('Circuit road missing');
     addTreeLines(scene,{tree:meta.tree,grove:meta.grove},correct,texture);

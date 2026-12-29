@@ -8,11 +8,29 @@ import {sampleLapAtProgress, sampleLapAtTime, vehicleProfiles} from '../src/mode
 import {readReplayLink} from '../src/lib/replayLink';
 import {replayPath,unpackReplay} from '../src/lib/replayFile';
 import {optimizationRecordFor} from '../src/lib/optimizedDefaults';
-import {driveCamera} from '../src/three/camera';
+import {driveCamera,frameViewport} from '../src/three/camera';
 import {poseAtFrame} from '../src/three/driveMath';
 import {attachInspection,inspectionView,inspectionAngle,startingInspection} from '../src/three/inspection';
 import {loadVehicle} from '../src/three/vehicleAsset';
 import {patterns} from '../src/three/livery';
+
+test('fullscreen extends the view below the controls and leaving restores the lens exactly',()=>{
+  for(const [w,h,bar] of [[390,844,82],[844,390,69],[640,360,48],[1920,1080,48]]){
+    for(const fov of [42,59,73,98]){
+      const above=new PerspectiveCamera(fov,w/(h-bar),.084,1200);
+      const full=new PerspectiveCamera(fov,w/h,.084,1200);
+      const original=full.projectionMatrix.clone();
+      frameViewport(full,w,h,bar);
+      for(const x of [-1,0,1])for(const y of [-1,0,1]){
+        const p=new Vector3(x,y,.5).unproject(above).project(full);
+        assert.ok(Math.abs(p.x-x)<1e-9);
+        assert.ok(Math.abs(h*(1-p.y)-(h-bar)*(1-y))<1e-9);
+      }
+      frameViewport(full,w,h,0);
+      assert.deepEqual(full.projectionMatrix,original);
+    }
+  }
+});
 
 test('apex look-ahead is seekable, follows the bank and switches off with motion',async()=>{
   const v=vehicleProfiles.find(v=>v.id==='aeroFormula')!;

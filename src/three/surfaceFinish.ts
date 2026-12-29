@@ -11,6 +11,7 @@ export function surfaceFinish(materials:readonly MeshStandardMaterial[],mask:Tex
   mask.anisotropy=2;
   const field={value:mask},state={value:new Vector2(0,0)};
   for(const material of materials){
+    material.userData.finish=state.value;
     const glass=material.name==='Window',primary=material.name==='Lacquer';
     const before=material.onBeforeCompile.bind(material),key=material.customProgramCacheKey();
     material.customProgramCacheKey=()=>key+'-finish-v1-'+material.name;

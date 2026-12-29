@@ -9,6 +9,7 @@ import argparse, hashlib, subprocess, re, gzip, json
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('root',nargs='?',default='https://smartrace.xiaotianfanx.com')
 parser.add_argument('--trace',type=Path,help='Native review log with TRACE_RESOURCES=1')
+parser.add_argument('--dist',type=Path,help='Also match published scripts, workers, styles and fonts to this production build')
 args=parser.parse_args()
 root = args.root.rstrip('/')
 assert urlsplit(root).scheme == 'https'
@@ -57,7 +58,25 @@ missing=set(required)-urls
 if missing:
     raise SystemExit('Missing or stale assets in production entry:\n'+'\n'.join(sorted(missing)))
 chunk=re.search(r'DriveViewport-[\w-]+\.js',code)[0]
-assert len(fetch('/assets/'+chunk))>100000
+drive=fetch('/assets/'+chunk).decode()
+assert len(drive)>100000
+engine=set(re.findall(r'three-(?:core|webgl|assets)-[\w-]+\.js',drive))
+assert len(engine)==3, 'Missing lazy Three.js modules'
+for module in sorted(engine):
+    assert module in code and module not in html, 'Engine must load along with the 3D viewport'
+    data=fetch('/assets/'+module)
+    assert len(data)>50000 and b'<!doctype' not in data[:256]
+    assert b'DriveViewport-' not in data, 'A renderer module depends on the app'
+    print('Checked renderer module',module,len(data),flush=True)
+portable=re.search(r'portableRenderer-[\w-]+\.js',drive)[0]
+assert portable not in html and portable not in code, 'Software rendering should be lazy'
+software=fetch('/assets/'+portable).decode()
+kernel=re.search(r'/assets/portable-[\w-]+\.wasm',software)[0]
+thread=re.search(r'/assets/portable\.worker-[\w-]+\.js',software)[0]
+assert fetch(kernel)==Path('src/three/portable.wasm').read_bytes()
+program=fetch(thread)
+assert b'onmessage' in program and b'postMessage' in program and b'WebAssembly' in program
+print('Verified the on-demand renderer and worker',portable,kernel,thread,flush=True)
 worker = re.search(r'solve\.worker-[\w-]+\.js',code)[0]
 worker_body = fetch('/assets/'+worker)
 assert len(worker_body)>10000 and b'onmessage' in worker_body and b'postMessage' in worker_body
@@ -91,6 +110,7 @@ def verify_studio():
             assert body and not body.startswith(b'<!doctype'),path
     studio=fetch(module).decode()
     assert 'DriveViewport-' not in studio and '/drive/' not in studio
+    assert all(name not in page and name not in studio for name in engine)
     pictures=set(re.findall(r'/assets/[\w-]+\.jpg',studio))
     expected=list(Path('studio/profiles').glob('*.jpg'))
     assert len(pictures)==len(expected)==24, 'Expected four pairs for each of the three cars'
@@ -101,7 +121,19 @@ def verify_studio():
     with ThreadPoolExecutor(max_workers=6) as pool:
         list(pool.map(check,expected))
     print(json.dumps({'studio':module,'matchedPlates':len(expected)}),flush=True)
-verify_studio()
+    return module
+studio_entry=verify_studio()
+if args.dist:
+    # Content-hashed files are immutable on Vercel. Check that the active
+    # HTML points at this version even if older URLs are still edge cached.
+    assert entry in (args.dist/'index.html').read_text()
+    assert studio_entry in (args.dist/'studio/index.html').read_text()
+    outputs=[f for f in (args.dist/'assets').glob('*') if f.suffix in {'.js','.css','.wasm','.woff','.woff2'}]
+    def match_output(f):
+        assert fetch('/assets/'+f.name)==f.read_bytes(),f.name+' differs from dist'
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(match_output,outputs))
+    print('Matched production scripts, styles, fonts and WebAssembly',len(outputs),flush=True)
 if args.trace:
     records=[json.loads(line[9:]) for line in args.trace.read_text().splitlines() if line.startswith('Requests ')]
     assert records,'No renderer requests in log'

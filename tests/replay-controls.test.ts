@@ -55,10 +55,14 @@ test('the focused 3D scene handles shortcuts and temporarily hides idle transpor
   t.mock.timers.enable({apis:['setTimeout']});
   let app!:ReactTestRenderer;
   const events:boolean[]=[];
+  const heights:number[]=[];
   let plays=0;
   const props={playing:true,time:40,duration:98,rate:1,onPlay(){plays++},onRestart(){},onRate(){},
-    onScrub(){},onFullscreen(value:boolean){events.push(value)}};
-  await act(async()=>{app=create(createElement(ReplayControls,props),{createNodeMock:()=>node})});
+    onScrub(){},onFullscreen(value:boolean,height:number){events.push(value);heights.push(height)}};
+  const bar={getBoundingClientRect(){return {height:69}}};
+  await act(async()=>{app=create(createElement(ReplayControls,props),{
+    createNodeMock:el=>(el.props as {className?:string}).className==='drive-transport'?bar:node,
+  })});
   let inField=false;
   Object.assign(doc,{closest(selector:string){
     if(selector==='.scene-viewport')return scene;
@@ -90,6 +94,7 @@ test('the focused 3D scene handles shortcuts and temporarily hides idle transpor
   await act(async()=>app.unmount());
   assert.equal(doc.fullscreenElement,null);
   assert.deepEqual(events,[true,false,true,false]);
+  assert.deepEqual(heights,[69,0,69,0]);
 });
 
 test('camera preference links and paint changes are retained independently per car',async()=>{
@@ -132,6 +137,11 @@ test('camera preference links and paint changes are retained independently per c
   assert.equal(loadViewSettings().paint.aeroFormula[1],'#f9714d');
   await act(async()=>{app.root.findByProps({type:'range'}).props.onChange({target:{value:'66'}})});
   assert.equal(loadViewSettings().fov,66);
+  const lens=app.root.findByProps({type:'range'});
+  assert.equal(lens.props.min,'42');
+  assert.equal(lens.props.max,'73');
+  await act(async()=>{lens.props.onChange({target:{value:'42'}})});
+  assert.equal(loadViewSettings().fov,42);
   assert.equal(app.root.findAllByProps({type:'checkbox'}).length,4);
   await act(async()=>{app.root.findAllByProps({type:'checkbox'})[3].props.onChange({target:{checked:false}})});
   assert.equal(loadViewSettings().pillar,false);
@@ -153,4 +163,26 @@ test('camera preference links and paint changes are retained independently per c
   await act(async()=>{doc.dispatchEvent(Object.assign(new Event('keydown'),{key:'Escape'}))});
   assert.equal(app.root.findAllByProps({type:'color'}).length,0);
   await act(async()=>app.unmount());
+});
+
+test('a driver lens link overrides the stored field of view only for a valid driver link',()=>{
+  mockDocument();
+  localStorage.setItem('smartrace.cockpit.v2','{"fov":64}');
+  const old=Object.getOwnPropertyDescriptor(globalThis,'location');
+  const address={search:'?view=driver&track=cota-gp&car=aeroFormula&at=680&lens=42',hash:''};
+  try{
+    Object.defineProperty(globalThis,'location',{value:address,configurable:true});
+    assert.equal(loadViewSettings().fov,42);
+    address.hash='#study';
+    assert.equal(loadViewSettings().fov,64);
+    address.hash='';
+    for(const query of ['driver&lens=41','driver&lens=74','driver&lens=42.5','driver&lens=oops',
+      'driver','orbit&lens=42','onboard&lens=42']){
+      address.search='?view='+query;
+      assert.equal(loadViewSettings().fov,64,query);
+    }
+  }finally{
+    if(old)Object.defineProperty(globalThis,'location',old);
+    else Reflect.deleteProperty(globalThis,'location');
+  }
 });

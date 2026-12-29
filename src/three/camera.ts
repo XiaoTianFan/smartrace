@@ -6,6 +6,18 @@ import {ovalLift} from '../lib/ovalBank';
 import type { DrivePose } from './driveMath';
 import type { CarModel } from './carModel';
 
+/** Keep the driver's entire view above the transport. Extend the film gate
+ * below it to fill the canvas, even when the bar fades while playing. */
+export function frameViewport(camera:PerspectiveCamera,width:number,height:number,transport=0){
+  if(transport>0){
+    const visibleHeight=Math.max(1,height-transport);
+    camera.setViewOffset(width,visibleHeight,0,0,width,height);
+  }else{
+    camera.aspect=width/height;
+    camera.clearViewOffset();
+  }
+}
+
 /** Stateless, pose-relative optics. A seek and a playing lap use precisely the
  * same sight line, including banking and the small, optional load response. */
 export function driveCamera(camera: PerspectiveCamera) {
@@ -84,14 +96,22 @@ export function driveCamera(camera: PerspectiveCamera) {
     }
     camera.position.applyQuaternion(pose.quaternion).add(pose.position);
     target.applyQuaternion(pose.quaternion).add(pose.position);
+    // In the tighter range, tilt down gradually to retain the rotating
+    // LCD and the road. The physical eye stays attached to the same rig.
+    const tight=driver?1-MathUtils.smoothstep(lens,42,51):0;
     if (driver) {
-      target.addScaledVector(camera.up, -3.36);
+      // The Formula display moves below the steering axis on opposite
+      // lock. Ease the head movement over the turn, including slow hairpins.
+      const rotating=car.displayOnWheel?MathUtils.clamp((59-lens)/17,0,1):0;
+      const lock=motion?MathUtils.smoothstep(Math.abs(frame.steeringWheelDeg),18,76):1;
+      const dip=car.displayOnWheel?(1.81+.69*lock)*rotating:1.225*tight;
+      target.addScaledVector(camera.up, -3.36-dip);
       if (motion) {
         const lateral = MathUtils.clamp(frame.lateralAccelMps2 / 9.81, -2, 2);
         const longitudinal = MathUtils.clamp(frame.longitudinalAccelMps2 / 9.81, -2, 2);
         const lean=MathUtils.smoothstep(Math.abs(frame.steeringWheelDeg),35,102);
         camera.position.addScaledVector(pose.right, lateral * .011)
-          .addScaledVector(pose.forward, -longitudinal * .009).addScaledVector(pose.up,lean*.012);
+          .addScaledVector(pose.forward, -longitudinal * .009).addScaledVector(pose.up,lean*(.012-.009*rotating));
         camera.up.addScaledVector(pose.right,lateral*.006).normalize();
         let yaw=-MathUtils.clamp(frame.steeringWheelDeg*.013,-1.22,1.22);
         let rise=longitudinal*.15;
@@ -112,6 +132,7 @@ export function driveCamera(camera: PerspectiveCamera) {
           yaw=.44*yaw+.56*MathUtils.clamp(6.5*preview.dot(pose.right)/depth,-1.85,1.85);
           rise+=MathUtils.clamp(7.8*preview.dot(pose.up)/depth,-.42,.64)+.24*lean;
         }
+        if(rise>0)rise*=1-.62*rotating;
         target.addScaledVector(pose.up,rise).addScaledVector(pose.right,yaw);
       }
     }
@@ -119,7 +140,7 @@ export function driveCamera(camera: PerspectiveCamera) {
     const desired = driver ? lens + (motion ? Math.min(3.5, frame.speedKph * .012) : 0) : 55;
     const near = software ? .045 : driver ? .084 : .24;
     // Maintain lateral context on narrow phones without changing desktop optics.
-    const portrait = MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(33)) / camera.aspect));
+    const portrait = MathUtils.radToDeg(2 * Math.atan(Math.tan(MathUtils.degToRad(33-7*tight)) / camera.aspect));
     const fov = Math.min(98, Math.max(desired, portrait));
     if (camera.fov !== fov || camera.near !== near) {
       camera.near = near;

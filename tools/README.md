@@ -145,3 +145,23 @@ do
   node tools/circuits/foliage.mjs "$tree"
 done
 ```
+
+## Windows and distance boards
+
+[Hospitality.blend](../models/architecture/Hospitality.blend) has four scenes with an entrance camera in each. To reconstruct all four, run these commands at the repository root with Blender 4.3.2 and FFmpeg with libwebp. The order places Club and Timing above Workshop and Gallery. Preserve this order for the [glass material](../src/three/windowBay.ts).
+
+```sh
+blender -t 2 -b --python-exit-code 2 -P tools/circuits/rooms.py
+ffmpeg -v error -y -threads 1 -i qa/interiors/Club.png -i qa/interiors/Timing.png \
+  -i qa/interiors/Workshop.png -i qa/interiors/Gallery.png \
+  -filter_complex_threads 1 -filter_complex '[0:v][1:v]hstack=inputs=2[a];[2:v][3:v]hstack=inputs=2[b];[a][b]vstack=inputs=2[c]' \
+  -map '[c]' -c:v libwebp -quality 91 public/drive/interiors.webp
+node --import tsx --test tests/buildings.test.ts
+```
+
+When a circuit or braking point moves, regenerate the clearance table and verify it against the exported meshes. Omit the first command to check the existing table.
+
+```sh
+node --import tsx tools/circuits/boards.ts --write
+node --import tsx tools/circuits/boards.ts
+```

@@ -6,7 +6,7 @@ import {createGhost} from '../../src/three/ghost';
 import {visibilityComparison} from './visibility.mts';
 import {regripFor} from '../../src/three/driverHands';
 import { circuitVisibility } from '../../src/three/visibility';
-import { driveCamera } from '../../src/three/camera';
+import { driveCamera, frameViewport } from '../../src/three/camera';
 import * as T from 'three';
 import fs from 'node:fs';
 import {width,height,gl,surface as fake,pending,createCanvas,textureFiles} from './context.mts';
@@ -75,6 +75,8 @@ for(const spec of specs){
  const time=sampleLapAtProgress(lap,Number(m)/track.lengthM).timeS;
  const f=sampleLapAtTime(lap,time),pose=poseAtFrame(lap,f);
  const onboard=mode==='onboard',isDriver=(!mode||mode==='pov'||onboard);
+ if(process.env.TRANSPORT_PX)frameViewport(camera,width,height,isDriver&&!onboard
+   ?Number(process.env.TRANSPORT_PX)*Number(process.env.SSAA||1):0);
  car.group.position.copy(pose.position);car.group.quaternion.copy(pose.quaternion);
  car.setPose(f.roadWheelDeg*Math.PI/180,f.steeringWheelDeg*Math.PI/180,f.sM/car.wheelRadiusM,isDriver,
    isDriver&&regripFor(lap,f),onboard);

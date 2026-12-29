@@ -186,6 +186,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     let showHalo=true;
     const car:CarModel={
       group,bounds,mirrors,driverEye,driverLook,wheelRadiusM:data.radius,rearRadiusM:rearRadius,setReflections,
+      displayOnWheel:node('LCD').parent===wheel,
       suspension:mount,onboard:onboardMount(data.onboard,vehicle.id),
       underside:{field,halfTrack:data.axleWidths[0]*.5,halfBase:data.wheelbase*.5},
       setPaint(paint,pattern,finish){

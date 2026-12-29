@@ -30,6 +30,14 @@ export default defineConfig(({ command }) => {
         input: { index: 'index.html', studio: 'studio/index.html' },
         output: {
           manualChunks(id) {
+            // Split the renderer at Three's public core and WebGL entry points.
+            // These three lazy modules have only vendor dependencies. A livery,
+            // lens or circuit edit can then reuse the entire renderer library.
+            if (id.includes('/node_modules/three/')) {
+              if (id.endsWith('/build/three.core.js')) return 'three-core';
+              if (id.endsWith('/build/three.module.js')) return 'three-webgl';
+              return 'three-assets';
+            }
             if (id.startsWith('\0smartrace-data/')) return id.split('/').pop();
             if (id.endsWith('/src/lib/trackWire.ts')) return 'coordinates';
             if (id.endsWith('/src/data/optimized-setups.json')) return 'setups';
