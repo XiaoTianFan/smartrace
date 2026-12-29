@@ -1,11 +1,9 @@
 import {inspectionView} from '../../src/three/inspection.ts';
 import { circuitVisibility } from '../../src/three/visibility';
 import { driveCamera } from '../../src/three/camera';
-// Native ANGLE renderer for glTF mesh and shader inspection, no browser required.
-import {createWebGLRenderingContext} from 'node-gles-webgl2';
-import {createCanvas,loadImage} from '@napi-rs/canvas';
 import * as T from 'three';
 import fs from 'node:fs';
+import {width,height,gl,surface as fake,pending,createCanvas} from './context.mts';
 import {loadVehicle, stockPaint} from '../../src/three/vehicleAsset.ts';
 import {loadCircuit} from '../../src/three/venues.ts';
 import {createTrackScene} from '../../src/three/trackScene.ts';
@@ -16,38 +14,6 @@ import {optimizationRecordFor} from '../../src/lib/optimizedDefaults.ts';
 import {replayPath,unpackReplay} from '../../src/lib/replayFile.ts';
 import {gunzipSync} from 'node:zlib';
 import {sampleLapAtProgress,sampleLapAtTime,vehicleProfiles} from '../../src/model/index.ts';
-import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
-HDRLoader.prototype.load=function(url,refresh){
- const buf=fs.readFileSync('public'+url);
- const {width,height,data,type}=this.parse(buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength));
- const t=new T.DataTexture(data,width,height,T.RGBAFormat,type);
- t.magFilter=t.minFilter=T.LinearFilter;t.needsUpdate=true;t.flipY=true;
- return t;
-};
-const width=Number(process.env.W??1056),height=Number(process.env.H??594);
-const angle=createWebGLRenderingContext({width,height,majorVersion:3,minorVersion:0});
-// GLES uses integer object handles. Three.js expects framebuffer references as WeakMap keys.
-const gl=new Proxy({},{get(_,key){const obj=angle;
- const value=obj[key];
- if(key==='createFramebuffer')return ()=>({id:obj.createFramebuffer()});
- if(key==='bindFramebuffer')return (type,x)=>obj.bindFramebuffer(type,x?.id??x);
- if(key==='deleteFramebuffer')return x=>obj.deleteFramebuffer(x.id);
- return typeof value==='function'?value.bind(obj):value;
-}});
-const fake={addEventListener(){},removeEventListener(){},style:{},width,height,getContext:()=>gl,setAttribute(){}};
-let pending=[];
-T.TextureLoader.prototype.load=function(url,refresh){
-  const t=new T.DataTexture();t.flipY=true;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;
-  pending.push((async()=>{
-    const img=await loadImage(fs.readFileSync('./public'+url));
-    const c=createCanvas(img.width,img.height),ctx=c.getContext('2d');
-    if(t.flipY){ctx.translate(0,img.height);ctx.scale(1,-1);t.flipY=false;}
-    ctx.drawImage(img,0,0);
-    t.image={data:new Uint8Array(ctx.getImageData(0,0,c.width,c.height).data),width:c.width,height:c.height};
-    t.needsUpdate=true;
-  })());
-  return t;
-};
 globalThis.document={createElement:(k)=>createCanvas(1,1),createElementNS:()=>fake} as any;
 globalThis.self={requestAnimationFrame:()=>0,cancelAnimationFrame(){}} as any;
 const renderer=new T.WebGLRenderer({context:gl,canvas:fake,antialias:false});
@@ -87,16 +53,6 @@ for(const spec of specs){
  car.group.position.copy(pose.position);car.group.quaternion.copy(pose.quaternion);
  car.setPose(f.roadWheelDeg*Math.PI/180,f.steeringWheelDeg*Math.PI/180,f.sM/car.wheelRadiusM,isDriver);
  car.updateInstruments?.(f);
- car.group.traverse(o=>{
-  if(o instanceof T.Mesh&&o.name==='lap-display'){
-    const source=o.userData.canvas??=o.material.map.image;
-    const c=createCanvas(source.width,source.height),ctx=c.getContext('2d');
-    ctx.translate(0,c.height);ctx.scale(1,-1);ctx.drawImage(source,0,0);
-    const m=new T.DataTexture(new Uint8Array(ctx.getImageData(0,0,c.width,c.height).data),c.width,c.height);
-    m.colorSpace=T.SRGBColorSpace;m.magFilter=m.minFilter=T.LinearFilter;m.needsUpdate=true;
-    o.material.map.dispose();o.material.map=m;
-  }
- });
  sky.follow(pose.position,pose.forward);
  if(mode && !isDriver && mode!=='chase' && !Object.hasOwn(lenses,mode))throw new Error('Unknown camera '+mode);
  const orbit = mode in lenses?{...inspectionView(),...lenses[mode]}:undefined;
