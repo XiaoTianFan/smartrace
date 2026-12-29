@@ -1,4 +1,5 @@
 import {groundLight} from './groundLight';
+import {attachExposure} from './roadExposure';
 import {landscapeFog,ridgeMaterial} from './relief';
 import {driveUrl} from '../lib/driveUrl';
 import * as T from 'three';
@@ -56,7 +57,8 @@ function planarSurface(mat:T.MeshStandardMaterial,metres:number,paint:boolean){
     previous(shader,renderer);
     const scale=paint?'(panelUV.x<.1 ? floor((1.-panelUV.y)*100.+.5)*.1 : 3.1)':metres.toFixed(3);
     shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
-      vec2 projectedUV = vec2(0.,1.) + position.xz / ${scale};
+      float roadScale = ${scale};
+      vec2 projectedUV = vec2(0.,1.) + position.xz / roadScale;
       ${T.ShaderChunk.uv_vertex.replace(/\b(?:MAP_UV|NORMALMAP_UV)\b/g,'projectedUV')}
     `);
   };
@@ -214,6 +216,7 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
     // Imported height profiles can move the ground relative to the
     // buildings. Only project a baked field onto its authored surface.
     const sun=correct?undefined:groundLight(track.id,texture);
+    const expose=attachExposure(scene);
     const replaced=new Set<T.Material>();
     scene.traverse(o=>{
       if(!(o instanceof T.Mesh))return;
@@ -233,6 +236,7 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
         if(metres>0&&mat instanceof T.MeshStandardMaterial){
           if(key==='Paint'&&!o.geometry.getAttribute('normal'))mat.flatShading=true;
           planarSurface(mat,metres,key==='Paint');
+          if(mat.map)expose(mat);
         }
         if(key==='Ground'&&meta.reliefStepM&&mat instanceof T.MeshStandardMaterial)landscapeFog(mat);
         if(mat instanceof T.MeshStandardMaterial&&['Drive','Ground','Pasture','Stones','Runoff','Paint'].includes(key))sun?.(mat);

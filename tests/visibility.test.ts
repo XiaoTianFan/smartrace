@@ -180,7 +180,7 @@ test('only the cockpit skips rear triangles and the ghost and sun retain their o
       object.onAfterRender(...call);
       assert.equal(g.drawRange.count,Infinity);
     });
-    assert.equal(proxyCount,6);
+    assert.equal(proxyCount,12);
     assert.ok(skipped>0,vehicle.id+' must also cull individual shared-panel triangles');
     assert.ok(skipped+behindInHiddenBody>30000,vehicle.id+' must omit more than 10,000 triangles behind the eye');
     console.log(vehicle.id,'rear triangles omitted by range / panel',skipped/3,behindInHiddenBody/3);

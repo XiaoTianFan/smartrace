@@ -1,6 +1,7 @@
 import {ovalSlope} from '../lib/ovalBank';
 import {viewGeometry} from '../lib/viewGeometry';
 import {loadCircuit} from './venues';
+import {roadExposure,type Exposure} from './roadExposure';
 import {disposeGroup} from './assets';
 import {
   BoxGeometry, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute,
@@ -14,6 +15,7 @@ import { PEDAL_COLORS, poseAtFrame, racingPhase, surfacePoint } from './driveMat
 
 export interface TrackScene {
   group: Group;
+  expose?:Exposure;
   updateLap: (lap:LapResult)=>void;
   setGuides: (visible:boolean)=>void;
   dispose: () => void;
@@ -302,7 +304,7 @@ export function createTrackScene(track: TrackDefinition, lap: LapResult, venue?:
   group.userData.direction = lap.direction;
   group.userData.reconstruction = venue?'blender-reference':'software-reference';
   const guides=group.children.filter(o=>o===racingLine||o.name.startsWith('racing-apex-'));
-  return {group,updateLap,
+  return {group,updateLap,expose:venue?roadExposure(venue):undefined,
     setGuides(visible){for(const o of guides)o.visible=visible},
     dispose(){disposeGroup(group)}
   };

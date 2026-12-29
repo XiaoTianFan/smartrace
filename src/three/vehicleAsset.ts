@@ -7,6 +7,8 @@ import type {VehicleProfile} from '../model';
 import type {CarModel} from './carModel';
 import {disposeGroup,loadModel} from './assets';
 import {knit,rubber,weave} from './detail';
+import {exposureSeconds} from './roadExposure';
+import {mountRimExposure} from './rimExposure';
 import {mountMirrors} from './mirrors';
 import {fitWindscreen} from './windscreen';
 import {positionHand} from './driverHands';
@@ -101,7 +103,8 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     if(data.fabricRepeat>0){
       for(const texture of [carbon,leather,cloth])texture.repeat.setScalar(data.fabricRepeat);
     }
-    let setShutter:ReturnType<typeof rubber>|undefined;
+    let tread:ReturnType<typeof rubber>|undefined;
+    const letters:T.Mesh[]=[];
     group.updateMatrixWorld(true);
     const inverse=new T.Matrix4().copy(frame.matrixWorld).invert();
     const proxies=new Set<T.Object3D>();
@@ -125,13 +128,16 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
       if(!linked.has(o.geometry)&&(o.parent?.name==='Coachwork'||o.parent?.name==='Interior'))
         driverRange(o,driverEye,()=>column.visible);
       const finish=m.name;
+      if(finish==='Tyre'){
+        tread??=rubber(m,refresh,vehicle.id);
+        tread.bind(o,o.parent?.name.startsWith('rear-')?rearRadius:data.radius);
+      }
+      if(finish==='Sidewall')letters.push(o);
       if(finish==='Lacquer')paintCoordinates(o,inverse);
       if(!finishes.has(finish)){
         finishes.set(finish,m);
         if(finish==='Carbon'){
           m.color.set(0x303640);m.map=carbon;m.roughnessMap=carbon;m.roughness=.50;
-        }else if(finish==='Tyre'){
-          setShutter=rubber(m,refresh);
         }else if(finish==='Leather'||finish==='Alcantara'){
           m.color.multiplyScalar(1.88);m.map=leather;m.roughnessMap=leather;
           m.roughness=1;
@@ -165,9 +171,14 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
         }
       }
       o.castShadow=!!o.parent&&!proxies.has(o.parent)&&/^(Coachwork|Exterior|front-|rear-|HaloPost)/.test(o.parent?.name??'') &&
-        !['Pin','Flash','Chrome','Ceramic','Lamp','Mirror','Ruby','Window'].includes(finish);
+        !['Pin','Flash','Chrome','Ceramic','Sidewall','Lamp','Mirror','Ruby','Window'].includes(finish);
       o.receiveShadow=finish!=='Mirror'&&finish!=='Lamp';
     });
+    const rims=mountRimExposure(group,data.radius,rearRadius);
+    let printing=false;
+    const showPrint=(driver:boolean)=>{
+      for(const label of letters)label.visible=!printing&&(!driver||!label.parent!.name.startsWith('rear-'));
+    };
     const glass=exterior.getObjectByName('Exterior-Window');
     if(glass instanceof T.Mesh)fitWindscreen(glass,frame,interior,baseEye,vehicle.id,refresh);
     const lcd=mountDisplay(node('LCD'),wheel,group.getObjectByName('DashLeds'));
@@ -201,6 +212,8 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
         if(exterior.visible===driver){
           exterior.visible=!driver;
           for(const mesh of rearDetail)mesh.visible=!driver;
+          rims?.(driver);
+          showPrint(driver);
         }
         column.visible=interior.visible=driver;
         if(halo)halo.visible=showHalo||!driver;
@@ -226,7 +239,10 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
         }
       },
       updateInstruments(f,playing=false){
-        setShutter?.(playing?f.speedKph/(3.6*360):0,data.radius);
+        const distance=playing?f.speedMps*exposureSeconds:0;
+        rims?.(column.visible,distance);
+        const integrate=!!tread?.update(distance);
+        if(integrate!==printing){printing=integrate;showPrint(column.visible)}
         if(column.visible)lcd(f);
         if(light)light.emissiveIntensity=.4+.033*f.brakePct;
       },

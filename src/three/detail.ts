@@ -45,29 +45,92 @@ export function knit(){
 /** The axle-local UV follows the tyre through a full rotation. One lookup
  * supplies albedo and roughness. Use neutral rubber until that lookup resolves.
  */
-export function rubber(material:T.MeshStandardMaterial,refresh:()=>void){
+export function rubber(material:T.MeshStandardMaterial,refresh:()=>void,id:string){
   const map=imageMap('tread',refresh,true);
   map.wrapS=T.RepeatWrapping;
   map.anisotropy=4;
   map.flipY=false;
   const shutter={value:0};
+  const ink=imageMap('models/'+id+'-ink',refresh,true);
+  ink.flipY=false;
+  ink.generateMipmaps=false;
+  ink.minFilter=ink.magFilter=T.LinearFilter;
+  const ready={value:0};
   material.map=map;
   material.color.multiplyScalar(1.73);
-  material.onBeforeCompile=shader=>{
-    shader.uniforms.treadShutter=shutter;
-    shader.fragmentShader='uniform float treadShutter;\n'+shader.fragmentShader
+  function prepare(shader:Parameters<T.Material['onBeforeCompile']>[0]){
+    shader.uniforms.treadAdvance=shutter;
+    shader.uniforms.inkProfile={value:ink};
+    shader.uniforms.inkReady=ready;
+    shader.vertexShader=`
+      uniform mat4 tyreFrame;
+      uniform vec3 tyreBand;
+      varying vec3 vPrint;
+    `+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      vec3 axle=(tyreFrame*vec4(position,1.)).xyz;
+      float depth=tyreBand.x-length(axle.yz);
+      float u=(tyreBand.y+clamp(depth/.128,.008,.992))*.25;
+      vPrint=vec3(u,step(0.,axle.x*tyreBand.z),.1591549431/tyreBand.x);
+    `);
+    shader.fragmentShader=`
+      uniform float treadAdvance,inkReady;
+      uniform sampler2D inkProfile;
+      varying vec3 vPrint;
+      float integralAt(float angle){
+        vec2 uv=vec2((112.5+800.*angle)/1024.,vPrint.x);
+        return dot(texture2D(inkProfile,uv).rg,vec2(1.,1./256.));
+      }
+    `+shader.fragmentShader
       .replace('#include <map_fragment>', `
-        // Widen only the sample footprint along the rolling direction,
-        // reducing strobe on fast wheels without a full-screen blur pass.
+        // The radii of the front and rear slicks need not be equal.
+        float treadShutter=min(.248,treadAdvance*vPrint.z);
         vec2 du=dFdx(vMapUv), dv=dFdy(vMapUv);
         if (abs(du.x) > abs(dv.x))
           du.x = (du.x < 0.0 ? -1.0 : 1.0) * max(abs(du.x),treadShutter);
         else
           dv.x = (dv.x < 0.0 ? -1.0 : 1.0) * max(abs(dv.x),treadShutter);
-        vec2 tread = textureGrad(map,vMapUv,du,dv).rg;
+        vec2 tread;
+        if(treadShutter>0.){
+          vec2 travel=vec2(.25*treadShutter,0.);
+          tread=.5*(textureGrad(map,vMapUv-travel,du,dv).rg+textureGrad(map,vMapUv+travel,du,dv).rg);
+        }else{
+          tread=textureGrad(map,vMapUv,du,dv).rg;
+        }
         if (tread.g < .05) tread = vec2(.68,.62);
-        diffuseColor.rgb *= tread.r;`)
+        diffuseColor.rgb *= tread.r;
+        // Integrate only the small strip on the outward sidewall.
+        // At rest the Blender lettering carries the full relief.
+        if(inkReady>0.&&vPrint.y>.99){
+          float coverage=(integralAt(vMapUv.x+.5*treadShutter)-
+            integralAt(vMapUv.x-.5*treadShutter))/max(treadShutter,1e-6);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.57,.60,.545),clamp(coverage,0.,1.));
+        }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = max(.27,tread.g);');
-  };
-  return (distance:number,radius:number)=>{shutter.value=distance/(2*Math.PI*radius)};
+  }
+  // Match the four bands of the integral without duplicating linked mesh
+  // geometry. Only the static layer, radius and local transform vary by
+  // wheel. All four materials share the compiled program and both textures.
+  let bound=false;
+  function bind(mesh:T.Mesh,radius:number){
+    const name=mesh.parent!.name,right=name.includes('-right-');
+    const layer=(name.startsWith('rear-')?2:0)+Number(right);
+    const coat=bound?material.clone():material;
+    bound=true;
+    mesh.material=coat;
+    const band=new T.Vector3(radius,layer,right?1:-1);
+    Object.assign(coat,{tyreBand:band,sidewall:ink});
+    coat.onBeforeCompile=shader=>{
+      prepare(shader);
+      shader.uniforms.tyreBand={value:band};
+      shader.uniforms.tyreFrame={value:mesh.matrix};
+    };
+  }
+  function update(distance:number){
+    shutter.value=distance;
+    const image=ink.image as {width:number;height:number}|null;
+    const resolved=distance>.014&&image?.width===1024&&image?.height===256;
+    ready.value=resolved?1:0;
+    return resolved;
+  }
+  return {bind,update};
 }

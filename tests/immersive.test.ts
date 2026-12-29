@@ -43,9 +43,13 @@ test('detailed cars retain driver visibility, steering motion and batched geomet
       car.group.traverseVisible(o=>{
         if(o instanceof Mesh)(o.layers.test(camera.layers)?visible:depth).push(o);
       });
-      assert.equal(depth.length,5);
+      const cabin=depth.filter(o=>/^(Interior|Steering|HandL|HandR|SleeveL|SleeveR)$/.test(o.parent!.name));
+      assert.equal(cabin.length,6);
+      assert.equal(depth.length,11);
       assert.ok(depth.every(m=>m.layers.mask===2&&m.castShadow&&m.name.startsWith('Shadow-')));
-      assert.ok(depth.reduce((n,o)=>n+o.geometry.index!.count/3,0)<12000);
+      const triangles=(parts:Mesh[])=>parts.reduce((n,o)=>n+o.geometry.index!.count/3,0);
+      assert.ok(triangles(depth)-triangles(cabin)<12000);
+      assert.ok(triangles(cabin)<15000);
       // The open car has a clear ray. In a closed car it crosses exactly
       // one transparent pane and must miss every piece of opaque trim.
       const hits=ray.intersectObjects(visible,false);
@@ -75,7 +79,7 @@ test('detailed cars retain driver visibility, steering motion and batched geomet
     assert.ok(Math.abs(angle*(car.rearRadiusM??car.wheelRadiusM)+45*car.wheelRadiusM)<1e-7);
     for(const side of ['left','right']){
       const skins=car.group.getObjectByName('rear-'+side+'-wheel')!.children.filter(o=>o.layers.test(camera.layers));
-      assert.ok(skins.length>0&&skins.every(s=>s.visible));
+      assert.ok(skins.length>0&&skins.every(s=>s.visible===!s.name.endsWith('-RimMotion')));
     }
     car.setPaint?.(['#443322','#ee2211','#115522']);
     const shell=car.group.getObjectByName('Coachwork-Lacquer') as Mesh;

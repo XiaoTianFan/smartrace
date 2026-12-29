@@ -141,6 +141,16 @@ The third vehicle uses the [fifth-generation Clio Cup guidelines, p. 4](https://
 
 The [side](https://www.dubicars.com/2021-renault-clio-clio-cup-race-car-912838.html), [rear](https://www.racecarsdirect.com/Advert/Details/147206/renault-clio-v-cup) and [track photographs](https://www.gotothegrid.com/en/blog/clio-cup-series-the-clio-5-cup-carrying-on-renaults-great-one-make-legacy) informed the high beltline, short roof extension and rear door handles in the pillars. The [body](../../tools/blender/saloon.py) and [bumper and lamp sections](../../tools/blender/cup_trim.py) share the same cross sections.
 
+## Wheels in motion
+
+Both frames show the same [Austin GT at 680 m](https://smartrace.xiaotianfanx.com/?view=orbit&track=cota-gp&car=touringRWD&at=680). Inspect the front wheel. The blue body and gold hub stay in the same place. The angular distance swept by the spokes and lettering depends on the speed of the car and the radius of each tyre.
+
+| Paused | Moving at the same station |
+| --- | --- |
+| ![Solid machined spokes and raised sidewall markings](../screenshots/replay/austin-gt-still.jpg) | ![Moving spokes and markings over a 1/360 second exposure](../screenshots/replay/austin-gt-moving.jpg) |
+
+The GT uses 340 and 352.5 mm rolling radii. The larger rear tyre turns more slowly. The hatch has ten straight spokes. Its two axles use the same radius. The Formula keeps its carbon wheel covers. Pausing reveals the modelled tread, bead seat, shoulder and sidewall lettering on all three cars. The [regression test](../../tests/road-exposure.test.ts) checks axle transforms, camera switches, pause and the comparison ghost.
+
 ## Driver sightlines
 
 The [Formula](https://smartrace.xiaotianfanx.com/?view=driver&track=cota-gp&car=aeroFormula&at=680) display and LED bar rotate with the handwheel. The two enclosed cars have fixed displays. The [GT](https://smartrace.xiaotianfanx.com/?view=driver&track=spa-francorchamps-gp&car=touringRWD&at=819) has two hand loops, an open upper edge, rotary controls and horizontal rocker switches, following the [AMG cockpit photograph](https://www.mercedes-amg.com/media/images/0d46fb2f8606a98728ace37e4f769ff841e8407e-1440x810.jpg). The [hatch](https://smartrace.xiaotianfanx.com/?view=driver&track=silverstone-gp&car=momentumFWD&at=3463) uses a three-spoke rim, two button pods and a separate centre panel based on the [Cup interior photograph](https://www.goauto.com.au/assets/contents/aee8365bef14c92ecaa23ba6fc7d65cb911f252e.jpg).

@@ -89,7 +89,16 @@ def flush():
                 a=xyz[idx,(q+1)%3];b=xyz[idx,(q+2)%3]
                 uv=np.stack([a*.87+b*.50,b*.87-a*.50],axis=-1) / (.070 if m=='Carbon' else .039)
                 data.uv_layers.new(name='Millimetre').data.foreach_set('uv',uv.ravel())
+        if m=='RimMotion':
+            # The Blender UV convention has its vertical origin at the
+            # bottom. glTF inverts V when exporting the width channel.
+            bands=nodes[key]['sectors']
+            uv=data.uv_layers.new(name='Spoke coverage')
+            for loop in data.loops:
+                j=2*(loop.vertex_index//96)
+                uv.data[loop.index].uv=(bands[j],1-bands[j+1])
         o=bpy.data.objects.new(data.name,data);bpy.context.collection.objects.link(o)
+        if m=='RimMotion':o.hide_render=True;o.hide_viewport=True
         o.parent=nodes[key]
         if len(v) and any(s):
             data.set_sharp_from_angle(angle=radians(43))
@@ -169,7 +178,7 @@ def ribbon(points,width,m,offset=(0,0,1),k=5):
         q=V(offset).cross(b-a).normalized()*(p[3] if len(p)>3 else width)*.5
         rows.append([V(p[:3])+q,V(p[:3])-q])
     grid(rows,m)
-def label(s,p,h,m,rot=(pi/2,0,0),w=1):
+def label(s,p,h,m,rot=(pi/2,0,0),w=1,project=None):
     font=bpy.data.curves.new('Mark','FONT');font.body=s;font.size=h;font.align_x='CENTER';font.align_y='CENTER'
     font.resolution_u=2;font.shear=.12
     if not hasattr(label,'font') or label.font.name not in bpy.data.fonts:
@@ -177,7 +186,9 @@ def label(s,p,h,m,rot=(pi/2,0,0),w=1):
     font.font=label.font
     ob=bpy.data.objects.new('type',font);bpy.context.collection.objects.link(ob)
     data=bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    mesh([V(p)+V(rotv((a.co.x*w,a.co.y,a.co.z),rot)) for a in data.vertices],[tuple(f.vertices) for f in data.polygons],m,False)
+    points=[V(p)+V(rotv((a.co.x*w,a.co.y,a.co.z),rot)) for a in data.vertices]
+    if project:points=[project(pt) for pt in points]
+    mesh(points,[tuple(f.vertices) for f in data.polygons],m,False)
     bpy.data.objects.remove(ob,do_unlink=True);bpy.data.meshes.remove(data);bpy.data.curves.remove(font)
 def link_pairs(profile):
     """Use Blender data links for physically identical parts. Preserve all
@@ -199,7 +210,7 @@ def link_pairs(profile):
             pivot=axle+'-'+side+'-wheel'
             for ob in nodes[pivot].children:
                 mat=ob.active_material.name
-                masterSide=side if mat=='Ceramic' else 'right'
+                masterSide=side if mat in ('Ceramic','Sidewall') else 'right'
                 source=masterAxle+'-'+masterSide+'-wheel'
                 if pivot!=source:reuse(ob,source,mat!='Tyre' and masterSide!=side)
 
@@ -211,4 +222,12 @@ def export(name,blend=True,rig=None):
     link_pairs(name)
     if blend:
         bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'models'/(name+'.blend')),compress=True)
+    # Keep the swept surface hidden when editing and rendering. The glTF
+    # exporter needs an evaluated world matrix to recover the local axle
+    # transform and the negative scale on left-hand linked instances.
+    for ob in bpy.data.objects:
+        if ob.name.endswith('-RimMotion'):
+            ob.hide_viewport=False
+            ob.hide_render=False
+    bpy.context.view_layer.update()
     bpy.ops.export_scene.gltf(filepath=str(ROOT/'qa'/(name+'.glb')),export_format='GLB',export_yup=True,export_texcoords=True,export_vertex_color='ACTIVE',export_cameras=False,export_animations=False,export_extras=True,export_apply=True)

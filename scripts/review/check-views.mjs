@@ -16,7 +16,7 @@ for(const track of new Set(views.map(v=>v.track))){
   if(run.error)throw run.error;
   process.stdout.write(run.stdout);
   process.stderr.write(run.stderr);
-  assert.equal(run.status,0,track);
+  assert.equal(run.status,0,track+' failed, see Visibility for mismatches');
   const result=run.stdout.split('\n').filter(x=>x.startsWith('Visibility ')).map(x=>JSON.parse(x.slice(11)));
   assert.equal(result.length,rows.length);
   for(const r of result){

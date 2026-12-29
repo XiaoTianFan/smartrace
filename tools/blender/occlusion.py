@@ -51,6 +51,7 @@ def bake_vehicle():
     groups=defaultdict(list)
     for obj in bpy.context.scene.objects:
         if obj.type!='MESH':continue
+        if obj.active_material.name=='RimMotion':continue
         part=obj.parent.name
         if part.startswith(('front-','rear-')):group=part.rsplit('-',1)[0]
         elif part.startswith('Sleeve'):group=part

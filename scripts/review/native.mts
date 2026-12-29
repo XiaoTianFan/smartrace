@@ -68,7 +68,9 @@ for(const spec of specs){
  car.setPose(f.roadWheelDeg*Math.PI/180,f.steeringWheelDeg*Math.PI/180,f.sM/car.wheelRadiusM,isDriver,
    isDriver&&regripFor(lap,f));
  if(surface&&!process.env.NO_RIDE)car.suspension?.update(pose,lap,f,surface,vehicle,!process.env.STILL);
- car.updateInstruments?.(f);
+ const moving=(spec.endsWith('_move')||!!process.env.PLAYING)&&!process.env.STILL;
+ environment.expose?.(pose,f,moving);
+ car.updateInstruments?.(f,moving);
  car.setReflections?.(process.env.NO_BAND?undefined:sky.band,f.canonicalSM/track.lengthM);
  sky.follow(pose.position,pose.forward,isDriver?'driver':mode==='chase'?'chase':'orbit');
  if(mode && !isDriver && mode!=='chase' && !Object.hasOwn(lenses,mode))throw new Error('Unknown camera '+mode);

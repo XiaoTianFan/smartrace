@@ -149,6 +149,7 @@ export function DriveViewport({ baseline,baselineFrame,showBaseline,onBaselineVi
         wheelDistance / car.wheelRadiusM, isDriver, isDriver && regripFor(input.lap,input.frame));
       if (renderer.kind === 'svg' && car.group.userData.softwareDriverView !== isDriver) prepareSoftwareCar(car.group, isDriver);
       const motion=input.settings.motion&&!reduced.matches;
+      current.road.expose?.(pose,input.frame,input.playing&&motion);
       if(current.surface&&current.vehicle)car.suspension?.update(pose,input.lap,input.frame,current.surface,current.vehicle,motion);
       car.updateInstruments?.(input.frame,input.playing && motion);
       updateCamera(pose, car, input.frame, isDriver, input.settings.fov, input.settings.motion && !reduced.matches,

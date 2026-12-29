@@ -13,6 +13,7 @@ W=704 H=396 node --import tsx --test scripts/review/viewport.mts
 npm run build
 W=640 H=360 STUDY_WORKER=$(find dist/assets -name 'solve.worker-*.js') node --import tsx --test scripts/review/app.mts
 W=2560 H=1440 SSAA=2 STAMP=austin node --import tsx scripts/review/native.mts cota-gp aeroFormula 0 630 680 680_orbit 680_high 4818_chase
+W=2080 H=1170 SSAA=2 STAMP=exposure node --import tsx scripts/review/native.mts cota-gp touringRWD 680_orbit 680_orbit_move 680_side 680_side_move
 PATTERN='Twin stripes' W=2560 H=1440 SSAA=2 node --import tsx scripts/review/native.mts yas-marina-gp touringRWD 4190 4415 4180_orbit
 W=420 H=752 REVERSE=1 node --import tsx scripts/review/native.mts spa-francorchamps-gp momentumFWD 500 1200_low 1200_profile
 node scripts/review/check-views.mjs

@@ -42,14 +42,14 @@ test('all circuits have a keyed lighting study and switching layouts keeps only 
         const grid=axis.dot(sun.target.position)/texel;
         assert.ok(Math.abs(grid-Math.round(grid))<1e-7);
       }
-      assert.ok(sun.target.position.distanceTo(p.clone().addScaledVector(f,19))<texel*.71);
+      assert.ok(sun.target.position.distanceTo(p.clone().addScaledVector(f,1))<texel*.71);
     }
   }
   assert.equal(styles.size,Object.keys(lighting).length);
   const anchor=new T.Vector3(3.31,4,-17),forward=new T.Vector3(0,0,-1);
   const shadow=sun.shadow;
   const startProjection=shadow.camera.projectionMatrix.clone();
-  for(const [view,halfSpan,lead] of [['orbit',7,0],['chase',18,5],['driver',34,19]] as const){
+  for(const [view,halfSpan,lead] of [['orbit',7,0],['chase',18,5],['driver',6,1]] as const){
     rig.follow(anchor,forward,view);
     const {camera:c,mapSize}=shadow;
     assert.deepEqual([c.left,c.right,c.top,c.bottom],[-halfSpan,halfSpan,halfSpan,-halfSpan]);

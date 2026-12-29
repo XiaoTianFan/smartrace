@@ -17,10 +17,14 @@ export function visibilityComparison(road:T.Group,car:T.Group){
   car.traverse(obj=>{
     if(!(obj instanceof T.Mesh))return;
     if(obj.parent?.name.startsWith('rear-')&&!obj.layers.isEnabled(1)){
+      // Restore the matching front wheel's exposure state. The swept and
+      // solid spokes are alternatives, as are the integrated and physical
+      // sidewall markings. Never render both in the reference capture.
+      const matching=car.getObjectByName(obj.name.replace(/^rear-/,'front-'));
       let visible=true;
       state.push(enabled=>{
         if(!enabled)visible=obj.visible;
-        obj.visible=enabled?visible:true;
+        obj.visible=enabled?visible:matching?.visible??true;
       });
     }
     if(obj.intersectsFrustum!==T.Mesh.prototype.intersectsFrustum){

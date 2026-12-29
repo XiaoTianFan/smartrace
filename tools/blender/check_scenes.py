@@ -34,6 +34,16 @@ for name in files(root/'models','vehicleId','models'):
     if name!='aeroFormula':
         assert lcd.parent.parent.name=='Interior'
         assert all(abs(a-v*lcd.scale.x)<.00001 for a,v in zip(lcd.parent['panel'],(.070,.0425)))
+    for axle in ('front-left','front-right','rear-left','rear-right'):
+        wheel=b.data.objects[axle+'-wheel']
+        assert b.data.objects[wheel.name+'-Sidewall'].parent==wheel
+        motion=b.data.objects.get(wheel.name+'-RimMotion')
+        if name=='aeroFormula':
+            assert motion is None
+        else:
+            assert motion.parent==wheel and motion.hide_render and motion.hide_viewport
+            assert motion.data.uv_layers.get('Spoke coverage')
+            assert (motion.scale.x<0)==axle.endswith('left')
     for side in ['L','R']:
         sleeve=b.data.objects['Sleeve'+side]
         assert len(sleeve['wrist'])==3 and sleeve['length']>0

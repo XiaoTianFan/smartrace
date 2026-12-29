@@ -27,18 +27,23 @@ export function createGhost(car:CarModel){
   simple.flatShading=true;
   const far:T.Mesh[]=[],near:T.Mesh[]=[];
   const targets=new Set<T.Object3D>();
+  // The translucent comparison uses the physical rim even if cloned while
+  // the shutter is open. An extra swept surface would fill in the wheel.
+  const swept:T.Mesh[]=[];
   group.traverse(o=>{
+    if(o instanceof T.Mesh&&o.material.name==='RimMotion')swept.push(o);
     if(o instanceof T.Mesh&&o.layers.isEnabled(1)&&o.parent){
       targets.add(o.parent);
       far.push(o);
     }
   });
+  for(const o of swept)o.removeFromParent();
   let distant=false;
   const pivots:T.Object3D[]=[],wheels:T.Object3D[]=[];
   group.traverse(o=>{
     if(o instanceof T.Mesh){
       // A clone taken in driver view inherits the hidden rear wheel skins.
-      if(o.parent?.name.startsWith('rear-'))o.visible=true;
+      if(o.parent?.name.startsWith('rear-')||o.parent?.name.startsWith('front-'))o.visible=true;
       o.castShadow=false;o.receiveShadow=false;
       if(o.layers.isEnabled(1)){
         o.name='Distant-'+o.parent!.name;

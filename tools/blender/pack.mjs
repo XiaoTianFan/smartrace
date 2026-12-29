@@ -26,7 +26,8 @@ for (const id of process.argv.slice(2)){
   let maxError=0,lightEntries=0,uvEntries=0;
   for (const m of root.listMeshes())for (const p of m.listPrimitives()){
     const uv=p.getAttribute('TEXCOORD_0');
-    if(uv&&p.getMaterial()?.getName()!=='Tyre'&&!packed.has(uv)){
+    // Tyre and spoke fields have their own [0,1] angular coordinates.
+    if(uv&&!['Tyre','RimMotion'].includes(p.getMaterial()?.getName())&&!packed.has(uv)){
       const raw=uv.getArray();
       if(!(raw instanceof Float32Array))throw new Error('Expected float UV on '+m.getName());
       const values=new Uint16Array(raw.length);
