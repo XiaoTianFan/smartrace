@@ -7,7 +7,6 @@ export const viewZh:Record<string,string>={
   'Nose':'车头','Centre':'中部','Tail':'车尾','Cancel':'取消','Capture':'拍摄','Save PNG':'保存 PNG',
   'Captured replay photo':'回放照片','Could not render photo':'照片渲染失败',
   'Rendering photo · {percent}%':'正在渲染 · {percent}%',
-  'Compare body dimensions':'对比车身尺寸',
   'Palette {number}':'配色方案 {number}','Camera':'相机','Lens':'视角','Reset camera':'重置视角','Line and apexes':'走线和弯心',
   'Onboard framing':'车载镜头构图','Wide':'广角','Track focus':'赛道特写',
   'Telemetry overlay':'遥测信息','Halo post and pitot':'Halo 中柱与空速管','Camera motion':'动态镜头','Retry 3D view':'重新加载三维视图',

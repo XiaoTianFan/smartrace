@@ -30,7 +30,7 @@ On tall screens the camera reveals the column, suit and knee panels below the wh
 
 The four hubs now follow the rendered road separately. A short history of simulated acceleration drives body pitch and roll. The driver's eyes, mirrors and column ride with the body. The same frame reproduces the same pose after a seek. Turning off motion keeps the wheels on the road and removes the load response. The spring and roll rates in [suspension.ts](../src/three/suspension.ts) are visual estimates.
 
-Use **View and livery → Compare body dimensions** to open [Vehicle studio](https://smartrace.xiaotianfanx.com/studio/). Compare two generations at a common physical scale, then choose **Open replay** for the corresponding on-track view. [Measurements](reference/coachwork.md) include tyre and glass heights and the dimensions of the reference cars.
+The [vehicle measurements](reference/coachwork.md) include tyre and glass heights and the dimensions of the reference cars.
 
 In **Onboard**, open **View and livery**. **Wide** shows the wheel, mirrors and road. **Track focus** keeps the camera at its mounting point and narrows the view around the approaching corner. The choice is saved per car. [Try it at Austin Turn 19](https://smartrace.xiaotianfanx.com/?view=onboard&track=cota-gp&car=aeroFormula&at=4900&framing=track). Link to either framing with `framing=wide` or `framing=track` and a car ID.
 

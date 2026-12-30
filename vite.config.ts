@@ -27,7 +27,6 @@ export default defineConfig(({ command }) => {
     build: {
       target: 'es2022', sourcemap: false,
       rollupOptions: {
-        input: { index: 'index.html', studio: 'studio/index.html' },
         output: {
           manualChunks(id) {
             // Split the renderer at Three's public core and WebGL entry points.

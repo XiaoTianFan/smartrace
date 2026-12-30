@@ -8,7 +8,7 @@ The revised cars have their own hard points in metres. Each axle, tyre, windscre
 
 ## Four views at a common scale
 
-[Compare both generations in Vehicle studio](https://smartrace.xiaotianfanx.com/studio/?car=aeroFormula&angle=side&split=35). Drag the divider or use the arrow keys. Select **Previous** or **Rebuilt** to inspect a complete car. Copy the address to share a particular angle and split.
+The plates below compare both generations at the same scale. The interactive divider remains available to contributors on the local Vite server at `/studio/`.
 
 At full resolution one pixel equals 5 mm. Side and overhead views span 6.4 m, with the nose on the left. The midpoint of the two axles is fixed 24 pixels to the right of centre. Front and rear views span 3.2 m. The tyre contact line stays at a fixed height in the upright views. Expand each comparison for the overhead, front and rear angles. The old sources are from [revision df68306](https://github.com/XiaoTianFan/smartrace/tree/df6830631befebfb64576a5c1db2dbde994b0b91/models). The [Blender camera script](../../tools/blender/profile.py) uses orthographic projection. In Orbit the camera uses a longer perspective lens and enough room for both overhangs.
 

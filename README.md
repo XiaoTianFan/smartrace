@@ -10,7 +10,7 @@ Open **View and livery** in Driver to adjust the lens. The default 59° setting 
 
 [Browse the 17 layouts by cockpit view](docs/circuit-index.md) and open each corner in either direction. The index includes chase and orbit views of other parts of each circuit.
 
-[Compare the old and rebuilt cars in Vehicle studio](https://smartrace.xiaotianfanx.com/studio/). The divider compares pairs of Blender renders at the same scale. Choose any car and direction, then open its matching on-track angle. See the [measurements and design references](docs/reference/coachwork.md).
+[Vehicle measurements and design references](docs/reference/coachwork.md) include pairs of Blender renders at a common scale.
 
 [Check the six photographic viewpoints](docs/reference/registration.md) or [compare overall car proportions](docs/reference/coachwork.md) with matched Blender side views and the dimensions measured on the replay meshes. Try the [Formula profile](https://smartrace.xiaotianfanx.com/?view=orbit&angle=side&track=cota-gp&car=aeroFormula&at=680) and [GT overhead](https://smartrace.xiaotianfanx.com/?view=orbit&angle=top&track=cota-gp&car=touringRWD&at=680).
 

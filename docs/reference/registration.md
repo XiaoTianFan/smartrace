@@ -1,6 +1,6 @@
 # Checking the shape against photographs
 
-[Formula in the replay](https://smartrace.xiaotianfanx.com/?view=orbit&track=cota-gp&car=aeroFormula&at=680) · [GT in the replay](https://smartrace.xiaotianfanx.com/?view=orbit&track=cota-gp&car=touringRWD&at=680) · [Compare both generations to scale](https://smartrace.xiaotianfanx.com/studio/)
+[Formula in the replay](https://smartrace.xiaotianfanx.com/?view=orbit&track=cota-gp&car=aeroFormula&at=680) · [GT in the replay](https://smartrace.xiaotianfanx.com/?view=orbit&track=cota-gp&car=touringRWD&at=680)
 
 Wheelbase alone cannot check the length of a wing, the curve of the cockpit protection or the position of a cooling duct. To check those features, I aligned the axle centres and tyre sizes first, fixed the camera and inspected the remaining contours. All the images below are renders of the replay models. Each source link opens the corresponding reference separately.
 

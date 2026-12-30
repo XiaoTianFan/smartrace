@@ -99,35 +99,21 @@ with ThreadPoolExecutor(max_workers=6) as pool:
         count+=1
         if count%25==0:print('Matched',count,flush=True)
 print(json.dumps({'origin':root,'matched':count,'bytes':total,'entry':entry}))
-def verify_studio():
-    page=fetch('/studio/').decode()
-    assert '<title>SmartRace · Vehicle studio</title>' in page, 'Studio route missing'
-    module=re.search(r'<script[^>]+src="(/assets/studio-[^"]+\.js)"',page)[1]
-    for path in set(re.findall(r'href="(/assets/[^"]+\.(?:css|js))"', page)):
-        assert path in imports or not path.endswith('.js'), 'Unexpected code on comparison page'
-        if path not in wire:
-            body=fetch(path)
-            assert body and not body.startswith(b'<!doctype'),path
-    studio=fetch(module).decode()
-    assert 'DriveViewport-' not in studio and '/drive/' not in studio
-    assert all(name not in page and name not in studio for name in engine)
-    pictures=set(re.findall(r'/assets/[\w-]+\.jpg',studio))
-    expected=list(Path('studio/profiles').glob('*.jpg'))
-    assert len(pictures)==len(expected)==24, 'Expected four pairs for each of the three cars'
-    def check(f):
-        files=[p for p in pictures if re.fullmatch('/assets/'+re.escape(f.stem)+r'-[\w-]{8}\.jpg',p)]
-        assert len(files)==1,f
-        assert fetch(files[0])==f.read_bytes(),f
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        list(pool.map(check,expected))
-    print(json.dumps({'studio':module,'matchedPlates':len(expected)}),flush=True)
-    return module
-studio_entry=verify_studio()
+# The measurement tool is an offline reference only. Check the server
+# as well as the links so a direct bookmark cannot reopen the page.
+assert '/studio/' not in html+code+drive and 'Compare body dimensions' not in drive
+for path in ('/studio','/studio/','/studio/index.html','/studio/?car=aeroFormula'):
+    status=subprocess.check_output(['curl','-sSL','--retry','2','--max-time','30',
+        '--proto','=https','-o','/dev/null','-w','%{http_code}',root+path]).decode()
+    assert status in {'404','410'},path+' returned '+status
+print('Verified removal of the comparison page',flush=True)
 if args.dist:
     # Content-hashed files are immutable on Vercel. Check that the active
     # HTML points at this version even if older URLs are still edge cached.
     assert entry in (args.dist/'index.html').read_text()
-    assert studio_entry in (args.dist/'studio/index.html').read_text()
+    assert not (args.dist/'studio').exists()
+    for pattern in ('studio-*','old-*.jpg','new-*.jpg'):
+        assert not list((args.dist/'assets').glob(pattern)),pattern+' should be excluded'
     outputs=[f for f in (args.dist/'assets').glob('*') if f.suffix in {'.js','.css','.wasm','.woff','.woff2'}]
     def match_output(f):
         assert fetch('/assets/'+f.name)==f.read_bytes(),f.name+' differs from dist'

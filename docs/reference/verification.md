@@ -1,6 +1,8 @@
 # Vehicle studio and replay verification
 
-[Open Vehicle studio](https://smartrace.xiaotianfanx.com/studio/) · [Review the vehicle references](coachwork.md) · [Review all 17 circuits](../circuit-index.md)
+[Review the vehicle references](coachwork.md) · [Review all 17 circuits](../circuit-index.md)
+
+The comparison page is now an offline reference. The production build omits its HTML, scripts, styles and plates.
 
 ## Vehicle comparison
 
