@@ -23,6 +23,15 @@ export function traceStation(progress:number,count:number){
   return ((Math.round(progress*count)%count)+count)%count;
 }
 
+/** The chart and the cockpit share display precision. A trace can cross
+ * zero within a bin even when the driver is holding the wheel straight. */
+export function traceReading(channel:ReplayTrace['channel'],value:number|null){
+  if(value==null)return '—';
+  const tenths=channel==='turning';
+  const centred=Math.abs(value)<(tenths ? .05 : .5);
+  return (centred?0:value).toFixed(tenths?1:0);
+}
+
 function horizon(trace:ReplayTrace,bin:number){
   const points=Array.from({length:19},(_,i)=>{
     const k=(bin+i-9+trace.model.length)%trace.model.length;
@@ -50,13 +59,13 @@ export const ReplayReference=memo(function ReplayReference({trace,bin,inspect,re
   trace:ReplayTrace;bin:number;inspect:()=>void;remove:()=>void;
 }){
   const {t}=useI18n();
-  const format=(value:number|null)=>value==null?'—':value.toFixed(trace.channel==='turning'?1:0);
+  const format=(value:number|null)=>traceReading(trace.channel,value);
   return <div className="replay-reference" role="group" aria-label={t('Qualifying comparison by distance')}>
     <button type="button" className="trace-examine" onClick={inspect} aria-label={t('Inspect this section in the chart')}
       title={t('Inspect this section in the chart')}>
       {horizon(trace,bin)}
       <span className="trace-kind">{t(trace.title)} {trace.units} · 20 m</span>
-      <span className="trace-candidate"><span>{t('Candidate')}</span><b>{format(trace.model[bin])}</b></span>
+      <span className="trace-simulated"><span>{t('Candidate')}</span><b>{format(trace.model[bin])}</b></span>
       <span className="trace-source"><span>{trace.source}</span><b>{format(trace.observed[bin])}</b></span>
     </button>
     <button type="button" className="trace-close" aria-label={t('Remove qualifying comparison')} onClick={remove}>×</button>

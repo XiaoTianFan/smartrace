@@ -183,9 +183,9 @@ A [comparison of the two builds](pace/startup.csv) measures the HTML, every dire
 
 | Stock map entry | Previous bytes | New bytes | Reduction |
 | --- | ---: | ---: | ---: |
-| Entry documents and code before a separate layout request | 365,026 | 272,684 | 25.3% |
-| Yas Marina with road and Formula replay, forward | 612,105 | 542,804 | 11.3% |
-| Indianapolis Sport Historic with road and Formula replay, forward | 523,518 | 442,460 | 15.5% |
+| Entry documents and code before a separate layout request | 365,026 | 272,733 | 25.3% |
+| Yas Marina with road and Formula replay, forward | 612,105 | 542,853 | 11.3% |
+| Indianapolis Sport Historic with road and Formula replay, forward | 523,518 | 442,509 | 15.5% |
 
 The earlier build included all roads in its initial scripts. A direct comparison includes the selected layout and lap. Across 102 stock cases that total fell by **8.4% to 15.9%**, with a median reduction of **12.7%**. Loading another layout now requires an additional cached file. These are transfer-size estimates. They cannot predict how long a particular connection will take.
 

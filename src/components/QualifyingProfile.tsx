@@ -15,7 +15,7 @@ import {useI18n} from '../i18n';
 import {paceProfile,profileErrors, type Channel, type QualifyingBand} from '../lib/paceProfile';
 import type {LapResult,VehicleProfile,LineSetup} from '../model/schema';
 import type {YearFields} from '../lib/qualifyingYears';
-import type {WatchTrace} from './ReplayReference';
+import {traceReading,type WatchTrace} from './ReplayReference';
 import type {PaceTarget} from '../lib/replayLink';
 
 export interface ProfileProps {
@@ -91,7 +91,7 @@ export function QualifyingProfile({lap,vehicle,length,year,seasons,historical,pr
   const segment=studyWindow(lap,length,n,focus);
   const {start,span}=segment;
   const station=(i:number)=>Math.round(i*length/n).toLocaleString(locale)+' m';
-  const format=(v:number)=>wheel?Math.round(v)+'°':(channel==='turning'?v.toFixed(1):String(Math.round(v)))+channels[channel].units;
+  const format=(v:number)=>traceReading(wheel?'wheel':channel,v)+(wheel?'°':channels[channel].units);
   const candidate=useMemo(()=>paceProfile(lap,vehicle,length,wheel?'wheel':channel,n),[lap,vehicle,length,channel,n,wheel]);
   const axis=useMemo(()=>{
     const limit=Math.max(1,Math.ceil(Math.max(...upper,...median,...candidate)/10)*10);

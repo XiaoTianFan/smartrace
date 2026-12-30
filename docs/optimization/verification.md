@@ -13,6 +13,7 @@ The web app, the [case records](cases), [summary](benchmark-summary.md) and [por
 | Does the line resemble the drivers' choices? | [Eight comparison onboards](../pace/section-scores.csv) through 2025, with lane labels kept out of the direct path guidance. | Exact band matches improve from 458 to 594 of 689. Section-level estimates cannot establish centimetre precision. |
 | Does a driver fit carry over? | [Same controls on later fields](../pace/driver-transfer.csv), including a six-driver Spa 2020 group and a Silverstone 2024 group kept outside the main study. | On the 2025 field the speed error falls from 9.18 to 8.50 km/h. Brake-switch disagreement falls from 5.13% to 4.21% of distance. |
 | Does the built app receive exactly the tested geometry? | [Production module check](../../scripts/verify-pages.mjs) imports each emitted road, setup, reference and season page. | 17 roads, 102 setups, 8 chart tables, 9 layout-specific telemetry pages and 18 single-season fields. The check treats rounded negative zero as zero. |
+| Does the 3D readout match the chart? | [Channel audit](../../scripts/review/qualifying.mts) selects each driver or field, then pins the available signals at three points per lap. | All 888 pairs agree across 55 source choices and 296 signal series. The scan covers 80,022 bins. The 177 missing wheel observations remain unreported. |
 
 The [calibration notes](../pace/README.md) explain source dates, evidence quality, extrapolation to other roads and differences between the 2023–25 and 2026 fields. Precision in numerical comparisons is much finer than prediction accuracy.
 
@@ -23,6 +24,7 @@ Use a full checkout with the root lockfile. The [test list](test-results.txt) re
 ```sh
 npm ci
 node --import tsx --test --test-concurrency=2 tests/*.test.ts
+node --import tsx --test scripts/review/qualifying.mts
 python3 tests/validate-schemas.py
 npm run build
 npm run check:pages

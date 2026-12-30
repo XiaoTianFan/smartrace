@@ -1,4 +1,10 @@
-# Inspect replay geometry and materials
+# Inspect replay data, geometry and materials
+
+## Compare the qualifying chart and 3D readout
+
+Run `node --import tsx --test scripts/review/qualifying.mts` from the repository root after `npm ci`. This check uses the stock lap files and React test renderer. It needs no graphics setup. It selects each available driver, annual field and combined field, follows each channel in the replay, and compares the displayed values at three positions. It checks every sample for missing or invalid numbers and negative zero. Clear wheel readings and gaps remain distinct.
+
+## Render the scene
 
 For a driver view of the GT or hatch, `CHECK_GLASS=1` renders a second frame with the inner reflection hidden. The check reports the pixel count, mean change, peak channel change and extra triangles before image compression. Use an identical camera pose to compare revisions.
 

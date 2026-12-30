@@ -5,10 +5,15 @@ import assert from 'node:assert/strict';
 import {tracks} from '../src/data';
 import {qualifyingYears} from '../src/lib/qualifyingYears';
 import {QualifyingProfile,type ProfileProps} from '../src/components/QualifyingProfile';
-import {ReplayReference,traceStation,type ReplayTrace} from '../src/components/ReplayReference';
+import {ReplayReference,traceReading,traceStation,type ReplayTrace} from '../src/components/ReplayReference';
 import {optimizationRecordFor} from '../src/lib/optimizedDefaults';
 import {vehicleProfiles} from '../src/model/vehicles';
 import {simulateLap} from '../src/model/engine';
+
+test('steering rounds symmetrically around centre and keeps missing observations separate',()=>{
+  assert.deepEqual([-.5,-.49,-0,0,.49,.5,null].map(v=>traceReading('wheel',v)),['-1','0','0','0','0','1','—']);
+  assert.deepEqual([-.05,-.049,0,.049,.05].map(v=>traceReading('turning',v)),['-0.1','0.0','0.0','0.0','0.1']);
+});
 
 test('the displayed station is centred on the same bin as the chart on both sides of the finish',()=>{
   const n=264;
@@ -56,6 +61,11 @@ test('a replay pin retains the chart values, real wheel gaps, source and sampled
     assert.equal(trace.source,'NOR 2024');
     assert.equal(trace.model.length,trace.observed.length);
     assert.ok(Math.abs(progress*track.lengthM-2395)<12);
+    const chart=ui!.root.findAllByProps({className:'pace-readings'})[0].findAllByType('strong')[0].children.join('');
+    await render(trace,traceStation(progress,trace.model.length));
+    const cockpit=hud!.root.findByProps({className:'trace-simulated'}).findByType('b').children.join('');
+    assert.equal(cockpit,'0');
+    assert.equal(chart,cockpit+'°');
     const missing=trace.observed.indexOf(null);
     const visible=trace.observed.findIndex(v=>v!=null&&Math.abs(v)>10);
     assert.ok(missing>=0&&visible>=0);
