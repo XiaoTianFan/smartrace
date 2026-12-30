@@ -191,6 +191,30 @@ test('sample rates, stereo headroom, invalid banks, fixed memory and stalled ren
   }
 });
 
+test('long rendering frames keep the engine audible, while a stalled replay still fades out',()=>{
+  const hz=48000;
+  const kernel=new Kernel({module,bank},hz);
+  const packet=point();
+  function render(duration:number){
+    const left=new Float32Array(Math.round(hz*duration));
+    kernel.process(left,new Float32Array(left.length));
+    return rms(left.subarray(-1200));
+  }
+  // A cold scene can take several slow frames to settle after a camera change.
+  for(const gap of [.29,.47,.59,.51,.62,.38]){
+    kernel.update(packet);
+    assert.ok(render(gap)>.015,'heard a dropout with '+gap+' seconds between frames');
+    packet.snap=false;
+  }
+  assert.ok(render(1.15)<.00001);
+  for(let i=0;i<90;i++){
+    kernel.update(packet);
+    render(1/60);
+  }
+  // Once scheduling recovers, the short safety timeout is back.
+  assert.ok(render(.57)<.00001);
+});
+
 test('isolated throttle, pads, lateral scrub, wind, stands, road teeth and the rival have independent outputs',()=>{
   const p=point();
   const measure=(edits:Partial<SoundFrame>,mix:Partial<typeof mute>)=>

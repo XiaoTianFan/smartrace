@@ -51,7 +51,13 @@ function threaded(context:AudioContext,program:Program,gain:GainNode,fail:()=>vo
  * a compiled module into it. Keep the same mixer with a coarser block. */
 function compatibility(context:AudioContext,program:Program,gain:GainNode):Sender{
   const mixer=new Kernel(program,context.sampleRate);
-  const node=context.createScriptProcessor(1024,0,2);
+  let node:ScriptProcessorNode;
+  try{node=context.createScriptProcessor(1024,0,2)}
+  catch{
+    // Some implementations require a nonzero input channel count even
+    // for an output-only synthesizer. Leave that input disconnected.
+    node=context.createScriptProcessor(1024,1,2);
+  }
   node.onaudioprocess=({outputBuffer})=>{
     mixer.process(outputBuffer.getChannelData(0),outputBuffer.getChannelData(1));
   };

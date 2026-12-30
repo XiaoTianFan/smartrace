@@ -9,6 +9,7 @@ import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 
 export function attachAudio(dist:string){
+  const legacy=process.env.AUDIO_LEGACY==='1';
   const folder=resolve(dist,'assets');
   function asset(re:RegExp){
     const name=readdirSync(folder).find(n=>re.test(n));
@@ -43,8 +44,14 @@ export function attachAudio(dist:string){
       g.connect(analyser!);
       return g;
     }
+    createScriptProcessor(size:number,inputs:number,outputs:number){
+      assert.ok(legacy,'Unexpected fallback from AudioWorklet');
+      const node=super.createScriptProcessor(size,inputs,outputs);
+      nodes++;
+      return node;
+    }
   }});
-  Object.assign(globalThis,{AudioWorkletNode:class extends AudioWorkletNode{
+  Object.assign(globalThis,{AudioWorkletNode:legacy?undefined:class extends AudioWorkletNode{
     constructor(...args:ConstructorParameters<typeof AudioWorkletNode>){
       super(...args);nodes++;
     }

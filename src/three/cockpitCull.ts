@@ -8,6 +8,21 @@ const full:Range={start:0,end:Infinity};
 const ranges=new WeakMap<Mesh,(camera:Camera)=>Range>();
 export function driverIndexRange(mesh:Mesh,camera:Camera){return ranges.get(mesh)?.(camera)??full}
 
+function readLensBands(values:unknown,bands:number[]){
+  if(!Array.isArray(values)||!values.length||values.length%4)return;
+  const cuts:{slope:number;seat:Range;fixed:Range}[]=[];
+  let slope=0,seat=bands[0],from=bands[1],to=bands[1];
+  for(let i=0;i<values.length;i+=4){
+    const [w,s,a,b]=values.slice(i,i+4);
+    if(!Number.isFinite(w)||w<=slope||
+       ![s,a,b].every(v=>Number.isInteger(v)&&v%3===0)||
+       s<0||s>seat||a<bands[0]||a>from||b<to||b>bands[2])return;
+    cuts.push({slope:w,seat:{start:s,end:bands[1]},fixed:{start:a,end:b}});
+    slope=w;seat=s;from=a;to=b;
+  }
+  return cuts;
+}
+
 /** A closed car can occlude a spinning wheel throughout its travel.
  * The GLB certifies a sphere at each rest hub. Subtract the exact current
  * distance of the wheel centre from it on the moving chassis. This leaves
@@ -82,6 +97,7 @@ export function vehicleRange(mesh:Mesh,eye:Vector3,mount:Vector3,inside:()=>bool
   const seat=cockpit?{start:0,end:bands[1]}:full;
   const fixed=cockpit?{start:bands[0],end:bands[2]}:full;
   const tilted=cockpit?{start:0,end:bands[3]}:full;
+  const cuts=cockpit?readLensBands(mesh.userData.lensBands,bands):undefined;
   function select(lens:Camera){
     const camera=lens as PerspectiveCamera;
     if(!camera.isPerspectiveCamera)return full;
@@ -104,8 +120,19 @@ export function vehicleRange(mesh:Mesh,eye:Vector3,mount:Vector3,inside:()=>bool
     if(Math.abs(offset(0)-e.x)>(rear?.001:.026)||
        Math.abs(offset(4)-e.y)>(rear?.001:.018)||
        Math.abs(offset(8)-e.z)>(rear?.001:.022))return full;
-    if(rear)return y<z*.42?fixed:tilted;
-    return y<z*.36&&x<z*.16?seat:tilted;
+    if(rear?y>=z*.42:y>=z*.36||x>=z*.16)return tilted;
+    // The largest horizontal ray slope through this lens is u. Expand
+    // its half-angle by the actual angle between camera and body right.
+    // This also covers head roll, off-centre lenses and portrait screens.
+    if(cuts&&u>0&&u<cuts[cuts.length-1].slope&&p[4]===0&&p[12]===0){
+      const cos=Math.abs(c[0]*b[0]+c[4]*b[1]+c[8]*b[2])-1e-7;
+      const sin=Math.sqrt(1-cos*cos),denom=cos-u*sin;
+      if(denom>0){
+        const need=(u*cos+sin)/denom;
+        for(const cut of cuts)if(need<cut.slope)return rear?cut.fixed:cut.seat;
+      }
+    }
+    return rear?fixed:seat;
   }
   ranges.set(mesh,select);
   mesh.onBeforeRender=(_r,_s,camera)=>{

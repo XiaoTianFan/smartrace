@@ -11,6 +11,8 @@ Use **Play** in either view. Sound starts only on a user gesture. The [mixer](..
 5. The contact layer follows both axles, the outside tyre load, the driven axle and brake demand. A tyre leaving the rubbered line picks up coarser rolling noise. White paint, kerb ribs and loose margins depend on tyre overlap. At Indianapolis the front and rear axles reach the seven 130.6 mm brick courses at different instants. Their predicted arrivals use the audio clock, so a short crossing can fit between two video frames.
 6. Wall reflection times depend on lateral distance. Occupied risers, the pit wall and bridges contribute to the track ambience. Cabin filtering, wind and exhaust perspective change with the camera. The comparison car has distance roll-off, panning and a Doppler shift. Near coincidence suppresses a duplicate engine.
 
+The mixer normally fades if it receives no new control packet for 420 ms. It allows 560 ms on startup. During a series of slow frames the most recent update interval can extend that limit to 960 ms. Regular updates bring it back down. Pause, mute and page hide fade the master immediately and suspend the audio context independently.
+
 The original effects were generated with Sound and processed for this replay. They include no music or broadcast recordings. The longitudinal solver does not measure transmission, acoustic response or tyre temperature. The mix illustrates a lap and does not affect its timing.
 
 ## Packaged resources

@@ -2,6 +2,7 @@ import {spawnSync} from 'node:child_process';
 import {Matrix4,Vector3} from 'three';
 import {getBounds} from '@gltf-transform/functions';
 import {sortExterior} from './exterior.mjs';
+import {sortCockpit} from './lensBands.mjs';
 
 /** Bake four contiguous ranges into each immutable cockpit mesh.
  * Use the quantised coordinates which ship to the browser. The back
@@ -103,25 +104,10 @@ function bakeCockpit(root,frame){
   }
   let tri=0,d=0,b=0,extreme=0;
   for(const {idx,node} of parts){
-    const end=new Uint32Array(5);
-    const source=idx.slice(),bin=new Uint8Array(idx.length/3);
-    for(let i=0;i<bin.length;i++){
-      const mask=child.stdout[tri++];
-      // Driver only, shared, onboard only, tilted cameras, external.
-      const rank=mask&3?[4,0,2,1][mask&3]:mask?3:4;
-      bin[i]=rank;end[rank]+=3;
-    }
-    let offset=0;
-    for(let i=0;i<end.length;i++){
-      const size=end[i];end[i]=offset;offset+=size;
-    }
-    for(let i=0;i<bin.length;i++){
-      const dst=end[bin[i]],j=3*i;
-      idx[dst]=source[j];idx[dst+1]=source[j+1];idx[dst+2]=source[j+2];
-      end[bin[i]]+=3;
-    }
-    if(end[4]!==idx.length)throw new Error('Incorrect cockpit index count');
-    node.setExtras({...node.getExtras(),viewBands:Array.from(end)});
+    const spans=sortCockpit(points,tri,idx,child.stdout.subarray(tri,tri+idx.length/3));
+    const end=spans.viewBands;
+    tri+=idx.length/3;
+    node.setExtras({...node.getExtras(),...spans});
     d+=end[1]/3;b+=(end[2]-end[0])/3;extreme+=end[3]/3;
   }
   console.log('Baked cockpit faces',{count,driver:d,onboard:b,tilted:extreme});

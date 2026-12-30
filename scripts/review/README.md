@@ -55,7 +55,7 @@ TRACE=1 node --import tsx scripts/review/sound.mts qa/indy.wav aeroFormula indy-
 MIX='{"motor":0,"opponent":0}' node --import tsx scripts/review/sound.mts qa/contact.wav touringRWD spa-francorchamps-gp 0 15 driver
 ```
 
-The first command compares the Vite AudioWorklet on a separate audio thread against the reference kernel at 44.1 and 48 kHz. With `AUDIO_DIST`, the mounted app also checks play, mute, the stereo meters, pitch and the Formula halo. The native Web Audio host cannot validate browser autoplay or iPhone audio routing.
+The first command compares the Vite AudioWorklet on a separate audio thread against the reference kernel at 44.1 and 48 kHz. With `AUDIO_DIST`, the mounted app also checks play, mute, the stereo meters, pitch and the Formula halo. Repeat that command with `AUDIO_LEGACY=1` to exercise the same controls without AudioWorklet. The native Web Audio host cannot validate browser autoplay or iPhone audio routing.
 
 `audioLaps.mts` checks each sample of all stock laps in both directions for invalid values, clipping and silent intervals. Supply a list of circuit IDs to restrict the scan. `soundBench.mts` reports median thread CPU time for 18-second mixes with control packets prepared ahead of time. Pass multiple WASM files to compare builds with the same bank and kernel interface.
 

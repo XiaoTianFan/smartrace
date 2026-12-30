@@ -223,6 +223,58 @@ test('cockpit bands select the correct eye and fall back outside the certified p
   }
 });
 
+test('narrow lenses trim only triangles outside one side of all possible eye positions',async()=>{
+  for(const vehicle of vehicleProfiles){
+    const bytes=readFileSync('public/drive/models/'+vehicle.id+'.glb');
+    const car=await loadVehicle(vehicle,Uint8Array.from(bytes).buffer);
+    const cam=new T.PerspectiveCamera(96,390/844,.075,1200);
+    const p=new T.Vector3();
+    for(const fixed of [false,true]){
+      car.setPose(0,0,0,true,false,fixed);
+      car.group.updateMatrixWorld(true);
+      const eye=fixed?car.onboard!.position:car.driverEye;
+      const radius=fixed?[.001,.001,.001]:[.026,.018,.022];
+      cam.position.copy(eye);cam.rotation.set(0,0,0);cam.updateMatrixWorld();
+      let trimmed=0,checked=0;
+      car.group.traverse(node=>{
+        if(!(node instanceof T.Mesh)||!node.userData.lensBands)return;
+        const g=node.geometry,index=g.index!.array,b=node.userData.viewBands,cuts=node.userData.lensBands;
+        const start=fixed?b[0]:0,end=fixed?b[2]:b[1];
+        const chosen=driverIndexRange(node,cam);
+        assert.ok(chosen.start>=start&&chosen.end<=end);
+        trimmed+=end-start-chosen.end+chosen.start;
+        // Turning the camera on its side invalidates the narrow horizontal cone.
+        cam.rotation.z=Math.PI/2;cam.updateMatrixWorld();
+        assert.deepEqual(driverIndexRange(node,cam),{start,end});
+        cam.rotation.z=0;cam.updateMatrixWorld();
+        const positions=g.getAttribute('position');
+        const sign=new Int8Array(positions.count),slope=new Float64Array(positions.count);
+        for(let i=0;i<positions.count;i++){
+          p.fromBufferAttribute(positions,i).applyMatrix4(node.matrixWorld).sub(eye);
+          // Exact worst corner of the rectangular eye box for this vertex.
+          sign[i]=Math.sign(p.x);
+          slope[i]=(Math.abs(p.x)-radius[0])/Math.hypot(Math.abs(p.y)+radius[1],Math.abs(p.z)+radius[2]);
+        }
+        function verify(a:number,z:number,w:number){
+          for(let i=a;i<z;i+=3){
+            const x=index[i],y=index[i+1],z0=index[i+2];
+            if(sign[x]!==sign[y]||sign[x]!==sign[z0]||Math.min(slope[x],slope[y],slope[z0])<=w)
+              assert.fail(vehicle.id+' '+node.name+' outside lens at '+w+' face '+i/3);
+            checked++;
+          }
+        }
+        for(let j=0;j<cuts.length;j+=4){
+          verify(start,cuts[j+(fixed?2:1)],cuts[j]);
+          if(fixed)verify(cuts[j+3],end,cuts[j]);
+        }
+      });
+      assert.ok(checked>0&&trimmed>0);
+      console.log(vehicle.id,fixed?'onboard':'driver','portrait triangles trimmed',trimmed/3,'lens checks',checked);
+    }
+    car.dispose();
+  }
+});
+
 test('Chase and each Orbit preset can omit hidden triangles. Free cameras, clipped surfaces and the rival keep their detail',async()=>{
   for(const vehicle of vehicleProfiles){
     const bytes=readFileSync('public/drive/models/'+vehicle.id+'.glb');

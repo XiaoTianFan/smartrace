@@ -38,7 +38,7 @@ static struct {
   float ambientL,ambientR,windL,windR,windLF,rollingL,rollingR;
   float earL,earR,crackle,surfaceL,surfaceR,delayL,delayR;
   float highpassL,highpassR,prevL,prevR;
-  float stale,gate,blend;
+  float stale,timeout,gate,blend;
   int firing,up;
   u32 written,cursor;
 } s;
@@ -129,7 +129,13 @@ API(init) int init(u32 size,float sampleRate){
 // artificial gear change or carries an old wall reflection into the new lap.
 API(drive) void drive(int profile,int selected,float rpm,float speed,float gas,float brake,
                       float scrub,float weight,float spin,int snap){
-  reset=snap||profile!=voice||!active||s.stale>.42f;
+  const int restart=snap||profile!=voice||!active;
+  reset=restart||s.stale>s.timeout;
+  // A phone compiling a cold shader or running a software renderer can
+  // miss several display deadlines. Allow for the last packet interval,
+  // then return to the short watchdog once control updates arrive on time.
+  // Pause, mute and page hide close the output gain separately.
+  s.timeout=restart?.56f:min(.96f,max(max(.42f,.22f+1.6f*s.stale),s.timeout-.55f*s.stale));
   if(reset){
     voice=profile<0||profile>CUP?GT:profile;
     highest=voice==FORMULA?12100:voice==GT?7350:6480;
@@ -430,7 +436,7 @@ API(render) void render(u32 count){
       const float farL=follow(&s.earL,left,earLp);
       const float farR=follow(&s.earR,right,earLp);
       // Prevent stuck throttle if an interrupted tab stops supplying frames.
-      const float gate=follow(&s.gate,s.stale<.42f?1.f:0.f,fadeRate);
+      const float gate=follow(&s.gate,s.stale<s.timeout?1.f:0.f,fadeRate);
       const float outL=soft((farL-follow(&s.highpassL,farL,cutoff(16)))*gate);
       const float outR=soft((farR-follow(&s.highpassR,farR,cutoff(16)))*gate);
       s.blend=min(1,s.blend+dt*185);
