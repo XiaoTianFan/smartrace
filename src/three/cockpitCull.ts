@@ -1,9 +1,46 @@
-import {BufferAttribute, Vector3, type Mesh, type BufferGeometry} from 'three';
+import {Mesh,Vector3,type Camera,type Object3D,type PerspectiveCamera} from 'three';
+import {outsideRange} from './exteriorCull';
 
-// A ghost shares the buffer but has a different visible range. Keep
-// ranges per mesh, including on renderers without onBeforeRender hooks.
-const driverRanges=new WeakMap<Mesh,()=>number>();
-export function driverIndexLimit(mesh:Mesh){return driverRanges.get(mesh)?.()??Infinity}
+interface Range {start:number;end:number}
+// One index buffer serves the cockpit, external views, and comparison.
+// A transform cloned for the opponent has no entry in this table.
+const full:Range={start:0,end:Infinity};
+const ranges=new WeakMap<Mesh,(camera:Camera)=>Range>();
+export function driverIndexRange(mesh:Mesh,camera:Camera){return ranges.get(mesh)?.(camera)??full}
+
+/** A closed car can occlude a spinning wheel throughout its travel.
+ * The GLB certifies a sphere at each rest hub. Subtract the exact current
+ * distance of the wheel centre from it on the moving chassis. This leaves
+ * each shadow proxy, rim exposure, and the cloned rival independent. */
+export function wheelWells(body:Object3D|undefined,pivots:Object3D[],cover:unknown,driver:Vector3,mount:Vector3){
+  if(!body||!Array.isArray(cover)||cover.length!==4||
+     !cover.every(r=>Number.isInteger(r)&&r>=0&&r<=470))return;
+  const radii=[0,0],q=new Vector3();
+  const rest=pivots.map((hub,i)=>{
+    hub.traverse(mesh=>{
+      const r=mesh.userData.hubRadius;
+      if(!(mesh instanceof Mesh)||mesh.castShadow||mesh.layers.isEnabled(1)||!Number.isInteger(r)||r<=0)return;
+      mesh.intersectsFrustum=frustum=>r>radii[i]&&frustum.intersectsObject(mesh);
+    });
+    return hub.position.clone();
+  });
+  return (lens?:PerspectiveCamera,fixed=false)=>{
+    radii[0]=radii[1]=0;
+    if(!lens||lens.parent||!body.parent)return;
+    const p=lens.projectionMatrix.elements;
+    const u=(1+Math.abs(p[8]))/p[0],v=(1+Math.abs(p[9]))/p[5];
+    if(lens.near*lens.near*(1+u*u+v*v)>.319*.319)return;
+    // The renderer updates the hierarchy later. Refresh just the path to
+    // the sprung body in order to validate this particular camera now.
+    body.worldToLocal(q.copy(lens.position)).sub(fixed?mount:driver);
+    if(Math.abs(q.x)>(fixed?.001:.026)||Math.abs(q.y)>(fixed?.001:.018)||
+       Math.abs(q.z)>(fixed?.001:.022))return;
+    for(let i=0;i<2;i++){
+      q.copy(rest[i]).applyQuaternion(body.quaternion).add(body.position);
+      radii[i]=cover[(fixed?2:0)+i]-2-1000*q.distanceTo(pivots[i].position);
+    }
+  };
+}
 
 /** A deep footwell often falls just below a landscape shot. Its sphere
  * extends up to the steering wheel. Test each local box against the six
@@ -29,47 +66,51 @@ export function cockpitBounds(mesh:Mesh){
   };
 }
 
-/** Only static body and cabin parts qualify. Bound the driver's rays by
- * the eye and its maximum head travel. If all three vertices are behind
- * every possible near plane then the triangle cannot reach the screen.
- * The full set of indices remains available for Orbit and the ghost. */
-export function driverRange(mesh:Mesh,eye:Vector3,driver:()=>boolean){
-  const g:BufferGeometry=mesh.geometry;
-  const idx=g.index;
-  if(!idx||idx.count<96)return;
-  const p=g.attributes.position;
-  // Chassis dimensions have already scaled matrixWorld. At bind time the
-  // origin and axes of the car coincide with the world reference frame.
-  const xyz=new Vector3(),matrix=mesh.matrixWorld;
-  const ahead=new Uint8Array(p.count);
-  for(let i=0;i<p.count;i++){
-    xyz.fromBufferAttribute(p,i).applyMatrix4(matrix).sub(eye);
-    // Allow the tighter lens's 6.58 m downward aim at 18 m, the same
-    // 1.85 m horizontal aim and the full range of eye movement.
-    // The conservative envelope includes the entire image, even in portrait.
-    ahead[i]=Number(xyz.z<.065+.13*Math.abs(xyz.x)+.39*Math.abs(xyz.y));
+/** The offline pass proves visibility over a bounded eye box and sorts
+ * opaque triangles into overlapping driver/onboard ranges. At runtime we
+ * check the actual head position and lens, including transport offsets.
+ * Custom and out-of-range cameras always retain the whole buffer. */
+export function vehicleRange(mesh:Mesh,eye:Vector3,mount:Vector3,inside:()=>boolean,onboard:()=>boolean,
+    views:unknown,bounds:unknown){
+  const g=mesh.geometry,body=mesh.parent;
+  const bands=mesh.userData.viewBands;
+  if(!g.index||!body)return;
+  const exterior=outsideRange(mesh,views,bounds);
+  const cockpit=Array.isArray(bands)&&bands.length===5&&bands[4]===g.index.count&&
+    bands.every((x,i)=>Number.isInteger(x)&&x%3===0&&x>=(bands[i-1]??0));
+  if(!cockpit&&!exterior)return;
+  const seat=cockpit?{start:0,end:bands[1]}:full;
+  const fixed=cockpit?{start:bands[0],end:bands[2]}:full;
+  const tilted=cockpit?{start:0,end:bands[3]}:full;
+  function select(lens:Camera){
+    const camera=lens as PerspectiveCamera;
+    if(!camera.isPerspectiveCamera)return full;
+    if(!inside())return exterior?.(camera)??full;
+    if(!cockpit)return full;
+    const c=camera.matrixWorldInverse.elements,b=body!.matrixWorld.elements;
+    const z=c[2]*b[8]+c[6]*b[9]+c[10]*b[10];
+    const x=Math.abs(c[2]*b[0]+c[6]*b[1]+c[10]*b[2]);
+    const y=Math.abs(c[2]*b[4]+c[6]*b[5]+c[10]*b[6]);
+    const rear=onboard();
+    if(!(z>0&&x<z*(rear?.006:.19)&&y<z*1.05))return full;
+    // Every corner of the near clip rectangle must lie inside the sphere
+    // excluded by the visibility bake. Otherwise it could slice a blocker.
+    const p=camera.projectionMatrix.elements;
+    const u=(1+Math.abs(p[8]))/p[0],v=(1+Math.abs(p[9]))/p[5];
+    if(camera.near*camera.near*(1+u*u+v*v)>.319*.319)return full;
+    const e=rear?mount:eye,m=camera.matrixWorld.elements;
+    const dx=m[12]-b[12],dy=m[13]-b[13],dz=m[14]-b[14];
+    const offset=(i:number)=>dx*b[i]+dy*b[i+1]+dz*b[i+2];
+    if(Math.abs(offset(0)-e.x)>(rear?.001:.026)||
+       Math.abs(offset(4)-e.y)>(rear?.001:.018)||
+       Math.abs(offset(8)-e.z)>(rear?.001:.022))return full;
+    if(rear)return y<z*.42?fixed:tilted;
+    return y<z*.36&&x<z*.16?seat:tilted;
   }
-  const a=idx.array;
-  let count=0;
-  for(let i=0;i<a.length;i+=3){
-    if(ahead[a[i]]||ahead[a[i+1]]||ahead[a[i+2]])count+=3;
-  }
-  if(count>a.length*.94)return;
-  // Stable partition to respect surface order. Keep one index upload.
-  const sorted=a.slice();
-  let front=0,back=count;
-  for(let i=0;i<a.length;i+=3){
-    const keep=ahead[a[i]]||ahead[a[i+1]]||ahead[a[i+2]];
-    const j=keep?front:back;
-    sorted[j]=a[i];sorted[j+1]=a[i+1];sorted[j+2]=a[i+2];
-    if(keep)front+=3;else back+=3;
-  }
-  // A glTF accessor can be used in several geometries. Leave its original
-  // contents intact. A clone for the ghost shares this geometry without
-  // copying the callbacks. Restore the full interval after each draw.
-  g.setIndex(new BufferAttribute(sorted,1));
-  const limit=()=>driver()?count:Infinity;
-  driverRanges.set(mesh,limit);
-  mesh.onBeforeRender=()=>{g.setDrawRange(0,limit())};
+  ranges.set(mesh,select);
+  mesh.onBeforeRender=(_r,_s,camera)=>{
+    const {start,end}=select(camera);
+    g.setDrawRange(start,end-start);
+  };
   mesh.onAfterRender=()=>{g.setDrawRange(0,Infinity)};
 }

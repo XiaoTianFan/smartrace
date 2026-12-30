@@ -140,4 +140,5 @@ export function addTreeLines(scene:T.Group,meta:Metadata,correct:Correction|unde
     }
     scene.add(mesh);
   }
+  return material;
 }

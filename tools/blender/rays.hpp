@@ -37,17 +37,21 @@ RTCRayHit trace(RTCScene scene,V origin,V dir,float near,float far){
     rtcIntersect1(scene,&h);
     return h;
 }
-bool blocked(RTCScene scene,V origin,V sun,const Cutout* coords,const Image* images) {
+float blockerDistance(RTCScene scene,V origin,V sun,const Cutout* coords,const Image* images,float limit) {
     float near=.008f;
     for(int j=0;j<32;j++){
-        const auto h=trace(scene,origin,sun,near,520.f);
-        if(h.hit.geomID==RTC_INVALID_GEOMETRY_ID)return false;
+        const auto h=trace(scene,origin,sun,near,limit);
+        if(h.hit.geomID==RTC_INVALID_GEOMETRY_ID)return limit;
         const auto& c=coords[h.hit.primID];
-        if(!c.kind)return true;
+        if(!c.kind)return h.ray.tfar;
         const float x=h.hit.u,y=h.hit.v,w=1.f-x-y;
-        if(images[int(c.kind)-1].blocks(c.u0*w+c.u1*x+c.u2*y,c.v0*w+c.v1*x+c.v2*y))return true;
+        if(images[int(c.kind)-1].blocks(c.u0*w+c.u1*x+c.u2*y,c.v0*w+c.v1*x+c.v2*y))return h.ray.tfar;
         near=h.ray.tfar+.001f;
+        if(near>=limit)return limit;
     }
-    return true;
+    return near;
+}
+bool blocked(RTCScene scene,V origin,V sun,const Cutout* coords,const Image* images) {
+    return blockerDistance(scene,origin,sun,coords,images,520.f)<520.f;
 }
 }

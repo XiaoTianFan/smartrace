@@ -2,6 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {daylight,lightFor} from '../src/three/daylight';
+import {airAxis,forwardLight} from '../src/three/atmosphere';
+import {circuitAir,ridgeMaterial} from '../src/three/relief';
 import {tracks} from '../src/data';
 import lighting from '../src/three/lighting.json';
 
@@ -27,6 +29,9 @@ test('all circuits have a keyed lighting study and switching layouts keeps only 
     assert.ok(world.fog instanceof T.FogExp2);
     assert.equal(style.density,world.fog.density);
     assert.equal(world.children.filter(x=>x.name==='trackside-sky').length,1);
+    const axis=airAxis(id);
+    assert.ok(Math.abs(1-axis.w-style.clouds)<1e-8);
+    assert.ok(rig.reflection.sun.distanceTo(new T.Vector3(axis.x,axis.y,axis.z))<1e-8);
     const up=new T.Vector3(0,1,0);
     for(const n of [0,.01,1,1337]){
       const p=new T.Vector3(n,87.6,n*.882);
@@ -65,4 +70,26 @@ test('all circuits have a keyed lighting study and switching layouts keeps only 
   assert.equal(world.environment,null);
   assert.equal(sun.target.parent,null);
   assert.equal(world.getObjectByName('trackside-sky'),undefined);
+});
+
+test('the sky, distant relief, opaque track and instanced foliage share the sunlight direction',()=>{
+  const axis=airAxis('yas-marina-gp');
+  for(const mat of [new T.MeshStandardMaterial(),new T.MeshBasicMaterial()]){
+    const standard=mat instanceof T.MeshStandardMaterial;
+    const {vertexShader,fragmentShader}=T.ShaderLib[standard?'standard':'basic'];
+    const shader={vertexShader,fragmentShader,uniforms:{} as Record<string,T.IUniform>};
+    circuitAir(mat,axis);
+    mat.onBeforeCompile(shader as Parameters<typeof mat.onBeforeCompile>[0],{} as T.WebGLRenderer);
+    assert.equal(shader.uniforms.airAxis.value,axis);
+    assert.ok(shader.fragmentShader.includes(forwardLight));
+    assert.equal(shader.vertexShader.includes('airVector=mvPosition.xyz'),!standard);
+    assert.equal(shader.fragmentShader.includes('-geometryViewDir'),standard);
+    mat.dispose();
+  }
+  const texture=new T.Texture();
+  const ridge=ridgeMaterial(texture,1800,axis);
+  assert.equal(ridge.uniforms.airAxis.value,axis);
+  assert.ok(ridge.fragmentShader.includes(forwardLight));
+  assert.ok(ridge.vertexShader.indexOf('airVector = view.xyz')<ridge.vertexShader.indexOf('view.xyz *='));
+  ridge.dispose();texture.dispose();
 });

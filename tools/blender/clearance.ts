@@ -84,7 +84,7 @@ for(const v of vehicleProfiles){
     const parent=o.parent.name;
     if(/^(Hand[LR]|Sleeve[LR]|Steering|UpperArm[LR])$/.test(parent)||
         (parent==='LCD'&&o.parent.parent?.name==='Steering'))moving.push(new Part(o));
-    else if(/^(Coachwork|Interior|DashLeds|LapSuit|HaloPost|LCD)$/.test(parent))fixed.push(new Part(o));
+    else if(/^(Coachwork|Interior|DashLeds|LapSuit|HaloPost|HaloArch|LCD)$/.test(parent))fixed.push(new Part(o));
   });
   const result=new Map<string,Crash>();
   if(!moving.length||!fixed.length||![1,-1,0].every(n=>moving.some(m=>m.side===n)))

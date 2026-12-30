@@ -3,8 +3,8 @@ import * as T from 'three';
 /** Physical screen dimensions relative to the LCD anchor, in metres. */
 export const panel={width:.14,height:.085,z:.0013} as const;
 
-// One immutable glyph sheet per cockpit. The LCD takes a four-float vector
-// per update, including arbitrary jumps while seeking. LEDs are independent.
+// One immutable glyph sheet per cockpit. The LCD takes six scalars per
+// update, including arbitrary jumps while seeking. LEDs are independent.
 export function mountLCD(lcd:T.Object3D){
   if(typeof document==='undefined')return;
   const canvas=document.createElement('canvas');
@@ -21,24 +21,28 @@ export function mountLCD(lcd:T.Object3D){
   sheet.name='instrument glyphs';
   sheet.colorSpace=T.NoColorSpace;
   const display=new T.Vector4();
+  const shift=new T.Vector2(1,0);
   const mat=new T.MeshBasicMaterial({map:sheet,toneMapped:false});
   mat.onBeforeCompile=shader=>{
     shader.uniforms.display={value:display};
+    shader.uniforms.shiftReading={value:shift};
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <map_pars_fragment>','#include <map_pars_fragment>\n'+lcdSource)
       .replace('#include <map_fragment>',lcdFragment);
   };
   const screen=new T.Mesh(new T.PlaneGeometry(panel.width,panel.height),mat);
   screen.userData.values=display;
+  screen.userData.shift=shift;
   screen.name='lap-display';screen.position.z=panel.z;
   lcd.add(screen);
-  return display;
+  return {values:display,shift};
 }
 
 // Coordinates are in panel units with the origin at the top left. Explicit
 // derivatives avoid smearing adjacent glyphs when the wheel rotates.
 const lcdSource=`
   uniform vec4 display;
+  uniform vec2 shiftReading;
   vec2 ddx,ddy;
   float coverage(vec2 at,vec2 scale){
     vec2 unit=vec2(1./1024.,-1./256.);
@@ -66,15 +70,25 @@ const lcdFragment=`
   ddx=dFdx(p);ddy=dFdy(p);
   vec3 ice=vec3(.37,.62,.68),paper=vec3(.92,.99,.92);
   vec3 face=vec3(.002,.006,.009);
-  if(p.y<124.){
-    if(p.x<208.){
-      face+=paper*digitsAt(p-vec2(105.,50.),display.x,display.x>=1000.?48.:60.,100.,0.);
-      face+=ice*labelAt(p-vec2(105.,109.),0.,22.);
-    }else{
+  if(p.y<14.){
+    float cell=(p.x-4.)/20.8;
+    float level=clamp((shiftReading.y-.68)*3.17,0.,1.);
+    vec3 light=cell<6.?vec3(.05,1.,.31):cell<11.?vec3(1.,.105,.03):vec3(.15,.46,1.);
+    if(cell>=0.&&cell<15.&&fract(cell)<.87&&p.y>3.)
+      face+=floor(cell)+.5<15.*level?light:vec3(.016,.028,.035);
+  }else if(p.y<124.){
+    if(p.x<211.){
+      face+=paper*digitsAt(p-vec2(105.,56.),display.x,display.x>=1000.?48.:60.,92.,0.);
       float steer=display.y;
-      face+=paper*digitsAt(p-vec2(263.,53.),abs(steer),17.,35.,1.);
-      face+=ice*labelAt(p-vec2(263.,89.),steer>0.?1.:steer<0.?2.:3.,22.);
-      if(p.x<210.&&p.y>24.&&p.y<106.)face+=vec3(.022,.05,.056);
+      if(p.y>94.){
+        face+=ice*labelAt(p-vec2(33.,109.),0.,20.);
+        face+=ice*labelAt(p-vec2(103.,109.),steer>0.?1.:steer<0.?2.:3.,18.);
+        face+=paper*digitsAt(p-vec2(171.,109.),abs(steer),13.,23.,1.);
+      }
+    }else if(p.x<316.&&p.y>19.&&p.y<120.){
+      float coverageGear=digitsAt(p-vec2(264.,69.),shiftReading.x,65.,110.,0.);
+      vec3 tint=mix(vec3(.72,.96,.16),vec3(1.,.43,.085),smoothstep(.958,.996,shiftReading.y));
+      face+=tint*(1.-coverageGear);
     }
   }else{
     bool first=p.y<158.;

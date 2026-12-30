@@ -23,6 +23,7 @@ export interface CarModel {
   mirrors?: import('./mirrors').Mirrors;
   setPaint?: (paint:readonly string[],pattern?:import('./livery').Pattern,finish?:import('./surfaceFinish').Finish)=>void;
   setHalo?: (visible:boolean)=>void;
+  wheelWells?: (lens?:THREE.PerspectiveCamera,onboard?:boolean)=>void;
   dispose(): void;
 }
 
@@ -308,7 +309,7 @@ export function createCarModel(vehicle: VehicleProfile): CarModel {
   let disposed = false;
   return {
     group,
-    onboard:onboardMount(formula?[-.10,1.27,.57,53,16,3,.12]:[.205,1.131,.53,59,4.5,-5.8,.083],vehicle.id),
+    onboard:onboardMount(formula?[0,1.27,.57,53,16,0,.12]:[0,1.131,.53,59,4.5,0,.083],vehicle.id),
     updateInstruments(frame){
       red.emissiveIntensity=.25+frame.brakePct*.032;
     },

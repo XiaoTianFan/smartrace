@@ -7,7 +7,23 @@ import type {LapFrame} from '../src/model';
 import {lightFor} from '../src/three/daylight';
 import {groundLight} from '../src/three/groundLight';
 import {mountDisplay} from '../src/three/wheel';
+import {surfaceFabric,knit,weave} from '../src/three/detail';
 import atlas from '../src/three/sunlight.json';
+
+test('cockpit fabrics reuse the filtered colour sample for roughness',()=>{
+  for(const texture of [knit(),weave(false),weave(true)]){
+    const m=new T.MeshStandardMaterial();
+    surfaceFabric(m,texture);
+    const shader={...T.ShaderLib.standard};
+    m.onBeforeCompile(shader as Parameters<typeof m.onBeforeCompile>[0],{} as T.WebGLRenderer);
+    assert.equal(m.map,texture);
+    assert.equal(m.roughnessMap,null);
+    assert.match(shader.fragmentShader,/roughness \* sampledDiffuseColor\.g/);
+    assert.doesNotMatch(shader.fragmentShader,/<roughnessmap_fragment>/);
+    assert.equal(texture.colorSpace,T.NoColorSpace);
+    texture.dispose();m.dispose();
+  }
+});
 
 test('baked sunlight matches the dimensions and light direction on every installed layout',()=>{
   assert.deepEqual(Object.keys(atlas).sort(),tracks.map(x=>x.id).sort());
@@ -32,9 +48,12 @@ test('baked sunlight matches the dimensions and light direction on every install
     assert.equal(map.wrapT,T.ClampToEdgeWrapping);
     const material=new T.MeshStandardMaterial();
     apply(material);
-    const shader={fragmentShader:'#include <lights_fragment_begin>',vertexShader:'#include <begin_vertex>',uniforms:{}};
+    const shader={fragmentShader:'#include <lights_fragment_begin>\n#include <lights_fragment_end>',vertexShader:'#include <begin_vertex>',uniforms:{}};
     material.onBeforeCompile(shader as T.WebGLProgramParametersWithUniforms,{} as T.WebGLRenderer);
-    assert.match(shader.fragmentShader,/texture2D\(groundLight,fieldUV\)/);
+    assert.equal(shader.fragmentShader.match(/texture2D\(groundLight,fieldUV\)/g)?.length,1);
+    assert.match(shader.fragmentShader,/\.gb;/);
+    assert.match(shader.fragmentShader,/indirectDiffuse \*= .*shelter/);
+    assert.match(shader.fragmentShader,/indirectSpecular \*= .*shelter/);
     assert.match(shader.vertexShader,/position.x,-position.z/);
     assert.equal((shader.uniforms as Record<string,T.IUniform>).groundLight.value,map);
     material.dispose();map.dispose();
@@ -53,7 +72,7 @@ test('the LCD keeps a single texture across seeks, full lock, brake and throttle
     createElement:()=>({width:0,height:0,getContext:()=>ctx}),
   }});
   const panel=new T.Group(),wheel=new T.Group(),dash=new T.Group();
-  const show=mountDisplay(panel,wheel,dash);
+  const show=mountDisplay(panel,wheel,dash,{id:'aeroFormula',maxSpeedKph:310});
   const mesh=panel.getObjectByName('lap-display') as T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>;
   const map=mesh.material.map!;
   const shader={fragmentShader:T.ShaderLib.basic.fragmentShader,uniforms:{}} as T.WebGLProgramParametersWithUniforms;
@@ -72,4 +91,11 @@ test('the LCD keeps a single texture across seeks, full lock, brake and throttle
     assert.equal(map.version,start);
   }
   assert.equal(labels.length,17);
+  const shift=shader.uniforms.shiftReading.value;
+  show({speedKph:268.9,steeringWheelDeg:0,brakePct:0,throttlePct:100} as LapFrame);
+  assert.equal(shift.x,6);assert.ok(shift.y>.999);
+  show({speedKph:269.1,steeringWheelDeg:0,brakePct:0,throttlePct:100} as LapFrame);
+  assert.equal(shift.x,7);assert.ok(shift.y<.93);
+  assert.equal(mesh.userData.shift,shift);
+  assert.equal(map.version,start);
 });

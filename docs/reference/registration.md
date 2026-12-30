@@ -60,7 +60,7 @@ The [camera file](../../scripts/review/poses.json) stores the cropped width and 
 
 [Formula at Spa](https://smartrace.xiaotianfanx.com/?view=onboard&track=spa-francorchamps-gp&car=aeroFormula&at=819) · [GT at Spa](https://smartrace.xiaotianfanx.com/?view=onboard&track=spa-francorchamps-gp&car=touringRWD&at=819) · [Cup at Spa](https://smartrace.xiaotianfanx.com/?view=onboard&track=spa-francorchamps-gp&car=momentumFWD&at=819)
 
-The **Driver** camera sits at eye level. **Onboard** gives the raised broadcast or passenger perspective. Blender and the replay share the same optical centre and angles in the `Frame` metadata. The Formula lens is on the left of the roll-hoop camera pod. Its centre is 106 mm left of the car’s centreline, 108 mm aft of the axle midpoint and 1,123 mm above the road. It looks 18.68° down and 3.34° toward the right, with a 48.55° vertical field of view at 16∶9. These are calibrated model parameters. The original camera intrinsics are unknown.
+The **Driver** camera sits at eye level. **Onboard** is a centred chassis mount. Blender and the replay share the same optical centre and angles in the `Frame` metadata. All three mounts have zero lateral offset and zero yaw. The Formula centre sits 73 mm aft of the axle midpoint and 1,144 mm above the road. It looks 19.1° down with a 50.5° vertical field of view at 16∶9. The previous camera imitated an offset television pod. Its 106 mm left displacement and 3.34° yaw made the wheel and helmet appear off-centre on tall screens.
 
 ### Formula cockpit
 
@@ -68,25 +68,25 @@ I used the 640 × 360 preview stills for the official [Bahrain FP3 lap](https://
 
 | Feature | FP3 estimate | Model |
 | --- | --- | --- |
-| Left tyre, horizontal span | 89–204 | 88–200 |
-| Right tyre, horizontal span | 430–546 | 429–544 |
-| Top of left and right tyres | 136 and 133 | 133 and 129 |
-| Left mirror centre | 73, 240 | 88, 243 |
-| Right mirror centre | 586, 237 | 589, 230 |
-| Top of halo at centre post | 154 | 156 |
-| Helmet crown | 307 | 310 |
+| Left tyre, horizontal span | 89–204 | 98–209 |
+| Right tyre, horizontal span | 430–546 | 431–542 |
+| Top of left and right tyres | 136 and 133 | 136 and 136 |
+| Left mirror centre | 73, 240 | 71, 247 |
+| Right mirror centre | 586, 237 | 569, 247 |
+| Top of halo at centre post | 154 | 167 |
+| Helmet crown | 307 | 344 |
 
-The left mirror is still about 15 px farther inboard than the mark. At the default driver lens, the inner part of each mirror remains in view. Set the lens to 73° for a wider look at both. The camera above the driver shows the shoulders of the safety cell, service covers and padded opening. The mirror feet land ahead of the covers. The helmet uses original graphics and a separate pivot.
+The symmetric view places the right mirror about 17 px inboard of the reference. The helmet is lower in frame to expose the display and pedal readout. In the neutral 640 × 360 projection the display ends near y = 340 and the helmet begins near y = 344. The [onboard tests](../../tests/onboard.test.ts) check centreline points at 3 m, 15 m and 1,200 m and keep them in the centre of both framings.
 
 [![Formula camera on the roll hoop](../screenshots/replay/austin-onboard.jpg)](https://smartrace.xiaotianfanx.com/?view=onboard&track=cota-gp&car=aeroFormula&at=680)
 
 ### A second view of the road
 
-The [Austin T19 study](americas.md#austin-turn-19-from-the-airbox) uses a tighter Formula crop. A vertical field of 39.78°, 8.96° down and 4.10° to the right keeps the same optical centre as the wider 48.55° view. At 640 × 360 the reference marks for the outer tyre edges are x = 14 and 599 px. The crowns sit near y = 205 and 202 px and the centre post begins near y = 230 px. The [projection tests](../../tests/onboard.test.ts) allow 10, 11 and 16 px respectively for differences in car, camera and stance. They also check three clear rays above the nose and an exact return to the wide view. The GT and Cup use an estimated tighter crop on their own mounts.
+The [Austin T19 study](americas.md#austin-turn-19-from-the-airbox) uses a tighter Formula crop of 39.78°, tilted 8.96° down, on the same optical centre. At 640 × 360 the reference marks for the outer tyre edges are x = 14 and 599. The symmetric replay crop puts them at x = 21 and 619. Both crowns are near y = 211. The top of the post is near y = 252. The GT and Cup have their own tighter crops.
 
 ### GT and Cup
 
-The GT uses the [Nürburgring onboard preview](https://www.dailymotion.com/video/x67rfey), [Mercedes-Fans cockpit photos](https://www.mercedes-fans.de/fotostrecke/vln-nuerburgring-nordschleife-renndebuet-des-neuen-mercedes-amg-gt3.3519.23.html) and [2020 GT3 photos](https://www.motorlegend.com/actualite-automobile/nouvelle-mercedes-amg-gt3-2020/19612.html) as visual references for driver position, the angle of the pillars, tunnel switches and mirror height. The model uses a 62° vertical lens. The [Clio Cup photographs](https://www.dubicars.com/2021-renault-clio-clio-cup-race-car-912838.html) guided the round vents, switch pod, untrimmed door panels and blue sequential lever. Its camera uses 58°. These fittings and lens positions are estimates.
+The GT uses the [Nürburgring onboard preview](https://www.dailymotion.com/video/x67rfey), [Mercedes-Fans cockpit photos](https://www.mercedes-fans.de/fotostrecke/vln-nuerburgring-nordschleife-renndebuet-des-neuen-mercedes-amg-gt3.3519.23.html) and [2020 GT3 photos](https://www.motorlegend.com/actualite-automobile/nouvelle-mercedes-amg-gt3-2020/19612.html) as visual references for driver position, the angle of the pillars, tunnel switches and mirror height. The GT uses a 65° vertical lens. The [Clio Cup photographs](https://www.dubicars.com/2021-renault-clio-clio-cup-race-car-912838.html) guided the round vents, switch pod, untrimmed door panels and blue sequential lever. Its camera uses 62°. These fittings and lens positions are estimates.
 
 | GT | Cup |
 | --- | --- |

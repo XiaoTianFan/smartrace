@@ -1,14 +1,15 @@
 import {ClampToEdgeWrapping,MeshStandardMaterial,ShaderChunk,Vector4,type Texture} from 'three';
 import atlas from './sunlight.json';
 
-// Apply the long-range field to the direct component only. Preserve skylight,
-// reflections and the live car shadow in the central part of the shadow map.
+// One lookup feeds two independent transport terms. Only the direct term
+// yields to the live high-resolution shadow under the car. The hemispherical
+// visibility remains in both zones, including in a canopy's own shadow.
 const direct=/directLight\.color \*= (.+?getShadow\( directionalShadowMap\[ i \].+?);/;
 const lights=ShaderChunk.lights_fragment_begin.replace(direct,`{
   float localSun = $1;
   vec3 coord = vDirectionalShadowCoord[ i ].xyz / vDirectionalShadowCoord[ i ].w;
   float extent = max(abs(coord.x-.5),abs(coord.y-.5));
-  float baked = 1.0-.94*texture2D(groundLight,fieldUV).r;
+  float baked = 1.0-.94*localVisibility.x;
   directLight.color *= mix(localSun,baked,smoothstep(.36,.485,extent));
 }`);
 
@@ -22,7 +23,7 @@ export function groundLight(track:string,read:(key:string,linear:boolean)=>Textu
     // Keep a direct reference for the common texture disposal pass.
     Object.assign(mat,{groundLight:mask});
     const original=mat.onBeforeCompile.bind(mat),key=mat.customProgramCacheKey();
-    mat.customProgramCacheKey=()=>key+'ground-light-v1';
+    mat.customProgramCacheKey=()=>key+'ground-light-v2';
     mat.onBeforeCompile=(shader,renderer)=>{
       original(shader,renderer);
       shader.uniforms.groundLight={value:mask};
@@ -31,7 +32,13 @@ export function groundLight(track:string,read:(key:string,linear:boolean)=>Textu
         .replace('#include <begin_vertex>',`#include <begin_vertex>
           fieldUV = (vec2(position.x,-position.z)-fieldRect.xy)*fieldRect.zw;`);
       shader.fragmentShader='uniform sampler2D groundLight; varying vec2 fieldUV;\n'+shader.fragmentShader
-        .replace('#include <lights_fragment_begin>',lights);
+        .replace('#include <lights_fragment_begin>',
+          'vec2 localVisibility = texture2D(groundLight,fieldUV).gb;\n'+lights)
+        .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+          // A little reflected fill survives even directly under a roof.
+          float shelter = max(0.,localVisibility.y-.018);
+          reflectedLight.indirectDiffuse *= 1. - .78*shelter;
+          reflectedLight.indirectSpecular *= 1. - .62*shelter;`);
     };
   };
 }

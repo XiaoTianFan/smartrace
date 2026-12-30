@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type {Mirrors} from './mirrors';
-import {driverIndexLimit} from './cockpitCull';
+import {driverIndexRange} from './cockpitCull';
 import {Commands,type Presented} from './portableCommands';
 
 /** Optional depth-buffered path for machines with Canvas2D and no WebGL 2.
@@ -222,17 +222,26 @@ function cluster(){
   const texture=new T.CanvasTexture(canvas);
   texture.colorSpace=T.SRGBColorSpace;
   const previous=new T.Vector4(-1,-1,-1,-1);
-  return (v:T.Vector4)=>{
-    if(previous.equals(v))return texture;
+  let priorGear=-1,priorLevel=-1;
+  return (v:T.Vector4,shift:T.Vector2)=>{
+    const level=Math.max(0,Math.round((shift.y-.68)*47.55));
+    if(previous.equals(v)&&priorGear===shift.x&&priorLevel===level)return texture;
+    priorGear=shift.x;priorLevel=level;
     previous.copy(v);
     ctx.fillStyle='#061218';ctx.fillRect(0,0,320,194);
     const label=(value:string,x:number,y:number,sz:number,ink='#f2fef3')=>{
       ctx.font='bold '+sz+'px monospace';
       ctx.fillStyle=ink;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(value,x,y);
     };
-    label(String(v.x),105,52,v.x>=1000?80:98);label('KM/H',105,109,22,'#b4dedd');
-    label(Math.abs(v.y)+'°',261,42,31);
-    label(v.y===0?'CTR':v.y>0?'LEFT':'RIGHT',261,83,23,'#afd2d6');
+    for(let i=0;i<15;i++){
+      ctx.fillStyle=i>=level?'#233441':i<6?'#41ff94':i<11?'#ff5020':'#7ba9ff';
+      ctx.fillRect(4+i*20.8,3,18,11);
+    }
+    label(String(v.x),105,56,v.x>=1000?80:92);label('KM/H',33,109,20,'#b4dedd');
+    label(Math.abs(v.y)+'°',171,109,23);
+    label(v.y===0?'CTR':v.y>0?'LEFT':'RIGHT',103,109,18,'#afd2d6');
+    ctx.fillStyle=level>13?'#ffb857':'#def877';
+    ctx.fillRect(211,19,105,101);label(String(shift.x),264,69,110,'#081219');
     for(let row=0;row<2;row++){
       const y=142+row*32,n=row?v.w:v.z,color=row?'#56ffbf':'#ff5e36';
       label(row?'THR':'BRK',29,y+1,22,color);
@@ -320,9 +329,9 @@ export function makeRasterizer(canvas:HTMLCanvasElement,api:WebAssembly.Exports,
       if(obj.frustumCulled&&!(obj.intersectsFrustum?.(frustum)??frustum.intersectsObject(obj)))return;
       const g:T.BufferGeometry=obj.geometry;
       const depth=column.setFromMatrixPosition(obj.matrixWorld).distanceToSquared(camera.position);
-      const start=Math.max(0,g.drawRange.start);
-      const end=Math.min(g.drawRange.start+g.drawRange.count,g.index?.count??g.attributes.position.count,
-        driverIndexLimit(obj));
+      const range=driverIndexRange(obj,camera);
+      const start=Math.max(range.start,g.drawRange.start);
+      const end=Math.min(g.drawRange.start+g.drawRange.count,g.index?.count??g.attributes.position.count,range.end);
       function push(mat:T.Material,a:number,b:number){
         if(!mat||!mat.visible||!Number.isInteger(a)||!Number.isInteger(b)||b<=a||
             mat.name==='Inner glass'||mat.name==='Occluder')return;
@@ -342,7 +351,7 @@ export function makeRasterizer(canvas:HTMLCanvasElement,api:WebAssembly.Exports,
     const instances=mesh instanceof T.InstancedMesh?mesh:undefined;
     const materialName=m.name;
     const attr=m.userData.palette as Palette|undefined;
-    const map=display?drawLCD(mesh.userData.values):m.map??m.alphaMap;
+    const map=display?drawLCD(mesh.userData.values,mesh.userData.shift):m.map??m.alphaMap;
     const rearView=map?.isRenderTargetTexture;
     const tex=rearView&&rearReady?rear.at:vault.image(map,!!m.alphaMap);
     if(tree&&!tex)return;
@@ -463,7 +472,7 @@ export function makeRasterizer(canvas:HTMLCanvasElement,api:WebAssembly.Exports,
         target=arena.allocate(bytes);zTarget=arena.allocate(Math.max(bytes,rearW*rearH*4));
       }
       scene.updateMatrixWorld(true);
-      const mirror=mirrors?.view(!!playing,115);
+      const mirror=mirrors?.view(!!playing,115,camera);
       if(mirror){
         const {body,camera}=mirror;
         const previous=body.visible;body.visible=false;

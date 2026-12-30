@@ -15,6 +15,7 @@
     "audit:assets": "node --import tsx scripts/audit-drive.ts",
     "audit:clearance": "node --import tsx tools/circuits/clearance.ts",
     "audit:interior": "node --import tsx tools/blender/clearance.ts",
+    "audit:visibility": "node --import tsx tools/blender/check-visibility.ts",
     "audit:contact": "node --import tsx scripts/audit-contact.mts",
     "audit:displays": "node --import tsx scripts/audit-displays.mts",
     "benchmark:replay": "node scripts/benchmark-replay.mjs"

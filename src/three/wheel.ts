@@ -1,10 +1,12 @@
 import {indicatorMaterial,mountLCD} from './instrument';
 import * as T from 'three';
-import type {LapFrame} from '../model';
+import type {LapFrame,VehicleProfile} from '../model';
+import {RevCounter} from '../audio/powertrain';
 
-/** Live pedal lights on the moving rim or fixed instrument cluster. Values
- * come from the lap sampler. There is no inferred gear or engine-speed channel. */
-export function mountDisplay(lcd:T.Object3D,steering:T.Object3D,dash?:T.Object3D){
+/** Pedals and steering use the solver. The shift strip and selected gear
+ * use the same speed-based estimate as the replay microphones. */
+export function mountDisplay(lcd:T.Object3D,steering:T.Object3D,dash:T.Object3D|undefined,
+    vehicle:Pick<VehicleProfile,'id'|'maxSpeedKph'>){
   const panel=dash?.userData.panel as [number,number]|undefined;
   const diameter=panel ? .0098 : .012;
   const leds=new T.InstancedMesh(new T.PlaneGeometry(diameter,diameter),indicatorMaterial(),15);
@@ -28,11 +30,16 @@ export function mountDisplay(lcd:T.Object3D,steering:T.Object3D,dash?:T.Object3D
     dash.add(second);
   }
   const display=mountLCD(lcd);
+  const counter=new RevCounter(vehicle);
   const color=new T.Color();
   let lastSpeed=-1,lastSteer=NaN,lastBrake=-1,lastGas=-1;
   return (f:LapFrame)=>{
     const speed=Math.round(f.speedKph),angle=Math.round(f.steeringWheelDeg);
     const gas=Math.round(f.throttlePct),brake=Math.round(f.brakePct);
+    if(display){
+      const {gear,rpm,box}=counter.sample(f);
+      display.shift.set(gear,rpm/box.redline);
+    }
     if(speed===lastSpeed&&angle===lastSteer&&brake===lastBrake&&gas===lastGas)return;
     if(brake!==lastBrake||gas!==lastGas){
       const count=Math.round((brake>0?brake:gas)*.15);
@@ -45,7 +52,7 @@ export function mountDisplay(lcd:T.Object3D,steering:T.Object3D,dash?:T.Object3D
       if(second)second.instanceColor=leds.instanceColor;
     }
     lastSpeed=speed;lastSteer=angle;lastGas=gas;lastBrake=brake;
-    display?.set(speed,angle,brake,gas);
+    display?.values.set(speed,angle,brake,gas);
   };
 }
 

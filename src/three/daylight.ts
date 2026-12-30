@@ -3,14 +3,8 @@ import {driveUrl} from '../lib/driveUrl';
 import * as T from 'three';
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
 import {imageMap} from './venues';
-import lighting from './lighting.json';
-
-/** Art direction shared with the Blender stages. Angles in degrees measured
- * from east toward south. Two panoramas and probes cover all the layouts. */
-export function lightFor(id:string) {
-  const venue=id.startsWith('indy-')?'indy':id.split('-gp')[0];
-  return Object.hasOwn(lighting,venue)?lighting[venue as keyof typeof lighting]:lighting.indy;
-}
+import {airAxis,lightFor} from './atmosphere';
+export {lightFor,replayExposure} from './atmosphere';
 
 const extent=34, resolution=1024;
 export function daylight(scene:T.Scene,sun:T.DirectionalLight,refresh:()=>void){
@@ -58,12 +52,13 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,refresh:()=>void){
       const evening=id.startsWith('yas-marina');
       loadSky(evening?'evening':'sky',evening);
       const style=lightFor(id);
-      const az=T.MathUtils.degToRad(style.azimuth),alt=T.MathUtils.degToRad(style.elevation);
+      const az=T.MathUtils.degToRad(style.azimuth);
       scene.environmentRotation.y=(evening?-1.25:-.22)+T.MathUtils.degToRad(34)-az;
       scene.environmentIntensity=style.environment;
       const fog=new T.FogExp2('#'+style.fog,style.density);
       scene.fog=fog;
-      direction.set(Math.cos(az)*Math.cos(alt),Math.sin(alt),Math.sin(az)*Math.cos(alt)).multiplyScalar(104);
+      const axis=airAxis(id);
+      direction.set(axis.x,axis.y,axis.z).multiplyScalar(104);
       u.crossVectors(vertical,direction).normalize();
       v.crossVectors(direction,u).normalize();
       dome.set(sky!,fog.color,direction,evening,style);

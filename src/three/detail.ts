@@ -1,5 +1,19 @@
 import * as T from 'three';
 import {imageMap} from './venues';
+
+/** The twill, knit and grip maps are linear and use identical UVs for
+ * base colour and roughness. Read the filtered texel once even at grazing
+ * angles where anisotropic sampling is particularly expensive. */
+export function surfaceFabric(material:T.MeshStandardMaterial,texture:T.Texture){
+  material.map=texture;
+  material.roughnessMap=null;
+  material.customProgramCacheKey=()=>'woven-surface';
+  material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',
+      'float roughnessFactor = roughness * sampledDiffuseColor.g;');
+  };
+}
+
 // Small repeating twill and perforated-grip textures, generated only for close-up views.
 export function weave(grip=false){
   const size=128,texels=new Uint8Array(size*size*4);
@@ -57,7 +71,9 @@ export function rubber(material:T.MeshStandardMaterial,refresh:()=>void,id:strin
   ink.minFilter=ink.magFilter=T.LinearFilter;
   const ready={value:0};
   material.map=map;
-  material.color.multiplyScalar(1.73);
+  // The linear tread map multiplies both the shoulder and the sidewall.
+  // Preserve the low grazing-angle sheen without making the tyre metallic.
+  material.color.multiplyScalar(2.49);
   function prepare(shader:Parameters<T.Material['onBeforeCompile']>[0]){
     shader.uniforms.treadAdvance=shutter;
     shader.uniforms.inkProfile={value:ink};

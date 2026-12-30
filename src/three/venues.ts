@@ -3,7 +3,8 @@ import {installWindows,mapWindows} from './windowBay';
 import {groundLight} from './groundLight';
 import {attachExposure} from './roadExposure';
 import {attachContact} from './roadContact';
-import {landscapeFog,ridgeMaterial} from './relief';
+import {circuitAir,ridgeMaterial} from './relief';
+import {airAxis} from './atmosphere';
 import {driveUrl} from '../lib/driveUrl';
 import * as T from 'three';
 import {tracks} from '../data';
@@ -82,7 +83,7 @@ function sceneryMaterial(key:string,texture:(key:string,linear?:boolean)=>T.Text
       m.aoMap=texture('rubber.png',true);m.aoMap.channel=1;m.aoMap.wrapS=T.ClampToEdgeWrapping;
       // Rubber deposits affect reflected sunlight as well as ambient light.
       // The second UV set follows the dry line, independently of study edits.
-      m.color.setRGB(.74,.87,1.05);
+      m.color.setRGB(.814,.957,1.155);
       m.roughness=.81;
       m.aoMapIntensity=.37;
       m.onBeforeCompile=shader=>{
@@ -190,6 +191,7 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
     const sun=correct?undefined:groundLight(track.id,texture);
     const expose=attachExposure(scene);
     const contact=attachContact(scene);
+    const sunlight=airAxis(track.id);
     const replaced=new Set<T.Material>();
     let windows=0;
     scene.traverse(o=>{
@@ -205,14 +207,13 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
         if(key==='Relief'){
           const cover=texture('terrain/'+track.id);
           cover.flipY=false;cover.wrapS=cover.wrapT=T.ClampToEdgeWrapping;cover.anisotropy=1;
-          mat=ridgeMaterial(cover,meta.compositeExtentM);
+          mat=ridgeMaterial(cover,meta.compositeExtentM,sunlight);
         }else mat=sceneryMaterial(key,texture,meta.landscape==='desert',!!o.geometry.getAttribute('uv1'));
         if(metres>0&&mat instanceof T.MeshStandardMaterial){
           if(key==='Paint'&&!o.geometry.getAttribute('normal'))mat.flatShading=true;
           planarSurface(mat,metres,key==='Paint');
           if(mat.map)expose(mat);
         }
-        if(key==='Ground'&&meta.reliefStepM&&mat instanceof T.MeshStandardMaterial)landscapeFog(mat);
         if(mat instanceof T.MeshStandardMaterial&&['Drive','Ground','Pasture','Stones','Runoff','Paint'].includes(key)){
           sun?.(mat);
           contact(mat);
@@ -277,7 +278,13 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
     if(windows&&glazing instanceof T.MeshStandardMaterial)installWindows(glazing,texture('interiors'));
     replaced.forEach(m=>m.dispose());
     if(!scene.getObjectByName('road'))throw new Error('Circuit road missing');
-    addTreeLines(scene,{tree:meta.tree,grove:meta.grove},correct,texture);
+    const foliage=addTreeLines(scene,{tree:meta.tree,grove:meta.grove},correct,texture);
+    if(foliage)circuitAir(foliage,sunlight);
+    for(const [key,mat] of materials){
+      if(mat instanceof T.MeshStandardMaterial||mat instanceof T.MeshBasicMaterial){
+        circuitAir(mat,sunlight,key==='Ground'&&!!meta.reliefStepM);
+      }
+    }
     scene.updateMatrixWorld(true);
     scene.traverse(o=>{o.matrixAutoUpdate=false;o.matrixWorldAutoUpdate=false});
     return scene;

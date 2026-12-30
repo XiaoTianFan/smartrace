@@ -1,7 +1,7 @@
 import { readPreference } from '../lib/interchange';
 import { useI18n } from '../i18n';
-import { useState } from 'react';
-import { effectiveParameters, type LapComparison, type LapFrame, type LineParameters, type LineSetup, type VehicleProfile } from '../model';
+import { createContext, memo, useContext, useState } from 'react';
+import { effectiveParameters, type LapComparison, type LapFrame, type LapResult, type LineParameters, type LineSetup, type VehicleProfile } from '../model';
 import { deltaClass, formatDelta } from './Icons';
 import {FrictionCircle} from './FrictionCircle';
 
@@ -22,7 +22,17 @@ interface Props {
   onParameter: (key: ParameterKey, value: number, scope: ParameterScope) => void;
   onReset: (scope: ParameterScope) => void; onSetBaseline: () => void; onResetBaseline: () => void;
 }
-export function TurnInspector({ comparison, frame, selectedId, setup, vehicle, guide, onParameter, onReset, onSetBaseline, onResetBaseline }: Props) {
+// Only the force plot needs 60 Hz cursor changes. Leave the controls
+// mounted, even while switching between the graph and the turn notes.
+const Cursor=createContext<LapFrame|null>(null);
+function LiveFriction({lap}:{lap:LapResult}){
+  const frame=useContext(Cursor)!;
+  return <FrictionCircle lap={lap} frame={frame}/>;
+}
+export function TurnInspector({frame,...controls}:Props){
+  return <Cursor.Provider value={frame}><TurnControls {...controls}/></Cursor.Provider>;
+}
+const TurnControls=memo(function TurnControls({ comparison, selectedId, setup, vehicle, guide, onParameter, onReset, onSetBaseline, onResetBaseline }: Omit<Props,'frame'>) {
   const {t} = useI18n();
   const [scope, setScope] = useState<ParameterScope>('section');
   const [mode,setMode]=useState<'detail'|'friction'>(()=>{try{return readPreference('smartrace.inspector.v1')==='friction'?'friction':'detail';}catch{return 'detail';}});
@@ -47,7 +57,7 @@ export function TurnInspector({ comparison, frame, selectedId, setup, vehicle, g
         <button type="button" aria-pressed={scope === 'global'} onClick={() => setScope('global')}>{t("Global")}</button>
       </div>
     </div>
-    {mode==='friction'?<FrictionCircle lap={comparison.candidate} frame={frame}/>:<>
+    {mode==='friction'?<LiveFriction lap={comparison.candidate}/>:<>
     <dl className="technique-rows"><div><dt>{t("Entry")}</dt><dd>{t(guide?.entry || entry)}</dd></div><div><dt>{t("Apex")}</dt><dd>{t(guide?.apex || apex)}</dd></div><div><dt>{t("Exit")}</dt><dd>{t(guide?.exit || exit)}</dd></div>{guide?.gain&&<div className="gain-row"><dt>{t("Gain")}</dt><dd>{t(guide.gain)}</dd></div>}</dl>
     <div className="speed-metrics">
       <div><span>{t("Entry")}</span><strong>{section?.entrySpeedKph.toFixed(1) ?? '—'}</strong></div>
@@ -71,4 +81,4 @@ export function TurnInspector({ comparison, frame, selectedId, setup, vehicle, g
     </div>
     <div className="vehicle-strip"><span>{t(vehicle.drivetrain)} / {vehicle.massKg} kg</span><span>{vehicle.wheelPowerKw} kW</span></div>
   </aside>;
-}
+});

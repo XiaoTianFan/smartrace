@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {replayExposure} from './daylight';
 import {canPhotograph} from './photograph';
 import { SVGRenderer } from 'three/addons/renderers/SVGRenderer.js';
 
@@ -23,10 +24,13 @@ export function createDriveRenderer(vectorOnly=false,wake?:()=>void): DriveRende
     if (!context) throw new Error('WebGL2 unavailable');
     const renderer = new THREE.WebGLRenderer({ canvas, context, ...attributes });
     let last=0,over=0,under=0,ratio=1,limit=1;
-    const setRatio=(value:number)=>{ratio=value;renderer.setPixelRatio(value)};
+    const setRatio=(value:number)=>{
+      if(value===ratio)return;
+      ratio=value;renderer.setPixelRatio(value);
+    };
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.AgXToneMapping;
-    renderer.toneMappingExposure = 1.29;
+    renderer.toneMappingExposure = replayExposure;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type=THREE.PCFShadowMap;
     return {
@@ -45,7 +49,7 @@ export function createDriveRenderer(vectorOnly=false,wake?:()=>void): DriveRende
           if(over>=14&&ratio>limit*.65){setRatio(Math.max(limit*.65,ratio*.84));over=0}
           if(under>=120&&ratio<limit){setRatio(Math.min(limit,ratio*1.09));under=0}
         }
-        mirrors?.render(renderer,scene,!!playing);
+        mirrors?.render(renderer,scene,!!playing,camera);
         renderer.render(scene,camera);
       },
       dispose: () => { renderer.dispose(); renderer.forceContextLoss(); },

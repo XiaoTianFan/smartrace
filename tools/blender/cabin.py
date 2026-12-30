@@ -99,6 +99,16 @@ def closed_interior(windshield):
         block((s*X*.953,eyey+.301,.841 if H else .884),(.085,1.232,.04),C,b=.012)
         if not H:block((s*.597,.489,.806),(.189,.113,.089),B,b=.027)
     rod((-.652,eyey+.272,ceiling-.069),(.752,eyey+.272,ceiling-.069),.025,'Ceramic' if H else S)
+    # A split high-density foam sleeve and retention bands on the upper
+    # cage. Keep the joins and the safety tape out of the mirror opening.
+    for side in both:
+        def cross_at(x):return (side*x,eyey+.272,ceiling-.069)
+        rod(cross_at(.002),cross_at(.557),.033,'Alcantara',24)
+        for x in [.018,.163,.451,.536]:
+            disk(cross_at(x),.0342,.013,C,28)
+        for x in [.182,.193]:
+            disk(cross_at(x),.0335,.006,Y,28)
+        disk(cross_at(.56),.033,.007,S,24)
     # Upper windscreen dark sun strip and cross-car reinforcement.
     tube([(-.706,eyey+.466,ceiling-.081),(-.407,eyey+.49,ceiling-.085),(.0,eyey+.5,ceiling-.086),(.711,eyey+.466,ceiling-.081)],.029,C,12,7)
     # Headliner closes the sun strip. Tilt the mirror glass and its surround

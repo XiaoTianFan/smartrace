@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {forwardLight} from './atmosphere';
 
 export interface SkyFrame {
   sky:T.Texture|null;
@@ -34,6 +35,7 @@ export function horizon(scene:T.Scene) {
       uniform float twilight;
       uniform vec2 skyOffset;
       uniform float cloudCover;
+      ${forwardLight}
       void main() {
         vec3 dir = normalize(ray);
         vec2 uv = equirectUv(dir);
@@ -48,13 +50,15 @@ export function horizon(scene:T.Scene) {
         dy.x -= floor(dy.x + 0.5);
         vec3 light = textureGrad(sky, uv, dx, dy).rgb * gain;
         light = mix(light, vec3(.84,.92,1.0)*(.38+.62*light.g), cloudCover);
-        float mu = max(0.0, dot(dir, sunAxis));
+        float angleCos = dot(dir, sunAxis);
+        float mu = max(0.0, angleCos);
         vec3 solar = mix(vec3(1.0,.958,.878), vec3(1.,.59,.24), twilight);
         light += solar * (pow(mu, 28.) * .21 + pow(mu, 750.) * 1.1 + pow(mu, 9900.) * 11.) * (1.-cloudCover);
         gl_FragColor = vec4(light, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        gl_FragColor.rgb = mix(linearToOutputTexel(vec4(tint, 1.)).rgb, gl_FragColor.rgb, smoothstep(-.024,.155, dir.y));
+        vec3 air = litAir(linearToOutputTexel(vec4(tint, 1.)).rgb, sunLobe(angleCos, 1. - cloudCover));
+        gl_FragColor.rgb = mix(air, gl_FragColor.rgb, smoothstep(-.024,.155, dir.y));
       }`,
   });
   const obj = new T.Mesh(new T.BoxGeometry(2,2,2),material);

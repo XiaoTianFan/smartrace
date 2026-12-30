@@ -62,11 +62,12 @@ body['arm']=[.164,-.175,.043,.301,.293,.132,3.55,.042,.040] if F else [
     .164,-.165,.049,.295,.292,.139,3.55,.039,.042]
 # Lens optical centre in web coordinates (right, height, aft), vertical
 # angle of view, depression, pan to the right and near plane, in m and deg.
-# Both Blender's linked camera scene and the replay use this single record.
+# A centred rigid mount in both linked Blender and replay cameras. The
+# driver's own eye and seat stay on the left of the two closed cars.
 body['onboard']={
- 'aeroFormula':[-.106,1.123,.108,48.55,18.68,3.34,.163],
- 'touringRWD':[.296,.959,.862,62.,5.1,-8.15,.042],
- 'momentumFWD':[.251,1.077,.499,58.,6.3,-8.1,.042],
+ 'aeroFormula':[0.,1.144,.073,50.5,19.1,0.,.163],
+ 'touringRWD':[0.,.941,.533,65.,8.,0.,.042],
+ 'momentumFWD':[0.,1.064,.241,62.,8.,0.,.042],
 }[ID]
 def joint(k,p=(0,0,0),parent='Frame',rot=(0,0,0)):return use(k,p,parent,rot)
 def wing(x,y,z,span,chord,h,m,sweep=0,lift=0,tilt=0):

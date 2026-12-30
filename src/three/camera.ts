@@ -5,13 +5,20 @@ import type { LapFrame, LapResult } from '../model';
 import {ovalLift} from '../lib/ovalBank';
 import type { DrivePose } from './driveMath';
 import type { CarModel } from './carModel';
+import { PITCH_LIMIT } from '../lib/cameraSettings';
 
-/** Keep the driver's entire view above the transport. Extend the film gate
- * below it to fill the canvas, even when the bar fades while playing. */
-export function frameViewport(camera:PerspectiveCamera,width:number,height:number,transport=0){
-  if(transport>0){
-    const visibleHeight=Math.max(1,height-transport);
-    camera.setViewOffset(width,visibleHeight,0,0,width,height);
+/** Reserve room for the transport without moving the eye or changing the
+ * aim. The camera continues to fill the canvas as the controls fade. */
+export function frameViewport(camera:PerspectiveCamera,width:number,height:number,transport=0,onboard=false){
+  // The wide onboard lens already has headroom below the panel on tall
+  // screens. Bring the panel clear of the controls as the screen widens.
+  const bottom=onboard?transport*MathUtils.smoothstep(width/height,.9,1.3):transport;
+  if(bottom>0){
+    const usable=Math.max(1,height-bottom);
+    // The Formula horizon is about 13% from the top of the wide frame.
+    // Keep it clear of the camera controls on a landscape phone.
+    const top=onboard?Math.min(24,usable*.08,Math.max(0,(61-usable*.13)/.87)):0;
+    camera.setViewOffset(width,usable-top,0,-top,width,height);
   }else{
     camera.aspect=width/height;
     camera.clearViewOffset();
@@ -28,7 +35,10 @@ export function driveCamera(camera: PerspectiveCamera) {
   const fallbackBounds = new Box3(new Vector3(-1.06,0,-2.65),new Vector3(1.06,1.5,2.65));
 
   return (pose: DrivePose, car: CarModel, frame: LapFrame, driver: boolean,
-      lens: number, motion: boolean, software = false, orbit?: InspectionView, lap?: LapResult, onboard=false,trackFocus=false) => {
+      lens: number, motion: boolean, software = false, orbit?: InspectionView, lap?: LapResult, onboard=false,trackFocus=false, pitchDeg=0) => {
+    // Rotate about the eye's own right axis after the base aim. No drift
+    // on repeated seeks, no world-space yaw through a banked corner.
+    const pitch=Number.isFinite(pitchDeg)?MathUtils.degToRad(MathUtils.clamp(pitchDeg,-PITCH_LIMIT,PITCH_LIMIT)):0;
     camera.up.copy(pose.up);
     if (orbit) {
       const {min,max}=car.bounds??fallbackBounds;
@@ -69,6 +79,7 @@ export function driveCamera(camera: PerspectiveCamera) {
       const window=trackFocus?mount.track:mount;
       camera.position.copy(mount.position);
       camera.quaternion.copy(window.rotation);
+      if(pitch)camera.rotateX(pitch);
       if(body){
         camera.position.applyQuaternion(body.quaternion).add(body.position);
         camera.quaternion.premultiply(body.quaternion);
@@ -83,6 +94,7 @@ export function driveCamera(camera: PerspectiveCamera) {
         camera.fov=fov;camera.near=mount.near;
         camera.updateProjectionMatrix();
       }
+      car.wheelWells?.(camera,true);
       return;
     }
     camera.position.copy(driver ? car.driverEye : chaseEye);
@@ -137,6 +149,7 @@ export function driveCamera(camera: PerspectiveCamera) {
       }
     }
     camera.lookAt(target);
+    if(pitch)camera.rotateX(pitch);
     const desired = driver ? lens + (motion ? Math.min(3.5, frame.speedKph * .012) : 0) : 55;
     const near = software ? .045 : driver ? .084 : .24;
     // Maintain lateral context on narrow phones without changing desktop optics.
@@ -147,5 +160,6 @@ export function driveCamera(camera: PerspectiveCamera) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
+    if(driver)car.wheelWells?.(camera);
   };
 }

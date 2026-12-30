@@ -59,11 +59,12 @@ def opacity_uv(ob,faces,cutout):
     return uv
 
 def mask(path,values):
-    h,w=values.shape
-    assert np.isfinite(values).all() and values.max()>.5
-    # A single grayscale field stores direct occlusion, so a pending
-    # texture is lit. Trees and buildings are never transferred as images.
-    data=np.repeat(np.rint(np.clip(values,0,1)*255).astype(np.uint8),3)
+    _,h,w=values.shape
+    assert np.isfinite(values).all() and values[0].max()>.5 and values[1].max()>.15
+    # Keep the sharper sun mask in the luma-dominant channels. The
+    # smoother hemisphere integral tolerates 4:2:0 chroma filtering.
+    direct,sky=np.rint(np.clip(values,0,1)*255).astype(np.uint8)
+    data=np.stack([direct,direct,sky],axis=-1)
     output=p()
     count=webp.WebPEncodeRGB(data.ctypes.data,w,h,w*3,54.,ct.byref(output))
     if not count:raise ValueError('WebP encoding failed')
@@ -118,23 +119,24 @@ def bake(layout):
     extent=np.ceil(hi+125)-origin
     step=max(.52,np.ceil(extent.max()/2048*1000)/1000)
     w,h=(np.ceil(extent/step/16)*16).astype(int)
-    image=np.zeros((h,w),np.float32)
+    image=np.zeros((2,h,w),np.float32)
     print('Sun grid',layout,w,h,step,'m',len(occl),'blockers',int((uv[:,6]>0).sum()),'alpha tested',len(ground),'ground triangles',flush=True)
     code=fn(verts.ctypes.data,n,ground.ctypes.data,len(ground),occl.ctypes.data,len(occl),
             uv.ctypes.data,ct.addressof(textures),sun.ctypes.data,*origin,step,w,h,image.ctypes.data)
     if code:raise RuntimeError('sunlight pass '+str(code))
     # Soft, well filtered penumbra in the distance. Fade the far boundary
     # before it reaches less detailed terrain outside the receiver extent.
-    image=gaussian_filter(image,.64)
+    image[0]=gaussian_filter(image[0],.64)
+    image[1]=gaussian_filter(image[1],.83)
     for j in range(18):
-        image[:,[j,-1-j]]*=j/18
-        image[[j,-1-j],:]*=j/18
+        image[:,:,[j,-1-j]]*=j/18
+        image[:,[j,-1-j],:]*=j/18
     out=dest/(layout+'.webp')
     mask(out,image)
     maps[layout]=dict(origin=origin.astype(int).tolist(),step=float(step),width=int(w),height=int(h),
                       azimuth=profile['azimuth'],elevation=profile['elevation'])
     catalog.write_text(json.dumps(maps,sort_keys=True,indent=2)+'\n')
-    print('Sunlight',out.name,out.stat().st_size,round(image.mean(),4),flush=True)
+    print('Sunlight',out.name,out.stat().st_size,'sun/sky mean',image.mean((1,2)),flush=True)
 
 if __name__=='__main__':
     requested=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []

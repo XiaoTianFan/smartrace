@@ -7,11 +7,42 @@ import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import {meshopt} from '@gltf-transform/functions';
 import {MeshoptEncoder} from 'meshoptimizer';
 import {statSync} from 'node:fs';
+import {bakeVisibility} from './visibility.mjs';
 
 await MeshoptEncoder.ready;
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS)
   .registerDependencies({'meshopt.encoder':MeshoptEncoder});
 const output=process.env.PACK_TARGET||'public/drive/models';
+// Sorting a triangle into a different camera range can strand its
+// vertices far from one another in the compressed stream. Restore
+// first-use order *without* moving any triangle between ranges. Never
+// rewrite shared, animated or instanced attributes in place.
+function firstUse(root){
+  for(const node of root.listNodes()){
+    const tags=node.getExtras();
+    if(!tags.viewBands&&!tags.outsideBands)continue;
+    const primitive=node.getMesh().listPrimitives()[0];
+    const index=primitive.getIndices(),attributes=primitive.listAttributes();
+    if(primitive.listTargets().length||[index,...attributes].some(a=>
+      a.listParents().some(owner=>owner!==root&&owner!==primitive)))continue;
+    const n=primitive.getAttribute('POSITION').getCount();
+    if(attributes.some(a=>a.getCount()!==n))throw new Error('Attribute length mismatch');
+    const remap=new Int32Array(n).fill(-1);
+    const idx=index.getArray();
+    let next=0;
+    for(let i=0;i<idx.length;i++){
+      const id=idx[i];
+      if(remap[id]<0)remap[id]=next++;
+      idx[i]=remap[id];
+    }
+    for(let i=0;i<n;i++)if(remap[i]<0)remap[i]=next++;
+    for(const attr of new Set(attributes)){
+      const src=attr.getArray(),dst=new src.constructor(src.length),stride=attr.getElementSize();
+      for(let i=0;i<n;i++)for(let j=0;j<stride;j++)dst[remap[i]*stride+j]=src[i*stride+j];
+      attr.setArray(dst);
+    }
+  }
+}
 for (const id of process.argv.slice(2)){
   const input='qa/'+id+'-light.glb',file=output+'/'+id+'.glb';
   const doc=await io.read(input),root=doc.getRoot();
@@ -59,6 +90,10 @@ for (const id of process.argv.slice(2)){
   }
   await doc.transform(meshopt({encoder:MeshoptEncoder,level:'medium',
     quantizeTexcoord:16,quantizeGeneric:8,quantizePosition:14,quantizeNormal:10}));
+  if(!process.env.DRAFT){
+    bakeVisibility(root,frame);
+    firstUse(root);
+  }
   await io.write(file,doc);
   console.log(id,JSON.stringify({bytes:statSync(file).size,lightEntries,uvEntries,maxTexelError:maxError*128}));
 }

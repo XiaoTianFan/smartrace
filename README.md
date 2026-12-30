@@ -2,11 +2,13 @@
 
 [See the Formula wheel at 42°](https://smartrace.xiaotianfanx.com/?view=driver&track=cota-gp&car=aeroFormula&at=680&lens=42) · [Brake uphill at Spa in the GT](https://smartrace.xiaotianfanx.com/?view=driver&track=spa-francorchamps-gp&car=touringRWD&at=914&lens=42) · [Drive the Cup at Yas Marina](https://smartrace.xiaotianfanx.com/?view=driver&track=yas-marina-gp&car=momentumFWD&at=3700&lens=42)
 
-Open **View and livery** in Driver to adjust the lens. The default 59° setting shows more of the mirrors. The brake and throttle meters follow the same lap data as the dashboard.
+Press **Play** to hear the car. Use the speaker or **M** to mute, then open the arrow beside the speaker for the [stereo mixer](docs/drive-3d.md#replay-sound). Engine, rolling noise, brake bite, tyre scrub, the crowd and the other car follow the replay.
+
+Open **View and livery** to adjust pitch in any 3D view. **Onboard** looks straight down the centre of the car. In **Driver** and **Onboard**, turn off **Halo** for an unobstructed Formula view. The Driver lens defaults to 59°. Camera settings and audio levels stay in this browser.
 
 [Open the track map](https://smartrace.xiaotianfanx.com/?view=map) · [Ride through Austin](https://smartrace.xiaotianfanx.com/?view=driver&track=cota-gp&car=aeroFormula&at=680) · [Inspect the GT](https://smartrace.xiaotianfanx.com/?view=orbit&track=yas-marina-gp&car=touringRWD&at=4180)
 
-[Try the Formula onboard camera](https://smartrace.xiaotianfanx.com/?view=onboard&track=spa-francorchamps-gp&car=aeroFormula&at=819) or [look past the GT driver](https://smartrace.xiaotianfanx.com/?view=onboard&track=spa-francorchamps-gp&car=touringRWD&at=819). Both cameras share the lap clock and work in fullscreen.
+[Try the Formula onboard camera](https://smartrace.xiaotianfanx.com/?view=onboard&track=spa-francorchamps-gp&car=aeroFormula&at=819) or [try the centred GT camera](https://smartrace.xiaotianfanx.com/?view=onboard&track=spa-francorchamps-gp&car=touringRWD&at=819). Both cameras share the lap clock and work in fullscreen.
 
 [Browse the 17 layouts by cockpit view](docs/circuit-index.md) and open each corner in either direction. The index includes chase and orbit views of other parts of each circuit.
 

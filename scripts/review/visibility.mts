@@ -32,7 +32,7 @@ export function visibilityComparison(road:T.Group,car:T.Group){
       state.push(enabled=>{obj.intersectsFrustum=enabled?bounds:T.Mesh.prototype.intersectsFrustum});
     }
     if(obj.onBeforeRender===T.Mesh.prototype.onBeforeRender)return;
-    if(!['Coachwork','Interior'].includes(obj.parent?.name??''))return;
+    if(!obj.userData.viewBands&&!obj.userData.outsideBands)return;
     const {onBeforeRender,onAfterRender}=obj;
     state.push(enabled=>{
       obj.onBeforeRender=enabled?onBeforeRender:T.Mesh.prototype.onBeforeRender;

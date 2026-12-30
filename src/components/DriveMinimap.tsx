@@ -3,7 +3,7 @@ import {viewGeometry} from '../lib/viewGeometry';
 import { useI18n } from '../i18n';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { sampleLapAtProgress, type LapFrame, type LapResult, type TrackDefinition } from '../model';
-import { localTrackWindow, minimapTargetScale, smoothMinimapScale } from '../lib/localTrackWindow';
+import { minimapRange, minimapTargetScale, smoothMinimapScale } from '../lib/localTrackWindow';
 import { buildTimingSectors, timingSectorMarkers } from '../lib/sectors';
 import { computeRacingApexes } from '../lib/racingApex';
 import { racingPhase } from '../three/driveMath';
@@ -41,32 +41,40 @@ export function DriveMinimap({ track, lap, frame }: Props) {
   const sectorMarkers = useMemo(() => timingSectorMarkers(buildTimingSectors(track, lap), geometry), [track, lap, geometry]);
   const apexes = useMemo(() => computeRacingApexes(track, lap), [track, lap]);
   const navigation = useMemo(() => {
-    const window = localTrackWindow(lap, frame.progress, track.lengthM, scale);
+    const window = minimapRange(frame.progress, track.lengthM, scale);
     const samples=lineSamples(lap);
     const count = samples.length, first = Math.ceil(window.startProgress * count), last = Math.floor(window.endProgress * count);
     const stride = Math.max(1, Math.floor(4 / (track.lengthM / count)));
-    const points: LineSample[] = [sampleLapAtProgress(lap, window.startProgress)];
-    for (let i = first; i <= last; i += stride) points.push(samples[i % count]);
-    points.push(sampleLapAtProgress(lap, window.endProgress));
     const cosine = Math.cos(frame.headingRad), sine = Math.sin(frame.headingRad);
     const local = (point: { x: number; y: number }) => {
       const dx = point.x - frame.x, dy = point.y - frame.y;
       return { x: dx * sine - dy * cosine, y: -dx * cosine - dy * sine };
     };
-    const projected = points.map(local);
     const screen = (point: { x: number; y: number }) => ({ x: width / 2 + point.x * scale, y: carY + point.y * scale });
     const visible = (point: { x: number; y: number }, margin = 8) => point.x >= margin && point.x <= width - margin && point.y >= margin && point.y <= height - margin;
     const inWindow = (progress: number) => ((progress - window.startProgress) % 1 + 1) % 1 <= window.endProgress - window.startProgress;
-    const path = (items: { x: number; y: number }[]) => items.map((point, i) => {
-      const at = screen(point); return `${i ? 'L' : 'M'}${at.x.toFixed(1)} ${at.y.toFixed(1)}`;
-    }).join(' ');
-    const phases: { phase: string; points: { x: number; y: number }[] }[] = [];
-    points.forEach((point, index) => {
-      const phase = racingPhase(point), previous = phases.at(-1);
-      if (previous?.phase === phase) previous.points.push(projected[index]);
-      else { previous?.points.push(projected[index]); phases.push({ phase, points: [projected[index]] }); }
-    });
-    return { window, road: path(projected), phases: phases.map(phase => ({ phase: phase.phase, d: path(phase.points) })),
+    // Each coloured run is a substring of the road. Project and format
+    // each point once, retaining the common endpoint at a phase change.
+    let road='',start=0,phase='';
+    const phases: { phase: string; d:string }[] = [];
+    function append(point:LineSample){
+      const dx=point.x-frame.x,dy=point.y-frame.y;
+      const x=width/2+(dx*sine-dy*cosine)*scale;
+      const y=carY+(-dx*cosine-dy*sine)*scale;
+      road+=road?' L':'M';
+      const vertex=road.length;
+      road+=x.toFixed(1)+' '+y.toFixed(1);
+      const next=racingPhase(point);
+      if(phase!==next){
+        if(phase)phases.push({phase,d:'M'+road.slice(start)});
+        start=vertex;phase=next;
+      }
+    }
+    append(sampleLapAtProgress(lap,window.startProgress));
+    for (let i=first;i<=last;i+=stride)append(samples[i%count]);
+    append(sampleLapAtProgress(lap,window.endProgress));
+    phases.push({phase,d:'M'+road.slice(start)});
+    return { window, road, phases,
       car: { x: width / 2, y: carY },
       corners: apexes.map(apex => ({ apex, ahead: ((apex.progress - frame.progress) % 1 + 1) % 1 }))
         .filter(({ apex, ahead }) => inWindow(apex.progress) && ahead <= window.endProgress - window.startProgress)

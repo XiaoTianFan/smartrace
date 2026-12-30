@@ -4,6 +4,7 @@ import {focalLength,type Aperture} from '../../src/three/lens';
 import {finishes} from '../../src/three/surfaceFinish';
 import {createGhost} from '../../src/three/ghost';
 import {visibilityComparison} from './visibility.mts';
+import {measureDraws} from './draws.mts';
 import {regripFor} from '../../src/three/driverHands';
 import { circuitVisibility } from '../../src/three/visibility';
 import { driveCamera, frameViewport } from '../../src/three/camera';
@@ -14,7 +15,7 @@ import {loadVehicle, stockPaint} from '../../src/three/vehicleAsset.ts';
 import {loadCircuit} from '../../src/three/venues.ts';
 import {roadHeight} from '../../src/three/roadHeight.ts';
 import {createTrackScene} from '../../src/three/trackScene.ts';
-import {daylight} from '../../src/three/daylight.ts';
+import {daylight,replayExposure} from '../../src/three/daylight.ts';
 import {poseAtFrame} from '../../src/three/driveMath.ts';
 import {tracks} from '../../src/data/index.ts';
 import {optimizationRecordFor} from '../../src/lib/optimizedDefaults.ts';
@@ -26,7 +27,7 @@ globalThis.self={requestAnimationFrame:()=>0,cancelAnimationFrame(){}} as any;
 const renderer=new T.WebGLRenderer({context:gl,canvas:fake,antialias:false});
 renderer.setSize(width,height,false);
 renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.AgXToneMapping;
-renderer.toneMappingExposure=1.29;renderer.shadowMap.enabled=process.env.SHADOW!=='0';renderer.shadowMap.type=T.PCFShadowMap;
+renderer.toneMappingExposure=replayExposure;renderer.shadowMap.enabled=process.env.SHADOW!=='0';renderer.shadowMap.type=T.PCFShadowMap;
 const track=tracks.find(t=>t.id===process.argv[2])!;
 const vehicle=vehicleProfiles.find(v=>v.id===process.argv[3])!;
 const vehicleFolder=process.env.MODEL_FOLDER||'public/drive/models';
@@ -53,6 +54,7 @@ if(process.env.TRACE_RESOURCES){
  console.log('Requests',JSON.stringify({track:track.id,vehicle:vehicle.id,files:files.sort()}));
 }
 const adjust=driveCamera(camera);
+const measure=process.env.PROFILE_DRAWS?measureDraws(renderer,camera,car.group,environment.group):undefined;
 const specs=process.argv.slice(4);
 const lenses = {
   orbit:{}, side:inspectionView('side'),front:inspectionView('front'),rear:inspectionView('rear'),over:inspectionView('top'),
@@ -70,18 +72,27 @@ const details={
 for(const k in details)lenses[k]={};
 fs.mkdirSync('qa',{recursive:true});
 console.log('started',gl.getParameter(gl.VERSION),track.id,vehicle.id);
-for(const spec of specs){
+// Benchmark moving frames on a fixed virtual clock. Keep shader compilation,
+// I/O, JPEG encoding and readback out of the timed portion. The explicit
+// fence measures completed work rather than just enqueuing a draw.
+const sequence=Number(process.env.BENCH_FRAMES||0);
+if(!Number.isInteger(sequence)||sequence<0||sequence>0&&sequence%4!==0)
+ throw new Error('Use a multiple of four frames for the 15 Hz rear feed');
+const elapsed:number[]=[],cpu:number[]=[];
+for(const spec of specs)for(let step=sequence?-4:0;step<(sequence||1);step++){
  const [m,mode]=spec.split('_');
- const time=sampleLapAtProgress(lap,Number(m)/track.lengthM).timeS;
+ const time=sampleLapAtProgress(lap,Number(m)/track.lengthM).timeS+Math.max(0,step)/60;
+ const before=sequence?process.cpuUsage():undefined;
+ const began=sequence?performance.now():0;
  const f=sampleLapAtTime(lap,time),pose=poseAtFrame(lap,f);
  const onboard=mode==='onboard',isDriver=(!mode||mode==='pov'||onboard);
- if(process.env.TRANSPORT_PX)frameViewport(camera,width,height,isDriver&&!onboard
-   ?Number(process.env.TRANSPORT_PX)*Number(process.env.SSAA||1):0);
+ if(process.env.TRANSPORT_PX)frameViewport(camera,width,height,isDriver
+   ?Number(process.env.TRANSPORT_PX)*Number(process.env.SSAA||1):0,onboard);
  car.group.position.copy(pose.position);car.group.quaternion.copy(pose.quaternion);
  car.setPose(f.roadWheelDeg*Math.PI/180,f.steeringWheelDeg*Math.PI/180,f.sM/car.wheelRadiusM,isDriver,
    isDriver&&regripFor(lap,f),onboard);
  if(surface&&!process.env.NO_RIDE)car.suspension?.update(pose,lap,f,surface,vehicle,!process.env.STILL);
- const moving=(spec.endsWith('_move')||!!process.env.PLAYING)&&!process.env.STILL;
+ const moving=(sequence>0||spec.endsWith('_move')||!!process.env.PLAYING)&&!process.env.STILL;
  environment.expose?.(pose,f,moving);
  environment.ground?.(pose,isDriver||process.env.NO_CONTACT?undefined:car.underside,f.roadWheelDeg*Math.PI/180);
  car.updateInstruments?.(f,moving,!process.env.STILL);
@@ -89,7 +100,8 @@ for(const spec of specs){
  sky.follow(pose.position,pose.forward,isDriver?'driver':mode==='chase'?'chase':'orbit');
  if(mode && !isDriver && mode!=='chase' && !Object.hasOwn(lenses,mode))throw new Error('Unknown camera '+mode);
  const orbit = mode in lenses?{...inspectionView(),...lenses[mode]}:undefined;
- adjust(pose,car,f,isDriver,+(process.env.FOV||59),!process.env.STILL,false,orbit,lap,onboard,process.env.FRAMING==='track');
+ if(orbit&&process.env.ELEVATION)orbit.elevation=T.MathUtils.degToRad(Number(process.env.ELEVATION));
+ adjust(pose,car,f,isDriver,+(process.env.FOV||59),!process.env.STILL,false,orbit,lap,onboard,process.env.FRAMING==='track',Number(process.env.PITCH||0));
  if(details[mode]){
    const [center,eye,fov]=details[mode];
    const rig=car.suspension?.body||car.group;
@@ -112,10 +124,33 @@ for(const spec of specs){
    });
    console.log('Comparison',JSON.stringify({spec,parts,triangles,draws}));
  }
- function capture(){
-   if(isDriver)car.mirrors?.render(renderer,scene,false);
-   const rear=isDriver?renderer.info.render.triangles:0;
+ if(before){
+   if(isDriver&&step%4===0)car.mirrors?.render(renderer,scene,false,camera);
    renderer.render(scene,camera);
+   gl.finish();
+   const duration=performance.now()-began,used=process.cpuUsage(before);
+   if(gl.getError()||renderer.info.programs?.some(p=>p.diagnostics?.runnable===false))
+     throw new Error('GLES draw failed');
+   if(step>=0){
+     elapsed.push(+duration.toFixed(3));
+     cpu.push((used.system+used.user)/1000);
+   }
+   if(step===sequence-1){
+     console.log('Frames',JSON.stringify({track:track.id,car:vehicle.id,spec,width,height,
+       device:gl.getParameter(gl.RENDERER),elapsed,cpu}));
+     elapsed.length=cpu.length=0;
+   }
+   continue;
+ }
+ function capture(fullMirrors=false){
+   const mirrored=isDriver&&car.mirrors?.render(renderer,scene,false,fullMirrors?undefined:camera);
+   const rear=mirrored?renderer.info.render.triangles:0;
+   // Ensure a correctly drawn reference texture cannot hide an erroneous
+   // rejection of one of the mirror panes in the optimized pass.
+   const suppressed=!!compare&&isDriver&&!mirrored&&!fullMirrors;
+   if(suppressed)car.mirrors?.setDriver(false);
+   renderer.render(scene,camera);
+   if(suppressed)car.mirrors?.setDriver(true);
    const data=new Uint8Array(width*height*4);
    gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,data);
    return {data,rear,main:renderer.info.render.triangles};
@@ -132,10 +167,13 @@ for(const spec of specs){
    if(!warmup.data.every((byte,k)=>byte===frame.data[k]))throw new Error('First frame changed during PMREM warmup');
    console.log('Warmup',warmup.main,frame.main);
  }
- const reference=compare?capture():undefined;
+ const reference=compare?capture(true):undefined;
  compare?.(true);
+ if(measure&&spec===specs[0])capture();
+ measure?.start();
  const start=performance.now();
  const {data,rear,main}=capture();
+ measure?.end(spec);
  if(process.env.CHECK_FINISH&&!isDriver){
    const programs=renderer.info.programs?.length,draws=renderer.info.render.calls;
    const paint=process.env.PAINT?.split(',') || stockPaint[vehicle.id];

@@ -1,5 +1,9 @@
 /** Chinese UI copy for the shared map, driving, telemetry and turn surfaces. */
 export const viewZh:Record<string,string>={
+  'Mute replay':'静音','Enable sound':'开启声音','Retry sound':'重试音频',
+  'Sound mixer':'混音器','Replay audio':'回放音频','Reset mix':'恢复默认','Master':'总音量',
+  'Engine':'引擎','Tyres & brakes':'轮胎与制动','Wind & crowd':'风声与观众','Baseline car':'基准车',
+  'Tap to resume audio':'轻触以恢复声音','Audio unavailable':'音频不可用',
   'Unable to solve this edit. Showing the previous lap.':'当前参数无法生成有效圈速，仍显示上一次结果。',
   'Updating lap…':'正在更新圈速…',
   'View and livery':'视角与涂装','Livery':'车身涂装','Factory colors':'恢复原色','Body':'车身','Stripe':'条纹','Trim':'饰边',
@@ -9,7 +13,7 @@ export const viewZh:Record<string,string>={
   'Rendering photo · {percent}%':'正在渲染 · {percent}%',
   'Palette {number}':'配色方案 {number}','Camera':'相机','Lens':'视角','Reset camera':'重置视角','Line and apexes':'走线和弯心',
   'Onboard framing':'车载镜头构图','Wide':'广角','Track focus':'赛道特写',
-  'Telemetry overlay':'遥测信息','Halo post and pitot':'Halo 中柱与空速管','Camera motion':'动态镜头','Retry 3D view':'重新加载三维视图',
+  'Telemetry overlay':'遥测信息','Halo':'Halo 防护架','Pitch':'俯仰角','Camera motion':'动态镜头','Retry 3D view':'重新加载三维视图',
   'Show baseline ghost when separated':'与当前赛车拉开距离后显示基准幽灵车',
   'Fullscreen':'全屏播放','Exit fullscreen':'退出全屏','Seek replay':'回放进度',
   'Circuit sections':'赛道分段',
@@ -106,6 +110,7 @@ export const viewZh:Record<string,string>={
   'Throttle':'油门',
   'Coast':'滑行',
   'Candidate speed {speed} kilometers per hour':'当前方案车速 {speed} 千米每小时',
+  'Estimated gear {gear}, {rpm} RPM':'估算挡位 {gear}，转速 {rpm} 转/分',
   'Modeled steering-wheel angle; positive is left':'模型方向盘转角；正值表示向左',
   'Steering centered':'方向盘已回正',
   'Steering {degrees} degrees {direction}':'向{direction}转向 {degrees} 度',

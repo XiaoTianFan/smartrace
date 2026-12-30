@@ -110,12 +110,12 @@ export function TelemetryDock(props: Props) {
     }
     return Math.max(30, Math.ceil(extent / 30) * 30);
   }, [props.candidate, props.baseline]);
-  const rows: { key: MetricKey; label: string; unit: string; min: number; max: number; color: string }[] = [
+  const rows = useMemo<{key:MetricKey;label:string;unit:string;min:number;max:number;color:string}[]>(()=>[
     { key: 'speedKph', label: 'SPEED', unit: 'km/h', min: 0, max: maxSpeed, color: 'var(--candidate)' },
     { key: 'throttlePct', label: 'THROTTLE', unit: '%', min: 0, max: 100, color: 'var(--throttle)' },
     { key: 'brakePct', label: 'BRAKE', unit: '%', min: 0, max: 100, color: 'var(--brake)' },
     { key: 'steeringWheelDeg', label: 'STEERING', unit: '°', min: -maxSteering, max: maxSteering, color: 'var(--steering)' },
-  ];
+  ],[maxSpeed,maxSteering]);
   // Keep the dense traces immutable during playback. The viewport clips/transforms
   // the same segments that numeric interpolation uses, including across the seam.
   const paths = useMemo(() => rows.map((row, index) => {
@@ -125,8 +125,27 @@ export function TelemetryDock(props: Props) {
     const candidate=line(props.candidate);
     const baseline=props.candidate===props.baseline?null:line(props.baseline);
     return {candidate,baseline,y0,y1,yAt};
-  }), [props.candidate, props.baseline, maxSpeed, maxSteering]);
-  const traceCycles = Array.from({ length: Math.floor(end - 1e-9) - Math.floor(start) + 1 }, (_, index) => Math.floor(start) + index);
+  }), [props.candidate, props.baseline, rows]);
+
+  // Keep the chart SVG in place while the cursor, tooltips and live
+  // numbers move. Panning and zooming change the path transforms only.
+  const grid=useMemo(()=>rows.map((row,index)=>{
+    const y=top+index*rowHeight,steering=row.key==='steeringWheelDeg';
+    return <>
+      <line className="trace-grid" x1={left} x2={width - right} y1={paths[index].y1} y2={paths[index].y1} />
+      <line className="trace-grid faint" x1={left} x2={width - right} y1={paths[index].y0} y2={paths[index].y0} />
+      {steering && <><line className="trace-zero" x1={left} x2={width - right} y1={paths[index].yAt(0)} y2={paths[index].yAt(0)} /><text className="steering-axis" x={left - 5} y={paths[index].y0 + 3} textAnchor="end">+{t("L")}</text><text className="steering-axis" x={left - 5} y={paths[index].yAt(0) + 3} textAnchor="end">0</text><text className="steering-axis" x={left - 5} y={paths[index].y1 + 3} textAnchor="end">−{t("R")}</text></>}
+      <text className="trace-label" x={6} y={y + 14}>{t(row.label)}</text>
+    </>;
+  }),[rows,paths,t,width,left]);
+  const layers=useMemo(()=>{
+    if(empty)return [];
+    const traceCycles = Array.from({ length: Math.floor(end - 1e-9) - Math.floor(start) + 1 }, (_, index) => Math.floor(start) + index);
+    return rows.map((row,index)=>traceCycles.map(cycle => <g key={cycle} transform={`matrix(${chartWidth / span} 0 0 1 ${left + (cycle - start) / span * chartWidth} 0)`}>
+        {props.showBaseline && paths[index].baseline && <path d={paths[index].baseline!} className="trace-baseline" vectorEffect="non-scaling-stroke" />}
+        <path d={paths[index].candidate} className="trace-candidate" fill="none" stroke={row.color} strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
+      </g>));
+  },[rows,paths,empty,props.showBaseline,left,chartWidth,span,start,end]);
 
   const baselineAtCursor = props.candidate===props.baseline ? props.frame : sampleLapAtProgress(props.baseline, props.frame.progress);
   const cursorProgress = empty ? null : progressInWindow(props.frame.progress, start, end);
@@ -157,8 +176,14 @@ export function TelemetryDock(props: Props) {
       tick.lane = occupied.findIndex(lane => lane.every(([a, b]) => tick.labelX + tick.halfWidth + 2 < a || tick.labelX - tick.halfWidth - 2 > b));
       if (tick.lane >= 0) occupied[tick.lane].push([tick.labelX - tick.halfWidth, tick.labelX + tick.halfWidth]);
     });
-    return ticks.sort((a, b) => a.progress - b.progress);
-  }, [props.candidate, props.trackLength, props.selectedId, width, start, end, empty, driveMode]);
+    return ticks.sort((a, b) => a.progress - b.progress)
+      .map(({ corner, progress, x, labelX, lane }) =>
+        <g key={`${corner.physicalId}-${progress}`} className={`trace-turn ${corner.physicalId === props.selectedId ? 'selected' : ''}`}>
+          <line x1={x} x2={x} y1={top - 2} y2={top + rowHeight * 4} />
+          {lane >= 0 && <text x={labelX} y={lane === 0 ? 10 : 21} textAnchor="middle"
+            onPointerDown={e => e.stopPropagation()} onClick={() => props.onSeek(wrap(progress))}>{corner.physicalId}</text>}
+        </g>);
+  }, [props.candidate, props.trackLength, props.selectedId, props.onSeek, width, start, end, empty, driveMode]);
   const section = props.candidate.sections.find(item => item.physicalCornerId === props.selectedId);
   const sectionRanges = section && !empty ? intervalInWindow(section.startProgress, section.endProgress, start, end) : [];
 
@@ -239,11 +264,17 @@ export function TelemetryDock(props: Props) {
       }
     };
   });
-  const axisFractions = width < 450 ? [0, .5, 1] : [0, .25, .5, .75, 1];
-  const distanceLabel = (progress: number) => {
-    const physical = fullLap && Math.abs(progress - 1) < 1e-8 ? 1 : wrap(progress);
-    return `${(physical * props.trackLength / 1000).toFixed(span < .12 ? 3 : 2)} km`;
-  };
+  const axis=useMemo(()=>{
+    if(empty)return null;
+    const axisFractions = width < 450 ? [0, .5, 1] : [0, .25, .5, .75, 1];
+    const distanceLabel = (progress: number) => {
+      const physical = fullLap && Math.abs(progress - 1) < 1e-8 ? 1 : wrap(progress);
+      return `${(physical * props.trackLength / 1000).toFixed(span < .12 ? 3 : 2)} km`;
+    };
+    return axisFractions.map(fraction =>
+      <text key={fraction} className="trace-axis" x={left + fraction * chartWidth} y={height - 4}
+        textAnchor={fraction === 0 ? 'start' : fraction === 1 ? 'end' : 'middle'}>{distanceLabel(start + fraction * span)}</text>);
+  },[width,start,span,chartWidth,left,height,props.trackLength,fullLap,empty]);
 
   return <section className="telemetry-dock" aria-label={t("Synchronized lap telemetry")} data-window-start={start} data-window-end={end} data-window-empty={empty} data-window-mode={driveMode ? 'drive' : 'map'} data-window-span={span}>
     <div className="playback-toolbar">
@@ -275,28 +306,22 @@ export function TelemetryDock(props: Props) {
         }
       }}>
         <defs><clipPath id={clipId}><rect x={left} y={top - 2} width={chartWidth} height={rowHeight * 4 + 2} /></clipPath></defs>
-        {!empty && turnTicks.map(({ corner, progress, x, labelX, lane }) => <g key={`${corner.physicalId}-${progress}`} className={`trace-turn ${corner.physicalId === props.selectedId ? 'selected' : ''}`}><line x1={x} x2={x} y1={top - 2} y2={top + rowHeight * 4} />{lane >= 0 && <text x={labelX} y={lane === 0 ? 10 : 21} textAnchor="middle" onPointerDown={e => e.stopPropagation()} onClick={() => props.onSeek(wrap(progress))}>{corner.physicalId}</text>}</g>)}
+        {turnTicks}
         <g clipPath={`url(#${clipId})`}>{sectionRanges.map(([a, b], index) => <rect key={index} className="trace-section" x={xAt(a)} y={top} width={(b - a) / span * chartWidth} height={rowHeight * 4} />)}</g>
         {rows.map((row, index) => {
           const y = top + index * rowHeight, value = props.frame[row.key];
           const steering = row.key === 'steeringWheelDeg';
           return <g key={row.key} data-trace={row.key}>
-            <line className="trace-grid" x1={left} x2={width - right} y1={paths[index].y1} y2={paths[index].y1} />
-            <line className="trace-grid faint" x1={left} x2={width - right} y1={paths[index].y0} y2={paths[index].y0} />
-            {steering && <><line className="trace-zero" x1={left} x2={width - right} y1={paths[index].yAt(0)} y2={paths[index].yAt(0)} /><text className="steering-axis" x={left - 5} y={paths[index].y0 + 3} textAnchor="end">+{t("L")}</text><text className="steering-axis" x={left - 5} y={paths[index].yAt(0) + 3} textAnchor="end">0</text><text className="steering-axis" x={left - 5} y={paths[index].y1 + 3} textAnchor="end">−{t("R")}</text></>}
-            <text className="trace-label" x={6} y={y + 14}>{t(row.label)}</text>
+            {grid[index]}
             <text className="trace-value" x={6} y={y + 31}>{empty ? '—' : steering ? `${Math.abs(value).toFixed(0)}°${Math.abs(value) < .5 ? '' : value > 0 ? ` ${t('L')}` : ` ${t('R')}`}` : value.toFixed(0)} {!steering && <tspan>{row.unit}</tspan>}</text>
             <g clipPath={`url(#${clipId})`}>
-              {!empty && traceCycles.map(cycle => <g key={cycle} transform={`matrix(${chartWidth / span} 0 0 1 ${left + (cycle - start) / span * chartWidth} 0)`}>
-                {props.showBaseline && paths[index].baseline && <path d={paths[index].baseline!} className="trace-baseline" vectorEffect="non-scaling-stroke" />}
-                <path d={paths[index].candidate} className="trace-candidate" fill="none" stroke={row.color} strokeWidth={1.6} vectorEffect="non-scaling-stroke" />
-              </g>)}
+              {layers[index]}
               {cursorX !== null && <circle cx={cursorX} cy={paths[index].yAt(value)} r={2.3} fill={row.color} />}
             </g>
             <title>{t('{metric}: candidate {candidate}, baseline {baseline} {unit}',{metric:t(row.label),candidate:value.toFixed(1),baseline:baselineAtCursor[row.key].toFixed(1),unit:row.unit})}</title>
           </g>;
         })}
-        {!empty && axisFractions.map(fraction => <text key={fraction} className="trace-axis" x={left + fraction * chartWidth} y={height - 4} textAnchor={fraction === 0 ? 'start' : fraction === 1 ? 'end' : 'middle'}>{distanceLabel(start + fraction * span)}</text>)}
+        {axis}
         {cursorX !== null && <line className="trace-cursor" x1={cursorX} x2={cursorX} y1={top} y2={top + rowHeight * 4} />}
         {empty && <text className="trace-empty" x={left + chartWidth / 2} y={top + rowHeight * 2} textAnchor="middle">{t("NO TRACK IN VIEW")}</text>}
       </svg>

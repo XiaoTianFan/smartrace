@@ -1,22 +1,34 @@
-import { Color, FogExp2, MeshStandardMaterial, ShaderMaterial, type Texture } from 'three';
+import { Color, FogExp2, type MeshBasicMaterial, MeshStandardMaterial, ShaderMaterial, type Texture, type Vector4 } from 'three';
+import {forwardLight} from './atmosphere';
 
 // Keep the terrain readable beyond the range of the small trackside props.
 // The lower atmosphere adds haze quickly, then higher ridges stay distinct.
-const depth=`
-  float z = fogDensity * max(0.,vFogDepth);
-  float fogFactor = 1. - exp(-min(z*z, .242 + .124*z + .17*log(1.+z)));
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);
-`;
+const transmission='z*(z+.03+.90*phase)';
+function depth(standard:boolean,landscape:boolean){
+  // True range keeps distant bridges equally clear at the centre and
+  // edges of a wide lens. The PBR path already has the unit view vector.
+  return `
+    vec3 airDir = ${standard?'-geometryViewDir':'normalize(airVector)'};
+    float z = fogDensity * dot(airDir, ${standard?'-vViewPosition':'airVector'});
+    float phase = sunLobe(dot(airDir,mat3(viewMatrix)*airAxis.xyz),airAxis.w);
+    float fogFactor = 1. - exp(-${landscape?
+      'min('+transmission+', .242 + .124*z + .17*log(1.+z) + .16*phase)':transmission});
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, litAir(fogColor,phase), fogFactor);
+  `;
+}
 
-export function landscapeFog(mat:MeshStandardMaterial){
-  // Landscape meshes have no UV stream. Preserve the planar projection
-  // and physical shutter installed by the venue before changing the haze.
+export function circuitAir(mat:MeshStandardMaterial|MeshBasicMaterial,axis:Vector4,landscape=false){
+  const standard=mat instanceof MeshStandardMaterial;
   const prior=mat.onBeforeCompile.bind(mat),key=mat.customProgramCacheKey();
-  mat.customProgramCacheKey=()=>key+'-landscape-haze';
+  mat.customProgramCacheKey=()=>key+(landscape?'-landscape-haze':'-track-haze');
   mat.onBeforeCompile=(shader,renderer)=>{
     prior(shader,renderer);
-    shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',
-      '#ifdef FOG_EXP2\n'+depth+'\n#endif');
+    shader.uniforms.airAxis={value:axis};
+    if(!standard)shader.vertexShader='varying vec3 airVector;\n'+shader.vertexShader
+      .replace('#include <fog_vertex>','#include <fog_vertex>\n airVector=mvPosition.xyz;');
+    shader.fragmentShader=forwardLight+'uniform vec4 airAxis;\n'+(standard?'':'varying vec3 airVector;\n')+
+      shader.fragmentShader.replace('#include <fog_fragment>',
+        '#if defined(FOG_EXP2) && defined(USE_FOG)\n'+depth(standard,landscape)+'\n#else\n#include <fog_fragment>\n#endif');
   };
 }
 
@@ -24,15 +36,16 @@ export function landscapeFog(mat:MeshStandardMaterial){
  * Far geometry gets a compressed depth range so no cockpit or road camera
  * needs a longer far plane. Its angular position and height remain unchanged.
  */
-export function ridgeMaterial(grain:Texture,extent:number){
+export function ridgeMaterial(grain:Texture,extent:number,axis:Vector4){
   const uniforms={
+    airAxis:{value:axis},
     grain:{value:grain},extent:{value:extent},fogColor:{value:new Color()},fogDensity:{value:.0018},
     shoulder:{value:650},range:{value:505},
   };
   const mat=new ShaderMaterial({
     name:'Relief',uniforms,vertexColors:true,
     vertexShader:`
-      varying float vFogDepth;
+      varying vec3 airVector;
       varying vec3 albedo;
       varying vec2 uvGround;
       uniform float shoulder;
@@ -40,7 +53,7 @@ export function ridgeMaterial(grain:Texture,extent:number){
       uniform float extent;
       void main(){
         vec4 view = modelViewMatrix * vec4(position,1.);
-        vFogDepth = length(view.xyz);
+        airVector = view.xyz;
         uvGround = position.xz / extent + .5;
         albedo = color.rgb;
         float d = -view.z;
@@ -52,7 +65,9 @@ export function ridgeMaterial(grain:Texture,extent:number){
       }
     `,
     fragmentShader:`
-      varying float vFogDepth;
+      varying vec3 airVector;
+      uniform vec4 airAxis;
+      ${forwardLight}
       varying vec3 albedo;
       varying vec2 uvGround;
       uniform sampler2D grain;
@@ -63,7 +78,7 @@ export function ridgeMaterial(grain:Texture,extent:number){
         gl_FragColor = vec4(albedo * detail * 1.19,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        ${depth}
+        ${depth(false,true)}
       }
     `,
   });

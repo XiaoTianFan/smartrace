@@ -26,13 +26,17 @@ test('the deploy gate catches missing materials, incomplete GLBs and stray point
   assert.throws(()=>requireDriveAssets({...files,'/drive/light/cota-gp.webp':''},catalog.records),/light\/cota-gp/);
   assert.throws(()=>requireDriveAssets({...files,'/drive/glass-touringRWD.webp':''},catalog.records),/glass-touringRWD/);
   assert.throws(()=>requireDriveAssets({...files,'/drive/models/touringRWD-ink.webp':''},catalog.records),/touringRWD-ink/);
-  for(const suffix of ['.webp','.png','.glb','.slp','.hdr']){
+  assert.equal(Object.keys(files).filter(x=>x.startsWith('/drive/acoustics/')).length,17);
+  const bank=readFileSync('public/drive/sound/paddock.srb');
+  bank.write('v8',8);
+  assert.throws(()=>checkDriveHeader('paddock.srb',bank),/Invalid production replay resource/);
+  for(const suffix of ['.webp','.png','.glb','.slp','.hdr','.srb','.srf']){
     const id=Object.keys(files).find(path=>path.endsWith(suffix))!;
     const path=files[id];
     assert.throws(()=>requireDriveAssets({...files,[id]:''},catalog.records),e=>String(e).includes(id));
     const pointer=Buffer.from('version https://git-lfs.github.com/spec/v1\n');
     assert.throws(()=>checkDriveHeader(path,pointer),/Invalid production replay resource/);
-    if(['.glb','.webp','.png'].includes(suffix)){
+    if(['.glb','.webp','.png','.srb','.srf'].includes(suffix)){
       const bytes=readFileSync(path);
       assert.throws(()=>checkDriveHeader(path,bytes.subarray(0,-8)),/Invalid production replay resource/);
     }

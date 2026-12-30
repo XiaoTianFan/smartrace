@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as T from 'three';
 import {circuitVisibility} from '../src/three/visibility';
+import {driverIndexRange} from '../src/three/cockpitCull';
+import {driveCamera} from '../src/three/camera';
+import {inspectionView} from '../src/three/inspection';
 import {loadVehicle} from '../src/three/vehicleAsset';
 import {vehicleProfiles} from '../src/model';
 import {createGhost} from '../src/three/ghost';
@@ -54,7 +57,8 @@ test('only a small ghost switches to shared coarse geometry and it recovers on z
     camera.position.copy(car.group.position);
     ghost.update(lap,f,true,camera);
     const distant=count();
-    assert.ok(distant.coarse===8&&distant.windows===detailed.windows);
+    assert.equal(distant.coarse,vehicle.id==='aeroFormula'?9:8);
+    assert.equal(distant.windows,detailed.windows);
     assert.ok(distant.triangles<detailed.triangles/4&&distant.draws<detailed.draws/2);
     console.log(vehicle.id,'ghost detail',detailed,distant);
     const wheel=ghost.group.getObjectByName('rear-left-wheel')!;
@@ -121,13 +125,15 @@ test('an edited line refreshes bounds, including the partial final span',()=>{
   assert.deepEqual(g.groups,[{start:0,count:1470,materialIndex:0}]);
 });
 
-test('only the cockpit skips rear triangles and the ghost and sun retain their own surfaces',async()=>{
+test('cockpit bands select the correct eye and fall back outside the certified poses. Ghost and sun keep their surfaces',async()=>{
   for(const vehicle of vehicleProfiles){
     const bytes=readFileSync('public/drive/models/'+vehicle.id+'.glb');
     const car=await loadVehicle(vehicle,Uint8Array.from(bytes).buffer);
     const ghost=createGhost(car);
     const outer=ghost.group.getObjectByName('Coachwork-Lacquer') as T.Mesh;
     const active=new T.PerspectiveCamera(75,16/9,.084,1200);
+    active.position.copy(car.driverEye);
+    active.updateMatrixWorld();
     const scene=new T.Scene();
     const renderer={} as T.WebGLRenderer;
     const args=[renderer,scene,active] as const;
@@ -170,20 +176,42 @@ test('only the cockpit skips rear triangles and the ghost and sun retain their o
       if(near<g.index.count){
         skipped+=g.index.count-near;
         assert.equal(near%3,0);
-        // Every excluded triangle must be wholly behind every supported eye.
-        const point=new T.Vector3();
-        for(let i=near;i<g.index.count;i++){
-          point.fromBufferAttribute(g.attributes.position,g.index.getX(i)).applyMatrix4(object.matrixWorld).sub(car.driverEye);
-          assert.ok(point.z>.04+.11*Math.abs(point.x)+.245*Math.abs(point.y));
-        }
+        // Index counts are part of the glTF, after quantization. An
+        // independent per-triangle ray check runs with audit:visibility.
+        const bands=object.userData.viewBands;
+        assert.equal(bands[4],g.index.count);
+        assert.equal(near,bands[1]);
+        assert.equal(g.drawRange.start,0);
+        active.position.x+=.1;active.updateMatrixWorld();
+        object.onBeforeRender(...call);
+        assert.equal(g.drawRange.count,Infinity);
+        active.position.copy(car.driverEye);
+        active.rotation.x=-.54;active.updateMatrixWorld();
+        object.onBeforeRender(...call);
+        assert.equal(g.drawRange.count,bands[3]);
+        active.rotation.x=0;active.updateMatrixWorld();
       }
       object.onAfterRender(...call);
       assert.equal(g.drawRange.count,Infinity);
     });
-    assert.equal(proxyCount,16);
+    assert.equal(proxyCount,vehicle.id==='aeroFormula'?17:16);
     assert.ok(skipped>0,vehicle.id+' must also cull individual shared-panel triangles');
     assert.ok(skipped+behindInHiddenBody>30000,vehicle.id+' must omit more than 10,000 triangles behind the eye');
-    console.log(vehicle.id,'rear triangles omitted by range / panel',skipped/3,behindInHiddenBody/3);
+    console.log(vehicle.id,'triangles omitted by cockpit band / rear panel',skipped/3,behindInHiddenBody/3);
+    car.setPose(0,0,0,true,true,true);
+    active.position.copy(car.onboard!.position);
+    active.updateMatrixWorld();
+    car.group.traverse(object=>{
+      if(!(object instanceof T.Mesh)||!object.userData.viewBands)return;
+      const g=object.geometry,b=object.userData.viewBands;
+      const call=[...args,g,object.material,new T.Group()] as const;
+      object.onBeforeRender(...call);
+      assert.equal(g.drawRange.start,b[0]);
+      assert.equal(g.drawRange.count,b[2]-b[0]);
+      object.onAfterRender(...call);
+      assert.equal(g.drawRange.start,0);
+      assert.equal(g.drawRange.count,Infinity);
+    });
     const body=car.group.getObjectByName('Coachwork-Lacquer') as T.Mesh;
     assert.equal(body.geometry,outer.geometry);
     assert.equal(outer.onBeforeRender,T.Mesh.prototype.onBeforeRender);
@@ -192,5 +220,128 @@ test('only the cockpit skips rear triangles and the ghost and sun retain their o
     body.onBeforeRender(...args,body.geometry,body.material as T.Material,new T.Group());
     assert.equal(outer.geometry.drawRange.count,Infinity);
     ghost.dispose();car.dispose();
+  }
+});
+
+test('Chase and each Orbit preset can omit hidden triangles. Free cameras, clipped surfaces and the rival keep their detail',async()=>{
+  for(const vehicle of vehicleProfiles){
+    const bytes=readFileSync('public/drive/models/'+vehicle.id+'.glb');
+    const car=await loadVehicle(vehicle,Uint8Array.from(bytes).buffer);
+    const ghost=createGhost(car);
+    try{
+      const track=tracks.find(t=>t.id==='cota-gp')!;
+      const entry=optimizationRecordFor(track,vehicle,'forward')!;
+      const {lap}=unpackReplay(Uint8Array.from(gunzipSync(readFileSync('public'+replayPath(entry)))).buffer,track,vehicle,entry);
+      const f=sampleLapAtProgress(lap,680/track.lengthM);
+      const cam=new T.PerspectiveCamera(59,16/9,.24,1200);
+      const move=driveCamera(cam);
+      const orientation=new T.Quaternion().setFromEuler(new T.Euler(.036,-.74,.07));
+      const pose={
+        position:new T.Vector3(f.x,f.elevationM,-f.y),quaternion:orientation,headingRad:0,
+        forward:new T.Vector3(0,0,-1).applyQuaternion(orientation),
+        right:new T.Vector3(1,0,0).applyQuaternion(orientation),
+        up:new T.Vector3(0,1,0).applyQuaternion(orientation),
+      };
+      car.setHalo?.(false);
+      car.setPose(.16,.04,42,false);
+      car.group.position.copy(pose.position);
+      car.group.quaternion.copy(pose.quaternion);
+      car.group.updateMatrixWorld(true);
+      const omitted=(group:T.Object3D)=>{
+        cam.updateMatrixWorld(true);
+        let count=0;
+        group.traverse(obj=>{
+          if(!(obj instanceof T.Mesh)||obj.layers.isEnabled(1)||!obj.geometry.index)return;
+          const range=driverIndexRange(obj,cam);
+          const n=obj.geometry.index.count;
+          count+=(n-Math.min(range.end-range.start,n))/3;
+          assert.equal(obj.geometry.drawRange.count,Infinity);
+        });
+        return count;
+      };
+      const saved:number[]=[];
+      for(const preset of ['chase','quarter','front','side','rear','top']){
+        move(pose,car,f,false,59,false,false,preset==='chase'?undefined:inspectionView(preset));
+        const n=omitted(car.group);
+        assert.ok(n>(preset==='chase'?40000:5000),vehicle.id+' '+preset+' '+n);
+        saved.push(n);
+        assert.equal(omitted(ghost.group),0);
+        const near=cam.near;
+        cam.near=cam.position.distanceTo(pose.position);
+        assert.equal(omitted(car.group),0);
+        cam.near=near;
+        cam.position.addScaledVector(pose.up,25);
+        assert.equal(omitted(car.group),0);
+      }
+      console.log(vehicle.id,'hidden exterior triangles',saved);
+    }finally{ghost.dispose();car.dispose()}
+  }
+});
+
+test('wheel well visibility follows the eye, steering, sprung body and full radial support',async()=>{
+  for(const vehicle of vehicleProfiles){
+    const bytes=readFileSync('public/drive/models/'+vehicle.id+'.glb');
+    const car=await loadVehicle(vehicle,Uint8Array.from(bytes).buffer);
+    try{
+      const frame=car.group.getObjectByName('Frame')!;
+      if(vehicle.id==='aeroFormula'){
+        assert.equal(car.wheelWells,undefined);
+        assert.equal(frame.userData.frontCover,undefined);
+        continue;
+      }
+      const lens=new T.PerspectiveCamera(59,16/9,.084,1200);
+      const all=frustum(0,50);
+      const centre=new T.Vector3(),point=new T.Vector3();
+      assert.ok(car.wheelWells);
+      for(const fixed of [false,true]){
+        car.setPose(.395,.28,21,true,true,fixed);
+        car.group.updateMatrixWorld(true);
+        lens.position.copy(fixed?car.onboard!.position:car.driverEye);
+        car.wheelWells(lens,fixed);
+        let omitted=0;
+        const skins:T.Mesh[]=[];
+        for(let side=0;side<2;side++){
+          const limit=frame.userData.frontCover[(fixed?2:0)+side];
+          const hub=frame.getObjectByName('front-'+(side?'right':'left')+'-steering')!;
+          hub.getWorldPosition(centre);
+          hub.traverse(mesh=>{
+            if(!(mesh instanceof T.Mesh))return;
+            // The stationary caliper belongs to the steering upright and
+            // still casts its own shadow. Only the rotating wheel has a proxy.
+            if(mesh.layers.isEnabled(1)||mesh.parent===hub){
+              assert.ok(mesh.intersectsFrustum(all)&&mesh.castShadow);
+              return;
+            }
+            skins.push(mesh);
+            const radius=mesh.userData.hubRadius;
+            assert.ok(Number.isInteger(radius)&&radius>0);
+            const p=mesh.geometry.attributes.position;
+            let actual=0;
+            for(let i=0;i<p.count;i++)actual=Math.max(actual,
+              point.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld).distanceTo(centre)*1000);
+            assert.ok(radius>=actual-.02&&radius<actual+1.02,mesh.name);
+            assert.equal(mesh.intersectsFrustum(all),radius>limit-2,mesh.name);
+            if(!mesh.intersectsFrustum(all))omitted+=mesh.geometry.index.count/3;
+          });
+        }
+        assert.ok(omitted>8000,vehicle.id+' '+fixed+' '+omitted);
+        // The radius bound must fail open on a large ride excursion.
+        const body=car.suspension!.body;
+        body.position.y=.5;
+        lens.position.y+=.5;
+        car.wheelWells(lens,fixed);
+        assert.ok(skins.every(m=>m.intersectsFrustum(all)));
+        body.position.y=0;
+        car.wheelWells(lens,fixed);
+        assert.ok(skins.every(m=>m.intersectsFrustum(all)));
+        lens.position.y-=.5;
+        lens.near=.7;lens.updateProjectionMatrix();
+        car.wheelWells(lens,fixed);
+        assert.ok(skins.every(m=>m.intersectsFrustum(all)));
+        lens.near=.084;lens.updateProjectionMatrix();
+        car.setPose(0,0,0,false);
+        assert.ok(skins.every(m=>m.intersectsFrustum(all)));
+      }
+    }finally{car.dispose()}
   }
 });

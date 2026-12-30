@@ -4,8 +4,15 @@ import type {CarModel} from '../three/carModel';
 import {apertures,focalLength,focusDistance,type Aperture} from '../three/lens';
 import {photograph} from '../three/photograph';
 import {useI18n} from '../i18n';
+import {cameraRecord,rememberCamera} from '../lib/cameraSettings';
 
 const planes=['Nose','Centre','Tail'] as const;
+const photoKey='smartrace.photo.v1';
+export function photoPreferences():{aperture:Aperture;plane:typeof planes[number]}{
+  const saved=cameraRecord(photoKey);
+  return {aperture:apertures.includes(saved?.aperture)?saved.aperture:5.6,
+    plane:planes.includes(saved?.plane)?saved.plane:'Centre'};
+}
 
 type Job=ReturnType<typeof photograph>;
 interface Active {
@@ -34,8 +41,16 @@ function depth(camera:PerspectiveCamera,car:CarModel,plane:typeof planes[number]
  * The displayed photo is the actual PNG, with the original live view behind it. */
 export function PhotoPanel({renderer,scene,car,camera,filename,invalidate,close}:Props){
   const {t}=useI18n();
-  const [aperture,setAperture]=useState<Aperture>(5.6);
-  const [plane,setPlane]=useState<typeof planes[number]>('Centre');
+  const [prefs,setPrefs]=useState(photoPreferences);
+  const {aperture,plane}=prefs;
+  function setAperture(aperture:Aperture){
+    const next={aperture,plane};
+    setPrefs(next);rememberCamera(photoKey,next);
+  }
+  function setPlane(plane:typeof planes[number]){
+    const next={aperture,plane};
+    setPrefs(next);rememberCamera(photoKey,next);
+  }
   const [progress,setProgress]=useState<number|null>(null);
   const [failure,setFailure]=useState(false);
   const [url,setUrl]=useState<string>();

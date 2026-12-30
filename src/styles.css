@@ -304,6 +304,11 @@
 .scene-viewport:is(:fullscreen,.expanded-drive):has(>.drive-transport[data-idle=true]):not(:has(>.drive-transport :focus-visible)){--transport:0px}
 .scene-viewport[data-view=drive] .scene-attribution{bottom:calc(3px + var(--transport,0px))}
 .drive-viewport .map-live-hud,.drive-pedals{bottom:calc(12px + var(--transport,0px));background:linear-gradient(115deg,#090e13f5,#10161ccf);border:1px solid #ffffff26;padding:9px 12px}
+.drive-speedline{display:flex;gap:7px;align-items:center;text-align:right}
+.drive-speedline>div{min-width:57px}
+.drive-gear{display:grid;place-items:center;width:28px;height:36px;color:var(--chrome);background:var(--candidate);font:600 29px/1 var(--condensed);text-shadow:none}
+.drive-gear[data-shift=true]{background:#ffb857}
+.drive-rpm{display:block;margin-top:2px;font:500 10px/1 'IBM Plex Mono',monospace;color:#b2c8d3;letter-spacing:.025em}
 .drive-pedals{position:absolute;left:10px;z-index:3;display:grid;gap:7px;width:clamp(130px,20%,220px);pointer-events:none}
 .drive-pedals div{display:grid;grid-template-columns:1fr auto;gap:3px;align-items:center;font:600 14px var(--condensed);text-transform:uppercase;letter-spacing:.06em;color:white}
 .drive-pedals b{font:500 13px 'IBM Plex Mono',monospace}
@@ -333,26 +338,33 @@
 .options-toggle{pointer-events:auto;position:absolute;top:9px;right:50px;display:grid;place-items:center;width:36px;height:36px;color:white;background:#0c1214de;border:1px solid #ffffff52}
 .options-toggle[aria-expanded=true],.options-toggle:hover{background:var(--candidate);color:var(--chrome)}
 .options-sheet{pointer-events:auto;position:absolute;top:51px;right:9px;width:min(264px,calc(100% - 18px));max-height:calc(100% - 64px - var(--transport,0px));overflow:auto;overscroll-behavior:contain;background:#0d1318f7;color:#f2f5f2;border:1px solid #ffffff47;box-shadow:0 12px 32px #0006;padding:13px 14px;font:500 15px var(--condensed)}
-.options-sheet header,.view-check,.lens-range,.paint-channels{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.options-sheet header,.view-check,.pitch-range,.lens-range,.paint-channels{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .options-sheet header strong{text-transform:uppercase;letter-spacing:.09em;font-weight:600;color:var(--candidate)}
 .options-sheet header button{color:#c5cfd0;font:500 13px var(--condensed);padding:3px 0}
 .options-sheet header button:hover,.options-sheet label:hover{color:var(--candidate)}
+.pitch-range{margin-top:6px}
+.pitch-range input,.lens-range input{height:27px;margin:0}
+.paint-settings{border-top:1px solid #ffffff32;margin-top:11px;padding-top:12px}
 .paint-palette{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin:11px 0 10px}
 .paint-palette button{height:27px;border:1px solid #ffffff39}
 .paint-palette button[aria-pressed=true]{outline:2px solid white;outline-offset:1px}
 .paint-channels{margin-bottom:4px}
 .paint-channels label{font-size:14px;display:flex;align-items:center;gap:4px;cursor:pointer}
 .paint-channels input{width:24px;height:24px;background:none;padding:0;border:1px solid #ffffff3d;cursor:pointer}
-.view-check,.lens-range{min-height:31px;cursor:pointer}
-.view-check input,.lens-range input{accent-color:var(--candidate);cursor:pointer}
+.view-check,.pitch-range,.lens-range{min-height:31px;cursor:pointer}
+.view-check input,.pitch-range input,.lens-range input{accent-color:var(--candidate);cursor:pointer}
 .view-check input{width:16px;height:16px;margin:0}
-.lens-range input{flex:1;min-width:0}
-.lens-range output{font:500 13px 'IBM Plex Mono',monospace}
+.pitch-range input,.lens-range input{flex:1;min-width:0}
+.pitch-range output,.lens-range output{min-width:39px;text-align:right;font:500 13px 'IBM Plex Mono',monospace}
 .scene-viewport:has(.drive-viewport[data-instruments=false]) .sector-timing-overlay{display:none}
 .drive-viewport[data-instruments=false] .ghost-toggle{right:9px;left:auto;top:51px}
 .drive-viewport[data-render-status=loading] .drive-canvas-host{visibility:hidden}
 @container(max-width:480px){
  .drive-pedals{width:100px;padding:5px}
+ .drive-speedline{gap:4px}
+ .drive-speedline>div{min-width:50px}
+ .drive-gear{width:22px;height:31px;font-size:23px}
+ .drive-rpm{font-size:9px;letter-spacing:0}
  .drive-pedals b{letter-spacing:0}
  .drive-viewport .map-live-hud{flex-direction:column;align-items:flex-end;gap:0}
  .drive-viewport .map-speed{font-size:25px}
@@ -377,17 +389,58 @@
 @container(max-width:576px){
   .orbit-lens{bottom:calc(96px + var(--transport,0px))}
 }
-@container(max-width:464px){
+@container(max-width:540px){
   .scene-viewport[data-view=drive] .view-mode-bar{left:7px;gap:4px}
   .scene-viewport[data-view=drive] .scene-mode-switch button{min-width:30px;padding-inline:5px;font-size:12px}
 }
 @container(max-width:900px){
   .scene-viewport[data-view=drive] .sector-timing-overlay{top:46px;left:10px;right:auto;transform:none}
 }
-@container(max-width:404px){
+@container(max-width:462px){
   .camera-mode-switch svg{display:block}
   .camera-mode-switch span{display:none}
-  .scene-viewport[data-view=drive] .camera-mode-switch button{display:grid;place-items:center;width:clamp(30px,10.6cqw,40px);padding:0}
+  .scene-viewport[data-view=drive] .camera-mode-switch button{display:grid;place-items:center;width:clamp(24px,calc((100cqw - 220px)/4),40px);min-width:0;padding:0}
+}
+.sound-controls{position:absolute;inset:0;z-index:7;pointer-events:none}
+.scene-viewport:has(.photo-tools) .sound-controls{visibility:hidden}
+.speaker{display:flex;position:absolute;pointer-events:auto;top:9px;right:91px;height:36px;background:#0c1214de;color:white;border:1px solid #ffffff52}
+.speaker button{display:grid;place-items:center;width:34px}
+.speaker .mixer-toggle{width:26px;border-left:1px solid #ffffff38}
+.speaker .mixer-toggle svg{width:13px;height:13px}
+.speaker .speaker-toggle svg{width:18px;height:18px}
+.speaker button:is(:hover,[aria-expanded=true]){background:var(--candidate);color:var(--chrome)}
+.sound-controls:is([data-sound=blocked],[data-sound=error]) .speaker-toggle:not(:hover){color:#ffae73}
+.scene-viewport[data-view=map] .speaker{right:auto;left:100px;height:27px;background:#0c1012ed}
+.scene-viewport[data-view=map] .sound-sheet{right:auto;left:9px;top:42px}
+.sound-sheet{width:min(300px,calc(100% - 18px))}
+.sound-sheet header{margin-bottom:8px;white-space:nowrap}
+.sound-sheet header strong,.sound-sheet header button{flex:none}
+.stereo-level{display:grid;gap:2px;flex:1;min-width:0;max-width:84px}
+.stereo-level i{position:relative;height:4px;background:#ffffff1f}
+.stereo-level i:after{position:absolute;inset:0;content:"";background:repeating-linear-gradient(to right,transparent 0 4px,#0d1318cb 4px 5px)}
+.stereo-level b{display:block;height:100%;background:#61e7b0;transform-origin:left;transform:scaleX(0)}
+@media(prefers-reduced-motion:no-preference){.stereo-level b{transition:transform 50ms linear}}
+.mix-range{display:grid;grid-template-columns:85px 1fr 40px;align-items:center;gap:6px}
+.mix-range:first-of-type{padding-bottom:5px;border-bottom:1px solid #ffffff24;margin-bottom:4px}
+.mix-range input{accent-color:var(--candidate);width:100%;min-width:0;height:32px;margin:0;cursor:pointer}
+.mix-range output{font:500 13px 'IBM Plex Mono',monospace;text-align:right}
+.mix-action{display:block;width:100%;background:#26323b;border:1px solid #ffffff32;color:#e1e7e6;height:32px;margin-top:10px}
+.sound-sheet [role=status]{display:block;margin-top:8px;color:#ffae73}
+@container(max-width:480px){
+  .speaker{right:80px;height:29px}
+  .speaker button{width:31px}
+  .speaker .mixer-toggle{width:24px}
+  .sound-sheet{top:43px}
+}
+@media(pointer:coarse){
+  .speaker button,.scene-mode-switch button{position:relative}
+  .speaker button:after,.scene-mode-switch button:after{content:"";position:absolute;inset:-6px 0}
+}
+@container(max-width:319px){
+  .scene-viewport[data-view=drive] .camera-mode-switch button{width:24px}
+  .scene-viewport[data-view=drive] .scene-mode-switch:not(.camera-mode-switch) button{min-width:24px;padding-inline:2px}
+  .speaker button{width:27px}
+  .speaker .mixer-toggle{width:24px}
 }
 .paint-patterns{display:flex;gap:2px;margin-bottom:12px;background:#060c10;padding:2px}
 .paint-patterns button{font:600 13px var(--condensed);color:#bacbd1;flex:1;min-height:29px}

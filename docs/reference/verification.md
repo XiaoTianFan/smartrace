@@ -29,17 +29,20 @@ The [interaction tests](../../tests/studio.test.ts) check all 24 image sizes, th
 
 ## On-track checks
 
-### Fullscreen instrument layout
+### Earlier fullscreen instrument layout
 
 [Open the Austin driver view](https://smartrace.xiaotianfanx.com/?view=driver&track=cota-gp&car=aeroFormula&at=680&lens=42) · [1,280 × 720](../screenshots/replay/hud-1280.png) · [844 × 390](../screenshots/replay/hud-844.png) · [390 × 844](../screenshots/replay/hud-390.png)
 
 At 680 m the Formula display and the telemetry overlay both read 72 km/h, 26° left, 0% brake and 55% throttle. The timeline has 48 px of vertical space on desktop. The phone checks include 21 and 34 additional pixels for the safe area. The narrow pedal panel is 100 px wide to fit the full throttle label and a three-digit percentage.
 
-These are layout proofs. Each uses the mounted React view, the native WebGL framebuffer and a static print of the controls with WeasyPrint and Poppler. The print pass resolves breakpoints, intrinsic control widths, SVG colours and the safe area at each size. It substitutes a simple line for the system slider. It cannot verify touch targets in a mobile browser, the browser fullscreen prompt or motion during the fade.
+These static layout proofs predate the centred cameras, shift lights and sound controls. The [current cockpit and onboard images](../drive-3d.md) show the updated vehicle frames. Each uses the mounted React view, the native WebGL framebuffer and a static print of the controls with WeasyPrint and Poppler. The print pass resolves breakpoints, intrinsic control widths, SVG colours and the safe area at each size. It substitutes a simple line for the system slider. It cannot verify touch targets in a mobile browser, the browser fullscreen prompt or motion during the fade.
 
 ![Static layout proof of the Formula cockpit, pedal readings and fullscreen controls](../screenshots/replay/hud-1280.png)
 
 ### Replay checks
+
+* The [stereo render](../../scripts/review/audioLaps.mts) checks the three cars on 17 layouts in both directions. The 48 kHz pass processed 1,196,728,576 channel samples, including 5,359 gear changes. The highest sample was −1.77 dBFS before master volume. The quietest 200 ms window measured −26.47 dBFS RMS. These are checks for numerical validity, clipping and gaps. The soundtrack uses original effects and estimated shift points.
+* The [application test](../../scripts/review/app.mts) changes pitch, switches off the halo, restores the original frame, seeks in fullscreen and checks that the telemetry catches up. With the built audio bundle it also checks the meters, mute and resume on a single audio graph. These tests use mounted components, native ANGLE and a separate audio thread. They do not measure Safari layout, gesture policy or device frame rate.
 
 * [Driver camera framing](displays.json) covers 49,470 positions sampled every 10 m across all 102 stock laps. The [projection check](../../scripts/audit-displays.mts) uses the deployed instrument anchors, live steering, suspension, viewing direction and four corners of the 140 × 85 mm panel. For 32 lens settings, two motion settings, four normal windows and four fullscreen layouts, it tested 25,328,640 views. In fullscreen the check uses the space above the playback bar. The bar reserves 48 px at 1,920 × 1,080 and 640 × 360, 69 px at 844 × 390 and 82 px at 390 × 844. No display corner crossed the frame edge or entered that reserved area. The closest margin in landscape was 3.626% of the frame dimension at [Austin, reverse, 1,720 m](https://smartrace.xiaotianfanx.com/?view=driver&track=cota-gp&car=aeroFormula&dir=reverse&at=1720&lens=59). The smallest portrait margin was 26.921%. These margins are relative to the unobstructed viewing area. The physical wheel or arm can still pass in front of a readout. The HUD also shows the modeled speed, steering angle and pedal values.
 * Run `npm run --silent audit:displays > displays.json` to repeat the sweep. For a single circuit use `npm run audit:displays -- spa-francorchamps-gp`. The script also records how much of the screen lies above the car's projected forward direction. This is a local direction on a slope. Hills, trackside structures or a turn may obscure the distant road.

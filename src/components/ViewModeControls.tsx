@@ -24,9 +24,12 @@ export function readViewPreference():{view:MainView;camera:DrivingCamera} {
   try {
     const requested=typeof window!=='undefined' ? new URLSearchParams(window.location?.search).get('view'):null;
     if(isCamera(requested))return {view:'drive',camera:requested};
-    if(requested==='map')return {view:'map',camera:'driver'};
     const saved=JSON.parse(readPreference('smartrace.view.v1')||'null');
-    return {view:saved?.view==='drive'?'drive':'map',camera:isCamera(saved?.camera)?saved.camera:'driver'};
+    // A map link selects a view without replacing the user's last 3D camera.
+    return {
+      view:requested!=='map'&&saved?.view==='drive'?'drive':'map',
+      camera:isCamera(saved?.camera)?saved.camera:'driver'
+    };
   } catch {return {view:'map',camera:'driver'};}
 }
 

@@ -186,7 +186,7 @@ for(const profile of vehicleProfiles){
         marker(wing.min.x,146,8,'Inboard leading edge');
         const tail=projection(visible,'formula-side','Coachwork-Ruby',p=>p.x<-.4&&p.z>2.25);
         marker(tail.max.x,1245,6,'Rear light housing');
-        const crown=projection(visible,'formula-side','Coachwork-Carbon',
+        const crown=projection(visible,'formula-side','HaloArch-Carbon',
           p=>p.x<-.02&&p.x>-.33&&p.y>.8&&p.z>-.9&&p.z<-.05);
         marker(crown.min.y,121,6,'Halo crown');
         const nose=projection(visible,'formula-front','Coachwork-Lacquer',
@@ -234,17 +234,21 @@ for(const profile of vehicleProfiles){
         const aim=new Raycaster(car.driverEye,new Vector3(0,-2.25,-18).normalize());
         const pitot=visible.find(m=>m.name==='HaloPost-RaceSteel');
         assert.ok(pitot&&aim.intersectObject(pitot).length>0,'pressure probe missing');
+        const arch=car.group.getObjectByName('HaloArch')!;
+        assert.ok(arch&&arch.children.some(m=>m.layers.isEnabled(1)));
         car.setHalo?.(false);
-        for(const driver of [true,false,true]){
-          car.setPose(0,0,0,driver);
+        for(const [driver,onboard] of [[true,false],[false,false],[true,true],[true,false]]){
+          car.setPose(0,0,0,driver,true,onboard);
           car.group.updateMatrixWorld(true);
           const rendered:Mesh[]=[];
           car.group.traverseVisible(o=>{if(o instanceof Mesh&&o.layers.isEnabled(0))rendered.push(o)});
           assert.equal(rendered.includes(pitot),!driver);
-          if(driver)assert.equal(aim.intersectObjects(rendered,false).length,0,'blocked centre');
+          assert.equal(arch.visible,!driver);
+          assert.equal(rendered.some(m=>m.parent===arch),!driver);
+          if(driver&&!onboard)assert.equal(aim.intersectObjects(rendered,false).length,0,'blocked centre');
         }
         car.setHalo?.(true);
-        assert.ok(pitot.parent!.visible);
+        assert.ok(pitot.parent!.visible&&arch.visible);
       }else{
         const glass=measure(visible.filter(m=>m.name==='Exterior-Window'));
         check(glass.max.y*1000,1319,'windscreen header');

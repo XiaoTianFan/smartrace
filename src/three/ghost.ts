@@ -16,7 +16,7 @@ export function createGhost(car:CarModel){
   for(const name of ['Interior','Column','SleeveL','SleeveR']){
     group.getObjectByName(name)?.removeFromParent();
   }
-  for(const name of ['Exterior','HaloPost','Seat','Helmet']){
+  for(const name of ['Exterior','HaloPost','HaloArch','Seat','Helmet']){
     const node=group.getObjectByName(name);if(node)node.visible=true;
   }
   group.name='baseline-ghost';
@@ -83,7 +83,7 @@ export function createGhost(car:CarModel){
       // The moving limit accounts for both the chase offset and lens zoom.
       // A small overlap keeps the detail level stable around the cut.
       const limit=camera?(distant?20:22)*camera.projectionMatrix.elements[5]:Infinity;
-      const farEnough=!!camera&&far.length===8&&camera.position.distanceToSquared(group.position)>limit*limit;
+      const farEnough=!!camera&&far.length>=8&&camera.position.distanceToSquared(group.position)>limit*limit;
       if(distant!==farEnough){
         distant=farEnough;
         for(const m of near)m.visible=!distant;

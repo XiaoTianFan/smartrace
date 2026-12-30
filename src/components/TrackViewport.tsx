@@ -1,5 +1,6 @@
 import {lineSamples} from '../model/lineSeries';
 import {viewGeometry} from '../lib/viewGeometry';
+import {mapChanges,mapPose} from '../lib/cameraSettings';
 import { useI18n } from '../i18n';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { sampleLapAtProgress, type LapFrame, type LapResult, type TrackDefinition } from '../model';
@@ -44,7 +45,15 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
   const cameraRef = useRef(camera);
   const geometryRef = useRef({ size, fit, bounds });
   geometryRef.current = { size, fit, bounds };
-  const autoFit = useRef(true), trackId = useRef(track.id);
+  const autoFit = useRef(true), trackId = useRef('');
+  const [preferences]=useState(mapChanges);
+  useEffect(()=>{
+    window.addEventListener?.('pagehide',preferences.flush);
+    return ()=>{
+      preferences.flush();
+      window.removeEventListener?.('pagehide',preferences.flush);
+    };
+  },[preferences]);
   const pointers = useRef(new Map<number, Point2>());
   const drag = useRef({ origin: zero(), moved: false });
   const lastInteraction = useRef(-Infinity);
@@ -61,6 +70,10 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
     const { size: dimensions, fit: fitting } = geometryRef.current;
     return cameraView(cameraRef.current, dimensions.width, dimensions.height, fitting.pixelsPerMeter);
   }, []);
+  const editCamera = useCallback((next:CameraPose)=>{
+    commitCamera(next);
+    preferences.set(trackId.current,autoFit.current?null:next);
+  },[commitCamera,preferences]);
   const markInteraction = useCallback((changesCamera = true) => {
     if (changesCamera) autoFit.current = false;
     lastInteraction.current = performance.now();
@@ -80,17 +93,26 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
     el.addEventListener('wheel', handler, { passive: false });
     return () => el.removeEventListener('wheel', handler);
   }, []);
+  const trajectory=lineSamples(candidate);
   useLayoutEffect(() => {
     if (trackId.current !== track.id) {
+      preferences.flush();
       trackId.current = track.id; autoFit.current = true; pointers.current.clear();
       lastInteraction.current = -Infinity;
       follow.current = { velocity: zero(), locked: false, at: 0, previousCar: null, wasPlaying: false };
+      const saved=mapPose(track.id);
+      if(saved){
+        const previous=cameraView(saved,size.width,size.height,fit.pixelsPerMeter);
+        if(clipTrackToViewport(trajectory,previous).length){
+          autoFit.current=false;
+          commitCamera(saved);
+        }
+      }
     }
     if (autoFit.current) commitCamera({ x: bounds.x, y: bounds.y, zoom: 1, rotationRad: fit.rotationRad });
-  }, [bounds, fit, track.id, commitCamera]);
+  }, [bounds, fit, size, track.id, commitCamera, preferences, trajectory]);
 
   const view = useMemo(() => cameraView(camera, size.width, size.height, fit.pixelsPerMeter), [camera, size, fit.pixelsPerMeter]);
-  const trajectory=lineSamples(candidate);
   const visibleArcs = useMemo(() => clipTrackToViewport(trajectory, view), [candidate, view]);
   const lens = useMemo(() => selectTrackLens(visibleArcs, view, candidateFrame), [visibleArcs, view, candidateFrame]);
   useEffect(() => {
@@ -146,7 +168,7 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
     });
     return segments.map(segment => ({ phase: segment.phase, d: pathOf(segment.points) }));
   }, [candidate]);
-  const meanWidth = track.centerline.reduce((sum, p) => sum + p.widthLeftM + p.widthRightM, 0) / track.centerline.length;
+  const meanWidth = useMemo(()=>track.centerline.reduce((sum, p) => sum + p.widthLeftM + p.widthRightM, 0) / track.centerline.length,[track]);
   const selected = candidate.sections.find(section => section.physicalCornerId === selectedId);
   const selectionPath = useMemo(() => selected ? pathOf(selected.endProgress >= selected.startProgress
     ? trajectory.filter(p => p.progress >= selected.startProgress && p.progress <= selected.endProgress)
@@ -162,13 +184,13 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
   function fitCircuit() {
     markInteraction(); autoFit.current = true;
     const fitting = geometryRef.current;
-    commitCamera({ x: fitting.bounds.x, y: fitting.bounds.y, zoom: 1, rotationRad: fitting.fit.rotationRad });
+    editCamera({ x: fitting.bounds.x, y: fitting.bounds.y, zoom: 1, rotationRad: fitting.fit.rotationRad });
   }
   function zoomAt(factor: number, focus?: Point2) {
     markInteraction();
     const activeView = currentView(), car = worldToScreen(candidateFrame, activeView);
     const anchor = focus ?? (pointInRect(car, viewportRect(activeView)) ? car : { x: activeView.width / 2, y: activeView.height / 2 });
-    commitCamera(transformCameraAt(cameraRef.current, activeView, anchor, anchor, factor));
+    editCamera(transformCameraAt(cameraRef.current, activeView, anchor, anchor, factor));
   }
   wheelAction.current = event => { event.preventDefault(); zoomAt(Math.exp(-event.deltaY * .0015), localPoint(event.clientX, event.clientY)); };
   function pointerDown(e: React.PointerEvent<SVGSVGElement>) {
@@ -188,17 +210,18 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
       const wasMoving = drag.current.moved;
       if (Math.hypot(next.x - drag.current.origin.x, next.y - drag.current.origin.y) > 4) drag.current.moved = true;
       markInteraction(drag.current.moved);
-      if (drag.current.moved) commitCamera(transformCameraAt(cameraRef.current, activeView, wasMoving ? previous : drag.current.origin, next));
+      if (drag.current.moved) editCamera(transformCameraAt(cameraRef.current, activeView, wasMoving ? previous : drag.current.origin, next));
     } else {
       markInteraction();
       const after = [...pointers.current.values()];
-      commitCamera(applyTwoPointerGesture(cameraRef.current, activeView, [before[0], before[1]], [after[0], after[1]]));
+      editCamera(applyTwoPointerGesture(cameraRef.current, activeView, [before[0], before[1]], [after[0], after[1]]));
       drag.current.moved = true;
     }
   }
   function pointerUp(e: React.PointerEvent<SVGSVGElement>) {
     if (!pointers.current.has(e.pointerId)) return;
     const single = pointers.current.size === 1;
+    if(single)preferences.flush();
     pointers.current.delete(e.pointerId); lastInteraction.current = performance.now();
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     if (!single || drag.current.moved) return;
@@ -216,7 +239,7 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
     if (e.key === '0') { e.preventDefault(); fitCircuit(); return; }
     if (e.key === '[' || e.key === ']') {
       e.preventDefault(); markInteraction(); const activeView = currentView(), center = { x: activeView.width / 2, y: activeView.height / 2 };
-      commitCamera(transformCameraAt(cameraRef.current, activeView, center, center, 1, (e.key === '[' ? -1 : 1) * Math.PI / 12));
+      editCamera(transformCameraAt(cameraRef.current, activeView, center, center, 1, (e.key === '[' ? -1 : 1) * Math.PI / 12));
     }
   }
   function selectMarker(id: string, progress: number) { markInteraction(false); onSelect(id); onSeek(progress); }

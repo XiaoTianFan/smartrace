@@ -1,4 +1,5 @@
-import { readPreference } from '../lib/interchange';
+import {cameraRecord,rememberCamera,PITCH_LIMIT,readPitch,type PitchTrims} from '../lib/cameraSettings';
+import type {DrivingCamera} from './ViewModeControls';
 import {finishes,type Finish} from '../three/surfaceFinish';
 import {patterns,type Pattern} from '../three/livery';
 import {memo,useEffect,useRef,useState} from 'react';
@@ -12,18 +13,22 @@ export interface ViewSettings {
   framing:Record<string,'track'|'wide'>;
   guides:boolean;
   instruments:boolean;
-  pillar:boolean;
+  halo:boolean;
+  pitch:PitchTrims;
   motion:boolean;
   fov:number;
 }
-const defaults:ViewSettings={paint:{},patterns:{},finishes:{},framing:{},guides:true,instruments:true,pillar:true,motion:true,fov:59};
+const defaults:ViewSettings={paint:{},patterns:{},finishes:{},framing:{},guides:true,instruments:true,halo:true,pitch:readPitch(null),motion:true,fov:59};
 const key='smartrace.cockpit.v2';
-export function loadViewSettings():ViewSettings{
+export function loadViewSettings(useLink=true):ViewSettings{
   const settings:ViewSettings={...defaults,paint:{},patterns:{},finishes:{},framing:{}};
   try{
-    const saved=JSON.parse(readPreference(key)||'null');
-    for(const x of ['guides','instruments','pillar','motion'] as const)
+    const saved=cameraRecord(key);
+    for(const x of ['guides','instruments','halo','motion'] as const)
       if(typeof saved?.[x]==='boolean')settings[x]=saved[x];
+    // Carry forward the driver's previous centre-post preference.
+    if(typeof saved?.halo!=='boolean'&&typeof saved?.pillar==='boolean')settings.halo=saved.pillar;
+    settings.pitch=readPitch(saved?.pitch);
     if(Number.isFinite(saved?.fov)&&saved.fov>=42&&saved.fov<=73)settings.fov=saved.fov;
     for(const id of Object.keys(stockPaint)){
       const layout=saved?.patterns?.[id];
@@ -35,7 +40,7 @@ export function loadViewSettings():ViewSettings{
       if(Array.isArray(p)&&p.length===3&&p.every(c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)))settings.paint[id]=p as Paint;
     }
   }catch{/* In-memory preferences remain available. */}
-  if(typeof location!=='undefined'&&!location.hash){
+  if(useLink&&typeof location!=='undefined'&&!location.hash){
     const query=new URLSearchParams(location.search);
     const id=query.get('car'),frame=query.get('framing');
     const lens=Number(query.get('lens'));
@@ -47,13 +52,23 @@ export function loadViewSettings():ViewSettings{
   return settings;
 }
 
-type Props={model:string;settings:ViewSettings;change:(s:ViewSettings)=>void;driver:boolean;onboard?:boolean};
+type Props={
+  model:string;
+  settings:ViewSettings;
+  change:(s:ViewSettings)=>void;
+  mode:DrivingCamera;
+  orbitPitch:number;
+  onOrbitPitch:(degrees?:number)=>void;
+  basic?:boolean;
+};
 const choices:Paint[]=[
   ['#072b48','#fa5342','#e2f0ec'],['#006352','#e1fa24','#cdfcf0'],
   ['#c1c7ca','#00c8b3','#212936'],['#871d32','#ffd065','#fff4dc'],
   ['#272331','#aa95fd','#e7fdff']
 ];
-export const DriveOptions=memo(function DriveOptions({model,settings,change,driver,onboard=false}:Props){
+export const DriveOptions=memo(function DriveOptions({model,settings,change,mode,orbitPitch,onOrbitPitch,basic}:Props){
+  const driver=mode==='driver',onboard=mode==='onboard',orbit=mode==='orbit';
+  const pitch=mode==='orbit'?orbitPitch:settings.pitch[mode];
   const {t}=useI18n();
   const [open,setOpen]=useState(false);
   const ref=useRef<HTMLDivElement>(null);
@@ -69,7 +84,18 @@ export const DriveOptions=memo(function DriveOptions({model,settings,change,driv
   function set(partial:Partial<ViewSettings>){
     const next={...settings,...partial};
     change(next);
-    try{localStorage.setItem(key,JSON.stringify(next))}catch{/* Private mode. */}
+    rememberCamera(key,next);
+  }
+  function resetCamera(){
+    if(orbit)onOrbitPitch();
+    set({
+      guides:true,instruments:true,
+      ...(mode==='orbit'?{}:{pitch:{...settings.pitch,[mode]:0}}),
+      ...(driver?{fov:defaults.fov}:{}),
+      ...(driver||onboard?{motion:true}:{}),
+      ...((driver||onboard)&&model==='aeroFormula'?{halo:true}:{}),
+      ...(onboard?{framing:{...settings.framing,[model]:'wide'}}:{}),
+    });
   }
   const value=settings.paint[model]??stockPaint[model];
   const apply=(colors:Paint)=>set({paint:{...settings.paint,[model]:colors}});
@@ -81,36 +107,49 @@ export const DriveOptions=memo(function DriveOptions({model,settings,change,driv
       </svg>
     </button>
     {open&&<section className="options-sheet" aria-label={t('View and livery')}>
-      <header><strong>{t('Livery')}</strong><button type="button" onClick={()=>set({paint:{...settings.paint,[model]:stockPaint[model]},patterns:{...settings.patterns,[model]:patterns[0]},finishes:{...settings.finishes,[model]:finishes[0]}})}>{t('Factory colors')}</button></header>
-      <div className="paint-palette">{[stockPaint[model],...choices].map((p,i)=>
-        <button type="button" key={i} aria-label={t('Palette {number}',{number:i+1})} onClick={()=>apply(p)} aria-pressed={value.every((c,j)=>c===p[j])}
-          style={{background:'linear-gradient(115deg,'+p[0]+' 50%,'+p[1]+' 50% 82%,'+p[2]+' 82%)'}}/>)}</div>
-      <div className="paint-patterns" role="group" aria-label={t("Paint pattern")}>
-        {patterns.map(layout=><button key={layout} type="button" aria-pressed={(settings.patterns[model]??patterns[0])===layout}
-          onClick={()=>set({patterns:{...settings.patterns,[model]:layout}})}>{t(layout)}</button>)}
-      </div>
-      <div className="paint-patterns" role="group" aria-label={t("Paint finish")}>
-        {finishes.map(coat=><button key={coat} type="button" aria-pressed={(settings.finishes[model]??finishes[0])===coat}
-          onClick={()=>set({finishes:{...settings.finishes,[model]:coat}})}>{t(coat)}</button>)}
-      </div>
-      <div className="paint-channels">
-        {['Body','Stripe','Trim'].map((label,i)=><label key={label}>
-          <input type="color" value={value[i]} onChange={e=>{const p:Paint=[...value];p[i]=e.target.value;apply(p)}}/>{t(label)}
-        </label>)}
-      </div>
       <header><strong>{t('Camera')}</strong>
-        <button type="button" onClick={()=>set({...defaults,paint:settings.paint,patterns:settings.patterns,finishes:settings.finishes,framing:{...settings.framing,[model]:'wide'}})}>{t('Reset camera')}</button>
+        <button type="button" onClick={resetCamera}>{t('Reset camera')}</button>
       </header>
-      {driver&&<label className="lens-range">{t('Lens')}<input type="range" min="42" max="73" step="1" value={settings.fov} onChange={e=>set({fov:+e.target.value})}/><output>{settings.fov}°</output></label>}
+      <label className="pitch-range">{t('Pitch')}
+        <input type="range" aria-label={t('Pitch')} min={orbit?-88:-PITCH_LIMIT} max={orbit?-3:PITCH_LIMIT} step={1}
+          value={pitch} aria-valuetext={pitch+'°'}
+          onChange={e=>{
+            const degrees=+e.target.value;
+            if(mode==='orbit')onOrbitPitch(degrees);
+            else set({pitch:{...settings.pitch,[mode]:degrees}});
+          }}/>
+        <output>{pitch>0?'+':''}{pitch}°</output>
+      </label>
+      {driver&&<label className="lens-range">{t('Lens')}<input type="range" aria-label={t('Lens')} min="42" max="73" step="1" value={settings.fov} onChange={e=>set({fov:+e.target.value})}/><output>{settings.fov}°</output></label>}
       {onboard&&<div className="paint-patterns" role="group" aria-label={t('Onboard framing')}>
         {(['wide','track'] as const).map(view=><button key={view} type="button"
           aria-pressed={(settings.framing[model]??'wide')===view}
           onClick={()=>set({framing:{...settings.framing,[model]:view}})}>
           {view==='wide'?t('Wide'):t('Track focus')}</button>)}
       </div>}
-      {([['guides','Line and apexes',true],['instruments','Telemetry overlay',true],['motion','Camera motion',driver||onboard],['pillar','Halo post and pitot',(driver||onboard)&&model==='aeroFormula']] as const)
+      {([['halo','Halo',!basic&&(driver||onboard)&&model==='aeroFormula'],['motion','Camera motion',driver||onboard],
+        ['guides','Line and apexes',true],['instruments','Telemetry overlay',true]] as const)
         .map(([k,label,visible])=>visible&&<label className="view-check" key={k}>{t(label)}
-          <input type="checkbox" checked={settings[k]} onChange={e=>set({[k]:e.target.checked})}/></label>)}
+          <input type="checkbox" aria-label={t(label)} checked={settings[k]} onChange={e=>set({[k]:e.target.checked})}/></label>)}
+      {!basic&&<div className="paint-settings">
+        <header><strong>{t('Livery')}</strong><button type="button" onClick={()=>set({paint:{...settings.paint,[model]:stockPaint[model]},patterns:{...settings.patterns,[model]:patterns[0]},finishes:{...settings.finishes,[model]:finishes[0]}})}>{t('Factory colors')}</button></header>
+        <div className="paint-palette">{[stockPaint[model],...choices].map((p,i)=>
+          <button type="button" key={i} aria-label={t('Palette {number}',{number:i+1})} onClick={()=>apply(p)} aria-pressed={value.every((c,j)=>c===p[j])}
+            style={{background:'linear-gradient(115deg,'+p[0]+' 50%,'+p[1]+' 50% 82%,'+p[2]+' 82%)'}}/>)}</div>
+        <div className="paint-patterns" role="group" aria-label={t("Paint pattern")}>
+          {patterns.map(layout=><button key={layout} type="button" aria-pressed={(settings.patterns[model]??patterns[0])===layout}
+            onClick={()=>set({patterns:{...settings.patterns,[model]:layout}})}>{t(layout)}</button>)}
+        </div>
+        <div className="paint-patterns" role="group" aria-label={t("Paint finish")}>
+          {finishes.map(coat=><button key={coat} type="button" aria-pressed={(settings.finishes[model]??finishes[0])===coat}
+            onClick={()=>set({finishes:{...settings.finishes,[model]:coat}})}>{t(coat)}</button>)}
+        </div>
+        <div className="paint-channels">
+          {['Body','Stripe','Trim'].map((label,i)=><label key={label}>
+            <input type="color" value={value[i]} onChange={e=>{const p:Paint=[...value];p[i]=e.target.value;apply(p)}}/>{t(label)}
+          </label>)}
+        </div>
+      </div>}
     </section>}
   </div>;
 });

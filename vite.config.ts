@@ -29,6 +29,9 @@ export default defineConfig(({ command }) => {
       rollupOptions: {
         output: {
           manualChunks(id) {
+            // Model and sound hashes change the app entry. Keep the
+            // stable UI runtime in its own preloaded, immutable file.
+            if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react-runtime';
             // Split the renderer at Three's public core and WebGL entry points.
             // These three lazy modules have only vendor dependencies. A livery,
             // lens or circuit edit can then reuse the entire renderer library.

@@ -130,8 +130,12 @@ def gtCanopy():
     grid([[top(q,j/24,.0035) for j in range(-24,25)] for q in points[:6]],B,reverse=True)
     use('Coachwork')
     def blade(i,u):return top(points[i],u,.011)
-    tube([blade(i,.036-.0072*i) for i in range(4,26)],.0073,C,8,aspect=1.5)
-    tube([blade(4,.206),blade(7,.142),blade(12,-.012),blade(17,-.061)],.011,B,8,3)
+    # Park the blade against the passenger side. Both optical paths can
+    # now see the vanishing point through the same physical glazing.
+    def parked(i):return blade(i,.216+.019*i)
+    tube([parked(i) for i in range(4,24)],.0065,C,8,aspect=1.36)
+    tube([blade(5,.206),blade(8,.288),blade(11,.373),parked(15)],.009,B,8,3)
+    disk(parked(15),.012,.015,S,12,'z')
     disk(blade(5,.206),.016,.013,S,12,'z')
     joint('Exterior')
     # A second dark, recessed liner under the roof prevents the glossy

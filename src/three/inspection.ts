@@ -1,4 +1,5 @@
 import { MathUtils } from 'three';
+import {cameraRecord,rememberCamera} from '../lib/cameraSettings';
 
 /** All angles are vehicle-relative so the silhouette stays put when the
  * replay moves, turns around or seeks. Keep a small tilt at the poles. */
@@ -16,10 +17,26 @@ export function inspectionView(name?:string|null):InspectionView{
   const [azimuth,elevation]=viewpoints[key];
   return {azimuth,elevation,zoom:1};
 }
-export function startingInspection(){
-  if(typeof window==='undefined')return inspectionView();
-  const query=new URLSearchParams(window.location?.search);
-  return inspectionView(query.get('view')==='orbit'?query.get('angle'):null);
+const orbitKey='smartrace.orbit.v1';
+export function startingInspection(useLink=true):InspectionView{
+  if(useLink&&typeof window!=='undefined'&&!window.location?.hash){
+    const query=new URLSearchParams(window.location?.search);
+    const angle=query.get('angle');
+    if(query.get('view')==='orbit'&&angle&&Object.hasOwn(viewpoints,angle))return inspectionView(angle);
+  }
+  const saved=cameraRecord(orbitKey);
+  if(saved&&[saved.azimuth,saved.elevation,saved.zoom].every(Number.isFinite)&&
+    Math.abs(saved.azimuth)<=Math.PI*2&&saved.elevation>=.055&&saved.elevation<=1.535&&
+    saved.zoom>=.8&&saved.zoom<=2.28){
+    return {azimuth:saved.azimuth,elevation:saved.elevation,zoom:saved.zoom};
+  }
+  return inspectionView();
+}
+export function rememberInspection(view:InspectionView){
+  rememberCamera(orbitKey,view);
+}
+export function setInspectionPitch(view:InspectionView,pitch:number) {
+  if(Number.isFinite(pitch))view.elevation=MathUtils.clamp(-MathUtils.degToRad(pitch),.055,1.535);
 }
 export function inspectionAngle(view:InspectionView):CarAngle|'custom'{
   for(const key of Object.keys(viewpoints) as CarAngle[]){
@@ -39,8 +56,12 @@ export function zoomView(view: InspectionView, factor: number) {
 
 /** Mouse drag, two-finger pinch and keyboard navigation. Only installed in
  * the inspection view. Leave page scroll available to the rest of the app. */
-export function attachInspection(target: HTMLElement, view: InspectionView, repaint: () => void) {
+export function attachInspection(target: HTMLElement, view: InspectionView, repaint: () => void, save?:()=>void) {
   const pointers = new Map<number, { x:number; y:number }>();
+  let dirty=false;
+  function flush(){
+    if(dirty){dirty=false;save?.()}
+  }
   const separation = () => {
     const [a,b] = pointers.values();
     return a && b ? Math.hypot(a.x-b.x,a.y-b.y) : 0;
@@ -60,9 +81,13 @@ export function attachInspection(target: HTMLElement, view: InspectionView, repa
     }
     point.x=e.clientX;point.y=e.clientY;
     if (before>4) zoomView(view,separation()/before);
+    dirty=true;
     repaint();
   }
-  function end(e:PointerEvent) { pointers.delete(e.pointerId) }
+  function end(e:PointerEvent) {
+    pointers.delete(e.pointerId);
+    if(!pointers.size)flush();
+  }
   function key(e:KeyboardEvent) {
     if(e.key==='ArrowLeft')rotateView(view,-.16,0);
     else if(e.key==='ArrowRight')rotateView(view,.16,0);
@@ -74,16 +99,23 @@ export function attachInspection(target: HTMLElement, view: InspectionView, repa
     else return;
     e.preventDefault();
     repaint();
+    save?.();
   }
   target.addEventListener('pointerdown',down);
   target.addEventListener('pointermove',move);
   target.addEventListener('lostpointercapture',end);
+  target.addEventListener('pointerup',end);
+  target.addEventListener('pointercancel',end);
+  if(typeof window!=='undefined')window.addEventListener?.('pagehide',flush);
   target.addEventListener('keydown',key);
   return () => {
     target.removeEventListener('pointerdown',down);
     target.removeEventListener('pointermove',move);
     target.removeEventListener('lostpointercapture',end);
+    target.removeEventListener('pointerup',end);
+    target.removeEventListener('pointercancel',end);
+    if(typeof window!=='undefined')window.removeEventListener?.('pagehide',flush);
     target.removeEventListener('keydown',key);
-    pointers.clear();
+    pointers.clear();flush();
   };
 }

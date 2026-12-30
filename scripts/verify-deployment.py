@@ -43,6 +43,8 @@ code=fetch(entry).decode()
 # to the right models while still running the wrong application version.
 imports = set(re.findall(r'href="(/assets/[^"]+\.(?:css|js))"', html))
 assert imports, 'No startup assets linked'
+runtime=next((path for path in imports if path.startswith('/assets/react-runtime-')),None)
+assert runtime and runtime.split('/')[-1] in code, 'Missing cached UI runtime'
 for path in sorted(imports):
     body=fetch(path)
     assert body and not body.startswith(b'<!doctype'),path
@@ -77,6 +79,17 @@ assert fetch(kernel)==Path('src/three/portable.wasm').read_bytes()
 program=fetch(thread)
 assert b'onmessage' in program and b'postMessage' in program and b'WebAssembly' in program
 print('Verified the on-demand renderer and worker',portable,kernel,thread,flush=True)
+audio_entry=re.search(r'engine-[\w-]+\.js',code)[0]
+assert audio_entry not in html, 'Audio must load on demand'
+audio=fetch('/assets/'+audio_entry).decode()
+processor=re.search(r'/assets/mix\.processor-[\w-]+\.js',audio)[0]
+audio_kernel=re.search(r'/assets/engine-[\w-]+\.wasm',audio)[0]
+assert processor not in html+code and audio_kernel not in html+code
+assert fetch(audio_kernel)==Path('src/audio/engine.wasm').read_bytes()
+worklet=fetch(processor)
+assert all(token in worklet for token in (b'registerProcessor',b'WebAssembly',b'smartrace-mixer'))
+assert 'createScriptProcessor' in audio and 'AudioWorkletNode' in audio
+print('Verified the replay mixer and worklet',audio_entry,audio_kernel,processor,flush=True)
 worker = re.search(r'solve\.worker-[\w-]+\.js',code)[0]
 worker_body = fetch('/assets/'+worker)
 assert len(worker_body)>10000 and b'onmessage' in worker_body and b'postMessage' in worker_body

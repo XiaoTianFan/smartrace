@@ -1,3 +1,6 @@
+import { SoundControls } from './components/SoundControls';
+import { useReplayAudio } from './audio/useReplayAudio';
+import type { ListeningAngle } from './audio/signal';
 import { readPreference } from './lib/interchange';
 import { preloadDrive } from './lib/drivePreload';
 import { readReplayLink } from './lib/replayLink';
@@ -78,11 +81,18 @@ export default function App() {
   const [playing,setPlaying]=useState(false);
   const [rate,setRate]=useState(1);
   const [showBaseline,setShowBaseline]=useState(true);
-  const [mainView,setMainView]=useState<MainView>(()=>readViewPreference().view);
+  const [mainView,selectView]=useState<MainView>(()=>readViewPreference().view);
   const [transportHeight,setTransportHeight]=useState(0);
   const setFullscreen=useCallback((expanded:boolean,height:number)=>setTransportHeight(expanded?height:0),[]);
   const held=transportHeight>0&&mainView==='drive';
   const [mapVisited,setMapVisited]=useState(mainView==='map');
+  const [useCameraLink,setUseCameraLink]=useState(true);
+  const setMainView=useCallback((view:MainView)=>{
+    // Apply shared lens/angle parameters on initial entry only. A trip to
+    // the map and back must not overwrite adjustments made after opening it.
+    if(view==='map')setUseCameraLink(false);
+    selectView(view);
+  },[]);
   useEffect(()=>{if(mainView==='map')setMapVisited(true)},[mainView]);
   const [drivingCamera,setDrivingCamera]=useState<DrivingCamera>(()=>readViewPreference().camera);
   const [lens,setLens]=useState<TrackLens>(FULL_LENS);
@@ -105,6 +115,12 @@ export default function App() {
   const [elapsed,setElapsed]=useState(initialTime);
   const candidateFrame=useMemo(()=>sampleLapAtTime(comparison.candidate,elapsed),[comparison,elapsed]);
   const baselineFrame=useMemo(()=>baseLap===candidateLap?candidateFrame:sampleLapAtTime(baseLap,elapsed),[baseLap,candidateLap,candidateFrame,elapsed]);
+  const [orbit,setOrbit]=useState<ListeningAngle>();
+  const togglePlayback=useCallback(()=>setPlaying(value=>!value),[]);
+  const audio=useReplayAudio({
+    vehicle,track,lap:comparison.candidate,frame:candidateFrame,baseline:baselineFrame,showBaseline,
+    view:mainView==='drive'?drivingCamera:'map',rate,orbit,
+  },playing,togglePlayback);
   const selected=focusedCornerId(comparison.candidate,candidateFrame,track.lengthM);
   useEffect(()=>{
     try{
@@ -122,13 +138,38 @@ export default function App() {
   useEffect(()=>{setElapsed(link?.session===session?initialTime:0);setPlaying(false);setPlaybackEpoch(value=>value+1);},[track.id,vehicle.id,session.activeDirection]);
   useEffect(()=>{if(!playing)return;let id=0,last=performance.now();function tick(now:number){const dt=Math.min(.1,(now-last)/1000);last=now;setElapsed(value=>(value+dt*rate)%comparison.candidate.lapTimeS);id=requestAnimationFrame(tick);}id=requestAnimationFrame(tick);return()=>cancelAnimationFrame(id);},[playing,rate,comparison.candidate.lapTimeS]);
   useEffect(()=>{if(!notice)return;const id=setTimeout(()=>setNotice(''),2500);return()=>clearTimeout(id);},[notice]);
-  function updateCandidate(fn:(setup:LineSetup)=>LineSetup){setSession(current=>{const direction=current.activeDirection;return {...current,setupsByDirection:{...current.setupsByDirection,[direction]:{...current.setupsByDirection[direction],candidate:fn(current.setupsByDirection[direction].candidate)}}};});}
-  function setParameter(key:ParameterKey,value:number,scope:ParameterScope){setPlaying(false);updateCandidate(setup=>scope==='global'?{...setup,global:{...setup.global,[key]:value}}:{...setup,corners:{...setup.corners,[selected]:{...setup.corners[selected],[key]:value-setup.global[key]}}});}
-  function reset(scope:ParameterScope){setPlaying(false);updateCandidate(setup=>scope==='global'?optimizedSetupFor(track,vehicle,setup.direction):resetOptimizedCorner(setup,selected,track,vehicle));setNotice(scope==='global'?(optimization?'OPTIMIZED DIRECTION RESTORED':'DIRECTION SETUP RESET'):(optimization?'OPTIMIZED SECTION RESTORED':'SECTION RESET'));}
+  const updateCandidate=useCallback((fn:(setup:LineSetup)=>LineSetup)=>{
+    setSession(current=>{
+      const direction=current.activeDirection,pair=current.setupsByDirection[direction];
+      return {...current,setupsByDirection:{...current.setupsByDirection,
+        [direction]:{...pair,candidate:fn(pair.candidate)}}};
+    });
+  },[]);
+  const setParameter=useCallback((key:ParameterKey,value:number,scope:ParameterScope)=>{
+    setPlaying(false);
+    updateCandidate(setup=>scope==='global'?{...setup,global:{...setup.global,[key]:value}}:
+      {...setup,corners:{...setup.corners,[selected]:{...setup.corners[selected],[key]:value-setup.global[key]}}});
+  },[selected,updateCandidate]);
+  const reset=useCallback((scope:ParameterScope)=>{
+    setPlaying(false);
+    updateCandidate(setup=>scope==='global'?optimizedSetupFor(track,vehicle,setup.direction):resetOptimizedCorner(setup,selected,track,vehicle));
+    setNotice(scope==='global'?(optimization?'OPTIMIZED DIRECTION RESTORED':'DIRECTION SETUP RESET'):
+      (optimization?'OPTIMIZED SECTION RESTORED':'SECTION RESET'));
+  },[selected,track,vehicle,optimization,updateCandidate]);
   function applyOptimized(){setPlaying(false);updateCandidate(setup=>optimizedSetupFor(track,vehicle,setup.direction));restartPlayback();setNotice('OPTIMIZED SETUP APPLIED');}
   function applyReference(){setPlaying(false);updateCandidate(setup=>defaultLineSetup(setup.direction));restartPlayback();setNotice('ORIGINAL PARAMETERS APPLIED');}
-  function pinBaseline(){startTransition(()=>setSession(current=>{const direction=current.activeDirection,pair=current.setupsByDirection[direction];return{...current,setupsByDirection:{...current.setupsByDirection,[direction]:{...pair,base:structuredClone(pair.candidate)}}};}));setNotice('CANDIDATE PINNED AS BASELINE');}
-  function resetBaseline(){setSession(current=>resetStudyBaseline(current,track,baseVehicle));setNotice(optimization?'OPTIMIZED BASELINE RESTORED':'REFERENCE BASELINE RESTORED');}
+  const pinBaseline=useCallback(()=>{
+    startTransition(()=>setSession(current=>{
+      const direction=current.activeDirection,pair=current.setupsByDirection[direction];
+      return {...current,setupsByDirection:{...current.setupsByDirection,
+        [direction]:{...pair,base:structuredClone(pair.candidate)}}};
+    }));
+    setNotice('CANDIDATE PINNED AS BASELINE');
+  },[]);
+  const resetBaseline=useCallback(()=>{
+    setSession(current=>resetStudyBaseline(current,track,baseVehicle));
+    setNotice(optimization?'OPTIMIZED BASELINE RESTORED':'REFERENCE BASELINE RESTORED');
+  },[track,baseVehicle,optimization]);
   const seek=useCallback((progress:number)=>{setPlaying(false);setPlaybackEpoch(value=>value+1);setElapsed(sampleLapAtProgress(comparison.candidate,Math.min(.999999,progress)).timeS);},[comparison.candidate]);
   const selectSection=useCallback((id:string)=>{const apex=candidateApexes.find(item=>item.cornerId===id);if(apex)seek(apex.progress);},[candidateApexes,seek]);
   function setDirection(direction:TravelDirection){setPlaying(false);startTransition(()=>setSession(current=>({...current,activeDirection:direction})));}
@@ -165,6 +206,7 @@ export default function App() {
       <BehindScene held={held}><SectionRail comparison={comparison} selectedId={selected} onSelect={selectSection}/></BehindScene>
       <section className="scene-viewport" aria-label={t('Circuit viewing area')} data-view={mainView} aria-busy={pending}>
         {(pending||failed)&&<output className="study-pending" role="status">{t(failed?'Unable to solve this edit. Showing the previous lap.':'Updating lap…')}</output>}
+        <SoundControls change={audio.change} mix={audio.mix} status={audio.status} watchLevels={audio.watchLevels}/>
         <ViewModeControls view={mainView} camera={drivingCamera} onView={setMainView} onCamera={setDrivingCamera}/>
         <div className={`view-surface map-surface ${mainView==='map'?'is-active':''}`} aria-hidden={mainView!=='map'} inert={mainView!=='map'}>
           {(mainView==='map'||mapVisited)&&<RetainedMap hidden={mainView==='drive'} track={track} candidate={comparison.candidate} baseline={comparison.base} candidateFrame={candidateFrame} baselineFrame={baselineFrame} selectedId={selected} showBaseline={showBaseline} playing={playing&&mainView==='map'} onLensChange={updateLens} onBaselineVisibility={()=>setShowBaseline(value=>!value)} onSelect={selectSection} onSeek={seek}/>}
@@ -172,17 +214,17 @@ export default function App() {
         {mainView==='drive'&&<div className="view-surface is-active drive-surface">
           <DriveErrorBoundary onMapView={()=>setMainView('map')}>
             <Suspense fallback={<div className="drive-status" role="status">{t('Loading 3D view…')}</div>}>
-              <DriveViewport transportHeight={transportHeight} baseline={comparison.base} baselineFrame={baselineFrame} showBaseline={showBaseline} onBaselineVisibility={()=>setShowBaseline(value=>!value)} track={track} lap={comparison.candidate} frame={candidateFrame} vehicle={vehicle} cameraMode={drivingCamera} playing={playing} onPause={()=>setPlaying(false)} onMapView={()=>setMainView('map')}/>
+              <DriveViewport onInspection={setOrbit} useCameraLink={useCameraLink} transportHeight={transportHeight} baseline={comparison.base} baselineFrame={baselineFrame} showBaseline={showBaseline} onBaselineVisibility={()=>setShowBaseline(value=>!value)} track={track} lap={comparison.candidate} frame={candidateFrame} vehicle={vehicle} cameraMode={drivingCamera} playing={playing} onPause={()=>setPlaying(false)} onMapView={()=>setMainView('map')}/>
             </Suspense>
           </DriveErrorBoundary>
         </div>}
-        {mainView==='drive'&&<ReplayControls onFullscreen={setFullscreen} playing={playing} time={candidateFrame.playbackTimeS} duration={candidateLap.lapTimeS} rate={rate} onPlay={()=>setPlaying(value=>!value)} onRestart={restartPlayback} onRate={setRate} onScrub={seconds=>{setPlaying(false);setPlaybackEpoch(v=>v+1);setElapsed(Math.min(seconds,candidateLap.lapTimeS-.00001))}}/>}
+        {mainView==='drive'&&<ReplayControls onFullscreen={setFullscreen} playing={playing} time={candidateFrame.playbackTimeS} duration={candidateLap.lapTimeS} rate={rate} onPlay={audio.onPlay} onRestart={restartPlayback} onRate={setRate} onScrub={seconds=>{setPlaying(false);setPlaybackEpoch(v=>v+1);setElapsed(Math.min(seconds,candidateLap.lapTimeS-.00001))}}/>}
         <SectorTimingOverlay track={track} lap={comparison.candidate} frame={candidateFrame} view={mainView} playing={playing} playbackEpoch={playbackEpoch}/>
         {track.sources.some(source=>source.url.includes('openstreetmap.org'))&&<a className="scene-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{t('© OpenStreetMap contributors')}</a>}
       </section>
       <BehindScene held={held}><TurnInspector comparison={comparison} frame={candidateFrame} selectedId={selected} setup={active.candidate} vehicle={vehicle} guide={guide} onParameter={setParameter} onReset={reset} onSetBaseline={pinBaseline} onResetBaseline={resetBaseline}/></BehindScene>
     </main>
-    <BehindScene held={held}><TelemetryDock candidate={comparison.candidate} baseline={comparison.base} frame={candidateFrame} elapsed={candidateFrame.playbackTimeS} playing={playing} rate={rate} showBaseline={showBaseline} selectedId={selected} trackLength={track.lengthM} mode={mainView} lens={mainView==='map'?lens:FULL_LENS} onPlay={()=>setPlaying(value=>!value)} onRestart={restartPlayback} onRate={setRate} onSeek={seek}/></BehindScene>
+    <BehindScene held={held}><TelemetryDock candidate={comparison.candidate} baseline={comparison.base} frame={candidateFrame} elapsed={candidateFrame.playbackTimeS} playing={playing} rate={rate} showBaseline={showBaseline} selectedId={selected} trackLength={track.lengthM} mode={mainView} lens={mainView==='map'?lens:FULL_LENS} onPlay={audio.onPlay} onRestart={restartPlayback} onRate={setRate} onSeek={seek}/></BehindScene>
     {notice&&<output className="app-notice" aria-live="polite">{t(notice)}</output>}
     {drawer==='presets'&&<PresetDrawer session={session} tracks={tracks} vehicles={vehicleProfiles} onLoad={loadStudy} onClose={()=>setDrawer(null)}/>}
     {drawer==='model'&&<ModelDrawer track={track} vehicle={vehicle} comparison={comparison} optimization={optimization} onApplyOptimized={applyOptimized} onApplyReference={applyReference} onElevationImport={importElevation} onElevationReset={resetElevation} onClose={()=>setDrawer(null)}/>}

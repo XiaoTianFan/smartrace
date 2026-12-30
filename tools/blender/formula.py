@@ -415,6 +415,8 @@ def cockpit():
              for x in [.031,.052,.082,.112,.154]],.0016,'Ceramic',7,3)
     # The crown rolls down toward the rear feet alongside the helmet.
     # Its front and the mirror mounts are measured from the same eye.
+    # Hide the shroud, piping, stencils and the titanium core as one unit.
+    joint('HaloArch')
     left=[(-.242,-.065,.65),(-.272,-.013,.697),(-.286,.098,.77),
           (-.299,.283,.818),(-.292,.458,.845),(-.228,.626,.863),
           (-.117,.726,.87),(-.051,.751,.869)]

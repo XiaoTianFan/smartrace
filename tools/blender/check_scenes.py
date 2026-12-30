@@ -25,6 +25,10 @@ for name in files(root/'models','vehicleId','models'):
     assert len(b.data.cameras)==6
     assert len(frame['arm'])==9 and all(math.isfinite(t) for t in frame['arm'])
     x,h,aft,fov,tilt,pan,clip=frame['onboard']
+    assert x == pan == 0
+    if name=='aeroFormula':
+        for part in ('HaloArch','HaloPost'):
+            assert len(b.data.objects[part].children)>0
     for scene in b.data.scenes:
         assert scene.camera is not None
         assert len(scene.objects)>60

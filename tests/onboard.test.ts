@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as T from 'three';
 import {vehicleProfiles,type LapFrame} from '../src/model';
-import {driveCamera} from '../src/three/camera';
+import {driveCamera,frameViewport} from '../src/three/camera';
 import {loadVehicle} from '../src/three/vehicleAsset';
 import {onboardMount} from '../src/three/onboard';
+import {inspectionView,setInspectionPitch} from '../src/three/inspection';
 import {createCarModel} from '../src/three/carModel';
 
 const neutral={
@@ -49,6 +50,18 @@ for(const profile of vehicleProfiles)test(profile.id+' keeps its onboard sight l
     assert.ok(helmet.visible&&seat.visible&&get('Steering').visible&&get('Column').visible);
     assert.equal(cam.fov,mount.fov);
     assert.equal(cam.near,mount.near);
+    const authored=get('Frame').userData.onboard;
+    assert.equal(authored[0],0);
+    assert.equal(authored[5],0);
+    const centered=()=>{
+      assert.equal(cam.position.x,0);
+      assert.ok(Math.abs(cam.getWorldDirection(new T.Vector3()).x)<1e-8);
+      for(const d of [3,15,1200]){
+        const vanishing=new T.Vector3(0,0,-d).project(cam);
+        assert.ok(Math.abs(vanishing.x)<1e-8);
+      }
+    };
+    centered();
     const frame=new T.Box2(new T.Vector2(),new T.Vector2(640,360));
     const screen=projected('LCD-Void');
     assert.ok(frame.containsBox(screen)&&screen.max.x-screen.min.x>34);
@@ -64,17 +77,23 @@ for(const profile of vehicleProfiles)test(profile.id+' keeps its onboard sight l
         const actual=[...front[i].min.toArray(),...front[i].max.toArray()];
         actual.forEach((p,k)=>near(p,ref[k],9));
       }
-      near(projected('HaloPost-Carbon').min.y,154,7);
-      near(projected('Helmet-Lacquer').min.y,307,9);
+      // With a centred camera the helmet must sit below the live screen,
+      // rather than overlapping the brake and throttle readout.
+      near(projected('HaloPost-Carbon').min.y,166,6);
+      const start=projected('Helmet-Lacquer').min.y;
+      assert.ok(start>screen.max.y&&start<360);
+      near(front[0].min.x+front[1].max.x,640,.1);
       for(const side of [-1,1]){
         const glass=projected('Coachwork-Mirror',side).getCenter(new T.Vector2());
         near(glass.x,side<0?73:586,17);
-        near(glass.y,side<0?240:237,10);
+        near(glass.y,247,5);
       }
     }else{
       const mirror=projected('Interior-Mirror');
       assert.ok(frame.containsBox(mirror)&&mirror.max.y<screen.min.y);
-      assert.ok(projected('Helmet-Lacquer').max.x<screen.min.x-40);
+      // The new optical centre intersects the *depth* range of the
+      // helmet. Pre-divide screen coordinates for it are unbounded.
+      // Test actual visibility from the eye below instead.
     }
     const ray=new T.Raycaster(),visible:T.Mesh[]=[];
     car.group.traverseVisible(o=>{if(o instanceof T.Mesh&&o.layers.test(cam.layers))visible.push(o)});
@@ -87,9 +106,11 @@ for(const profile of vehicleProfiles)test(profile.id+' keeps its onboard sight l
       // On a 640×360 frame the crown of the tyre deflector starts near
       // row 122. Sample to row 115 across the width, then nearer the
       // car only down the centre of the road.
-      for(const y of open?[.6,.48,.36]:[.16])assert.equal(cast(x,y),undefined);
+      for(const y of open?[.6,.48,.36]:[.36,.23])assert.equal(cast(x,y),undefined);
       if(open&&Math.abs(x)<=.2)assert.equal(cast(x,.23),undefined);
     }
+    const centre=screen.getCenter(new T.Vector2());
+    assert.equal(cast(centre.x/320-1,1-centre.y/180),'LCD-Void');
     if(profile.id==='touringRWD'){
       // The white external door number once showed through the right sill.
       for(const [x,y] of [[376,202],[373,213],[381,211],[360,171]]){
@@ -97,16 +118,32 @@ for(const profile of vehicleProfiles)test(profile.id+' keeps its onboard sight l
       }
     }
     const prior=cam.matrixWorld.clone(),projection=cam.projectionMatrix.clone();
+    for(const [w,h,bar] of [[844,390,69],[568,320,48],[640,360,48],[390,844,82],[471,799,52],[1920,1080,48]]){
+      frameViewport(cam,w,h,bar,true);
+      move(neutral,car,sample,true,59,false,false,undefined,undefined,true);
+      cam.updateMatrixWorld(true);
+      centered();
+      const panelBottom=projected('LCD-Void').max.y*h/360;
+      assert.ok(panelBottom<h-bar,`${w}×${h} panel at ${panelBottom}, bar at ${h-bar}`);
+      const horizon=new T.Vector3(0,0,-1000).project(cam);
+      assert.ok((1-horizon.y)*h*.5>43);
+    }
+    frameViewport(cam,640,360);
+    move(neutral,car,sample,true,59,false,false,undefined,undefined,true);
+    cam.updateMatrixWorld(true);
+    assert.ok(projection.equals(cam.projectionMatrix));
     move(neutral,car,sample,true,59,true,false,undefined,undefined,true,true);
     cam.updateMatrixWorld(true);
+    centered();
     assert.equal(cam.fov,mount.track.fov);
     assert.ok(cam.fov<mount.fov&&cam.position.distanceTo(mount.position)<1e-6);
     if(open){
       const l=projected('front-left-wheel-Tyre'),r=projected('front-right-wheel-Tyre');
-      // T19 onboard still, hand marks normalised to a 640 × 360 frame.
-      near(l.min.x,14,10);near(r.max.x,599,10);
+      // Compare the original T19 wheel span but centre the crop.
+      near(r.max.x-l.min.x,599-14,18);
+      near(l.min.x+r.max.x,640,.1);
       near(l.min.y,205,11);near(r.min.y,202,11);
-      near(projected('HaloPost-Carbon').min.y,230,16);
+      near(projected('HaloPost-Carbon').min.y,249,6);
     }
     for(const x of [-.3,0,.3])assert.equal(cast(x,.15),undefined);
     move(neutral,car,sample,true,59,true,false,undefined,undefined,true);
@@ -151,4 +188,49 @@ test('software mounts also differ from the seat camera',()=>{
       assert.ok(cam.position.equals(car.onboard!.position));
     }finally{car.dispose()}
   }
+});
+
+test('pitch is a local lens rotation on three travelling cameras and a target-preserving elevation in Orbit',async()=>{
+  const profile=vehicleProfiles.find(v=>v.id==='aeroFormula')!;
+  const raw=readFileSync('public/drive/models/aeroFormula.glb');
+  const car=await loadVehicle(profile,Uint8Array.from(raw).buffer);
+  const cam=new T.PerspectiveCamera(59,390/844,.08,1200),move=driveCamera(cam);
+  try{
+    const pose={...neutral,quaternion:new T.Quaternion().setFromEuler(new T.Euler(.056,-.8,-.19))};
+    pose.up=neutral.up.clone().applyQuaternion(pose.quaternion);
+    for(const mode of ['driver','onboard','chase'] as const){
+      const set=(degrees:number)=>move(pose,car,sample,mode!=='chase',59,false,false,
+        undefined,undefined,mode==='onboard',false,degrees);
+      set(0);
+      const position=cam.position.clone(),base=cam.quaternion.clone();
+      for(const value of [-20,-7,12,20,33,NaN,0]){
+        set(value);
+        const angle=Number.isFinite(value)?T.MathUtils.clamp(value,-20,20):0;
+        const turn=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),T.MathUtils.degToRad(angle));
+        assert.ok(cam.position.distanceTo(position)<1e-7);
+        assert.ok(cam.quaternion.angleTo(base.clone().multiply(turn))<1e-6);
+      }
+    }
+    const view=inspectionView('front');
+    for(const value of [-3,-37,-88]){
+      setInspectionPitch(view,value);
+      move(neutral,car,sample,false,59,false,false,view);
+      const forward=cam.getWorldDirection(new T.Vector3());
+      assert.ok(Math.abs(T.MathUtils.radToDeg(Math.asin(forward.y))-value)<.2);
+      const focal=cam.position.clone().addScaledVector(forward,cam.focus);
+      assert.ok(Math.abs(focal.x)<1e-6&&focal.y>0&&focal.y<1);
+    }
+    car.setPose(0,0,0,true);
+    cam.aspect=390/844;
+    move(neutral,car,sample,true,59,false);
+    assert.equal(car.mirrors!.inFrame(cam),false);
+    cam.aspect=2;
+    cam.updateProjectionMatrix();
+    move(neutral,car,sample,true,59,false);
+    assert.equal(car.mirrors!.inFrame(cam),true);
+    car.setHalo!(false);
+    for(const name of ['HaloArch','HaloPost'])assert.equal(car.group.getObjectByName(name)!.visible,false);
+    car.setPose(0,0,0,false);
+    for(const name of ['HaloArch','HaloPost'])assert.equal(car.group.getObjectByName(name)!.visible,true);
+  }finally{car.dispose()}
 });

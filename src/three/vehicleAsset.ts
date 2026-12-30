@@ -1,4 +1,4 @@
-import {cockpitBounds,driverRange} from './cockpitCull';
+import {cockpitBounds,vehicleRange,wheelWells} from './cockpitCull';
 import {lookIntoTurn,onboardMount} from './onboard';
 import {fitArm} from './driverArms';
 import {surfaceFinish} from './surfaceFinish';
@@ -10,7 +10,7 @@ import type {VehicleProfile} from '../model';
 import type {CarModel} from './carModel';
 import {disposeGroup,loadModel} from './assets';
 import {imageMap} from './venues';
-import {knit,rubber,weave} from './detail';
+import {knit,rubber,surfaceFabric,weave} from './detail';
 import {exposureSeconds} from './roadExposure';
 import {mountRimExposure} from './rimExposure';
 import {mountMirrors} from './mirrors';
@@ -60,13 +60,21 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     // wing, helmet and badge. Keep the Blender measurement frame intact.
     const rearRadius=data.rearRadius??data.radius;
     if(!(rearRadius>0))throw new Error('Invalid rear axle');
+    const onboardLens=onboardMount(data.onboard,vehicle.id);
     const baseEye=new T.Vector3().fromArray(data.eye);
     const driverEye=baseEye.clone().multiply(frame.scale);
     const driverLook=new T.Vector3(driverEye.x,driverEye.y,driverEye.z-18);
     const column=node('Column'),wheel=node('Steering'),exterior=node('Exterior'),interior=node('Interior');
     const outsideRim=group.getObjectByName('RimOutside');
     const seat=node('Seat'),helmet=node('Helmet');
-    const halo=group.getObjectByName('HaloPost');
+    // The arch owns its paint, trim and low-poly shadow proxy. Hiding
+    // the parent removes all of them in the same frame.
+    const arch=group.getObjectByName('HaloArch');
+    const post=group.getObjectByName('HaloPost');
+    function halo(visible:boolean){
+      if(arch)arch.visible=visible;
+      if(post)post.visible=visible;
+    }
     const pivots=[node('front-left-steering'),node('front-right-steering')];
     const tires=['front-left','front-right','rear-left','rear-right'].map(key=>node(key+'-wheel'));
     const arms=[node('SleeveL'),node('SleeveR')];
@@ -109,8 +117,8 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
       const m:T.MeshStandardMaterial=o.material;
       if(expandAmbient(o.geometry))m.vertexColors=true;
       if(o.parent?.name==='Interior'||o.parent?.name==='LapSuit')cockpitBounds(o);
-      if(!linked.has(o.geometry)&&(o.parent?.name==='Coachwork'||o.parent?.name==='Interior'))
-        driverRange(o,driverEye,()=>column.visible&&!helmet.visible);
+      if(!linked.has(o.geometry)&&(o.userData.viewBands||o.userData.outsideBands))
+        vehicleRange(o,driverEye,onboardLens.position,()=>column.visible,()=>helmet.visible,data.outsideViews,data.outsideBounds);
       const finish=m.name;
       if(finish==='Tyre'){
         tread??=rubber(m,refresh,vehicle.id);
@@ -124,13 +132,15 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
         // number panel in front of its lettering at three-quarter angles.
         finishes.set(finish,m);
         if(finish==='Carbon'){
-          m.color.set(0x303640);m.map=carbon;m.roughnessMap=carbon;m.roughness=.50;
+          m.color.set(0x3c434f);surfaceFabric(m,carbon);m.roughness=.50;
         }else if(finish==='Leather'||finish==='Alcantara'){
-          m.color.multiplyScalar(finish==='Alcantara'?3.65:2.28);m.map=leather;m.roughnessMap=leather;
+          m.color.multiplyScalar(finish==='Alcantara'?4.42:2.67);surfaceFabric(m,leather);
           m.roughness=finish==='Alcantara'?.88:1;
         }else if(['Cuff','Knit','Piping','Suede'].includes(finish)){
-          m.map=cloth;m.roughnessMap=cloth;m.roughness=1;m.metalness=0;
-          if(finish==='Knit')m.color.multiplyScalar(2.2);
+          surfaceFabric(m,cloth);m.roughness=1;m.metalness=0;
+          if(finish==='Knit')m.color.multiplyScalar(2.75);
+        }else if(finish==='Suit'||finish==='Void'||finish==='RimCover'||finish==='RaceSteel'){
+          m.color.multiplyScalar({Suit:1.31,Void:2.3,RimCover:1.39,RaceSteel:1.13}[finish]);
         }else if(finish==='Window'){
           // Render each side in turn, with extra reflection at grazing incidence.
           // The driver view uses its own open sight line inside the roll cage.
@@ -166,7 +176,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     };
     const glass=exterior.getObjectByName('Exterior-Window');
     if(glass instanceof T.Mesh)fitWindscreen(glass,frame,interior,baseEye,vehicle.id,refresh);
-    const lcd=mountDisplay(node('LCD'),wheel,group.getObjectByName('DashLeds'));
+    const lcd=mountDisplay(node('LCD'),wheel,group.getObjectByName('DashLeds'),vehicle);
     const light=finishes.get('Ruby');
     const colors=['Lacquer','Flash','Pin'].map(k=>finishes.get(k));
     if(colors.some(m=>!m))throw new Error('Missing livery channel');
@@ -181,13 +191,14 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     field.generateMipmaps=false;
     field.minFilter=T.LinearFilter;
     const mount=suspension(group);
+    const wells=wheelWells(mount?.body,pivots,data.frontCover,driverEye,onboardLens.position);
     const mirrors=mountMirrors(group,mount?.body);
     column.updateMatrix();
     let showHalo=true;
     const car:CarModel={
       group,bounds,mirrors,driverEye,driverLook,wheelRadiusM:data.radius,rearRadiusM:rearRadius,setReflections,
       displayOnWheel:node('LCD').parent===wheel,
-      suspension:mount,onboard:onboardMount(data.onboard,vehicle.id),
+      suspension:mount,onboard:onboardLens,wheelWells:wells,
       underside:{field,halfTrack:data.axleWidths[0]*.5,halfBase:data.wheelbase*.5},
       setPaint(paint,pattern,finish){
         colors.forEach((m,i)=>m!.color.set(paint[i]));
@@ -195,8 +206,9 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
         finishes.get('Piping')!.color.set(paint[2]);
         layout(paint,pattern);changeFinish(finish);
       },
-      setHalo(visible){showHalo=visible;if(halo)halo.visible=visible||exterior.visible},
+      setHalo(visible){showHalo=visible;halo(visible||exterior.visible)},
       setPose(road,steer,roll,driver,transfer=true,onboard=false){
+        wells?.();
         mirrors.setDriver(driver);
         for(const pivot of pivots)pivot.rotation.y=road;
         tires[0].rotation.x=tires[1].rotation.x=-roll;
@@ -209,7 +221,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
         }
         column.visible=interior.visible=driver;
         helmet.visible=seat.visible=!driver||onboard;
-        if(halo)halo.visible=showHalo||!driver;
+        halo(showHalo||!driver);
         wheel.rotation.z=steer;
         if(outsideRim)outsideRim.rotation.z=steer;
         wheel.updateMatrix();

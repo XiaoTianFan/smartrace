@@ -29,7 +29,37 @@ The `app.mts` test mounts the complete React studio. It follows a shared corner 
 
 For `native.mts`, the last arguments are stations in metres in the selected direction. Suffixes include `_onboard`, `_chase`, `_orbit`, `_profile`, `_high`, `_low`, `_back`, `_zoom` and `_top`. The default is first person. The log reports the output filename under `qa/`, elapsed milliseconds through synchronous readback, GLES error code, main-view draw calls and triangles. Compilation and software rendering overhead make these times unsuitable for estimating device frame rates. The review tool checks shaders and geometry. HTML controls and the CSS overlay require separate UI testing.
 
-Set `GUIDES=1` for racing lines, `HALO=0` to remove the middle post, `STILL=1` to disable camera motion or `FOV=63` for a different driver lens. Override colors with `PAINT='#152b48,#ef3820,#f7fcfa'`. `SSAA=2` outputs half-size renders after supersampling. For culling comparisons, repeat a run with `DISABLE_TILES=1` and a second `STAMP`. The compared files should have the same pixels.
+Set `GUIDES=1` for racing lines, `HALO=0` to remove the Formula halo in Driver and Onboard, `STILL=1` to disable camera motion or `FOV=63` for a different driver lens. Set `PITCH=-6` to aim six degrees lower in Driver, Onboard or Chase. In Orbit, `ELEVATION=20` looks down 20° at the car. `TRANSPORT_PX=69` reserves 69 CSS pixels for fullscreen playback. Override colors with `PAINT='#152b48,#ef3820,#f7fcfa'`. `SSAA=2` outputs half-size renders after supersampling. For culling comparisons, repeat a run with `DISABLE_TILES=1` and a second `STAMP`. The compared files should have the same pixels.
+
+## Moving frames
+
+Run these commands on the same idle host with the same resolution, lap positions and renderer for both revisions.
+
+```sh
+GUIDES=1 W=390 H=844 BENCH_FRAMES=16 node --import tsx scripts/review/native.mts indy-sport-historic aeroFormula 0 0_onboard 645 645_onboard 1059_chase 1350_orbit
+PLAYING=1 GUIDES=1 W=844 H=390 PROFILE_DRAWS=1 node --import tsx scripts/review/native.mts spa-francorchamps-gp touringRWD 0 0_onboard 480_chase 480_orbit
+```
+
+`BENCH_FRAMES` accepts a multiple of four. Each angle gets four warmup frames followed by a 60 Hz simulated clock and a 15 Hz mirror schedule. Frame times include vehicle positioning, shading, shadows, drawing and GPU completion. They exclude loading, readback, encoding, browser composition, UI and audio. `PROFILE_DRAWS` counts submissions across the main, rear and shadow passes. Add `PROFILE_MESHES=1` for a per-object breakdown. For the independent geometric test, install the dependencies under `tools` and run `npm run audit:visibility`.
+
+## Stereo replay
+
+Run the following from the root after the production build and the optional review install. The test host has no speaker output.
+
+```sh
+node --import tsx scripts/review/worklet.mts dist
+AUDIO_DIST=dist W=640 H=360 STUDY_WORKER=$(find dist/assets -name 'solve.worker-*.js') node --import tsx --test scripts/review/app.mts
+node --import tsx scripts/review/audioLaps.mts
+node --import tsx scripts/review/soundBench.mts
+TRACE=1 node --import tsx scripts/review/sound.mts qa/indy.wav aeroFormula indy-sport-historic -1.1 9 onboard
+MIX='{"motor":0,"opponent":0}' node --import tsx scripts/review/sound.mts qa/contact.wav touringRWD spa-francorchamps-gp 0 15 driver
+```
+
+The first command compares the Vite AudioWorklet on a separate audio thread against the reference kernel at 44.1 and 48 kHz. With `AUDIO_DIST`, the mounted app also checks play, mute, the stereo meters, pitch and the Formula halo. The native Web Audio host cannot validate browser autoplay or iPhone audio routing.
+
+`audioLaps.mts` checks each sample of all stock laps in both directions for invalid values, clipping and silent intervals. Supply a list of circuit IDs to restrict the scan. `soundBench.mts` reports median thread CPU time for 18-second mixes with control packets prepared ahead of time. Pass multiple WASM files to compare builds with the same bank and kernel interface.
+
+`sound.mts` writes a new stereo 16-bit WAV. Arguments are the output path, vehicle ID, layout ID, start and duration in **seconds**, and view. A negative start wraps across the finish. Options include `REVERSE=1`, `RATE=2`, `FPS=30`, `HZ=44100` and `LEAD=.32` to place the second car 320 ms ahead. `TRACE` logs time, speed, gear, RPM, throttle, brake and tyre scrub. The offline export uses the same [DSP and contact maps](../../tools/audio/README.md) as the application.
 
 To reproduce the fullscreen phone framing from the [display check](../../docs/reference/displays.json), run the following. This draws the entire camera image, including the extra area behind the 69 px playback bar. The HTML controls themselves are separate from the WebGL pass.
 

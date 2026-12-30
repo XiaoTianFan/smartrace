@@ -6,11 +6,15 @@ The web build consumes the files in [public/drive](../public/drive). Run these t
 
 Clone the repository before opening a [source file](../models) with Blender 4.3 or newer. Keep the surrounding folders in place. The circuit files refer to the same local textures as the site through paths relative to the .blend, so downloading a circuit in isolation leaves its images unavailable.
 
-Each car has three linked scenes. **Studio** contains four exterior cameras. **Driver** is the view from the seat. **Onboard** uses a fixed camera on the Formula roll hoop or behind the GT and Cup drivers. Select the scene in the top bar and switch to camera view with Numpad 0. The views share their meshes. The browser drives the LCD, feedback lamps and mirrors from the running replay.
+Each car has three linked scenes. **Studio** contains four exterior cameras. **Driver** is the view from the seat. **Onboard** uses a fixed camera on the vehicle centreline above the Formula cockpit or between the seats of the GT and Cup. Select the scene in the top bar and switch to camera view with Numpad 0. The views share their meshes. The browser drives the LCD, feedback lamps and mirrors from the running replay.
 
 The [glove model](blender/gloves.py) has a **Release** shape key. Adjust its value between 0 and 1 to inspect the moving fingers. The player uses independent influences for each hand. Each sleeve ends at a measured wrist point. [Two rigid links](../src/three/driverArms.ts) connect that point to the shoulder. The helmet turns on a separate pivot. The `Frame` properties contain the limb lengths and camera mount. [Studio setup](blender/studio.py) reads the same values as the player. Keep the four rolling hubs separate from the steering pivots.
 
-[depth.mjs](blender/depth.mjs) creates a second glTF scene named **Shadows**. It welds and simplifies 16 parts. Bodywork, trim, seat, helmet and wheels use a 7 mm error target and are reused for the distant opponent. The static cockpit uses 3.33 mm, the wheel and four arm segments use 3 mm and the two gloves use 2 mm with the Release morph. Painted lettering and covered brake hardware are excluded where the underlying parts already cast shadows.
+[depth.mjs](blender/depth.mjs) creates a second glTF scene named **Shadows**. It welds and simplifies 16 parts, plus an independent halo on the Formula car. Bodywork, trim, seat, helmet and wheels use a 7 mm error target and are reused for the distant opponent. The static cockpit uses 3.33 mm for Formula and 3.75 mm for the closed cars, the wheel and four arm segments use 3 mm and the two gloves use 2 mm with the Release morph. Painted lettering and covered brake hardware are excluded where the underlying parts already cast shadows.
+
+Production packing runs the [visibility bake](blender/visibility.mjs) against the quantized opaque surfaces. It uses Embree and the compiled [coverage test](blender/visibility.cpp). The [exterior pass](blender/exterior.mjs) groups the triangles hidden across each of six camera volumes into prefixes and suffixes of the original index buffer. It leaves the Driver, Onboard and tilted ranges intact. The last packing step reorders unshared vertices by first use. A draft skips these optimizations.
+
+Run `npm run audit:visibility` to test the decoded geometry against an independent BVH. This covers both cockpit mounts, the wider pitch bounds, wheel travel, Chase and five exterior presets. Set `MODEL_FOLDER` to test a candidate directory. Rebuild the ranges after moving a camera, reparenting an opaque part, changing its visibility or editing geometry. See the [stereo replay notes](audio/README.md) for rebuilding the sound engine and contact maps.
 
 After installing the dependencies under `tools`, run `npm run audit:interior` to sweep the production meshes from −450° to +450°. The [audit](blender/clearance.ts) checks each degree and both valid grip modes. It tests the control assembly and the driver’s moving arms against the fixed interior, the left arm against the right, and the sleeves against the wheel. It excludes intentional contact between a hand and its grip. The output locates intersecting triangles in millimetres. To check one car, append `-- aeroFormula`, `-- touringRWD` or `-- momentumFWD`.
 
@@ -33,6 +37,7 @@ python3 tools/circuits/texture_fields.py
 /usr/bin/python3 tools/circuits/landcover.py
 SAVE_BLEND=1 tools/circuits/build.sh
 OPENBLAS_NUM_THREADS=1 blender -t 1 -b --python-exit-code 2 -P tools/circuits/sections.py
+OPENBLAS_NUM_THREADS=1 blender -t 1 -b --python-exit-code 2 -P tools/circuits/acoustics.py
 OPENBLAS_NUM_THREADS=1 blender -t 2 -b --python-exit-code 2 -P tools/circuits/sun.py
 OPENBLAS_NUM_THREADS=1 blender -t 2 -b --python-exit-code 2 -P tools/circuits/probes.py
 blender -b --python-exit-code 2 -P tools/blender/check_scenes.py

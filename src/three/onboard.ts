@@ -6,17 +6,19 @@ import type {LapFrame} from '../model';
 export function onboardMount(record:unknown,profile='') {
   if(!Array.isArray(record)||record.length!==7||!record.every(Number.isFinite))
     throw new Error('Missing onboard camera in glTF');
-  const [x,y,z,fov,tilt,pan,near]=record;
+  const [,y,z,fov,tilt,,near]=record;
   if(!(fov>25&&fov<100&&near>.009&&near<.25))throw new Error('Invalid onboard lens');
-  const position=new Vector3(x,y,z);
-  const aim=(pitch:number,offset:number)=>new Quaternion().setFromEuler(new Euler(
-    -MathUtils.degToRad(pitch),-MathUtils.degToRad(offset),0,'YXZ'));
+  // Older cached models contain the off-axis broadcast camera. Always
+  // project along the car's longitudinal centreline, even on those rigs.
+  const position=new Vector3(0,y,z);
+  const aim=(pitch:number)=>new Quaternion().setFromEuler(new Euler(
+    -MathUtils.degToRad(pitch),0,0,'YXZ'));
   // Same lens centre. A separate angular window keeps parallax exact,
   // even in the mirrors and along the leading edge of the halo.
   const track=profile==='aeroFormula'
-    ?{fov:39.78,rotation:aim(8.96,4.1)}
-    :{fov:fov*.755,rotation:aim(tilt-1.35,pan)};
-  return {position,rotation:aim(tilt,pan),fov,near,track};
+    ?{fov:39.78,rotation:aim(8.96)}
+    :{fov:fov*.755,rotation:aim(tilt-1.35)};
+  return {position,rotation:aim(tilt),fov,near,track};
 }
 
 /** Chassis axes are +X right, +Y up, −Z forward. Turn the visor into
