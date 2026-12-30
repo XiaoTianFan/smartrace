@@ -3,6 +3,7 @@ import type { OptimizationCatalogRecord } from '../model/optimizationCatalog';
 import { MODEL_VERSION, estimateSteering, pedalState, solvedSample, prepareCurve } from '../model/engine';
 import {registerLine,type LineSample} from '../model/lineSeries';
 import { roadLoads, vehicleForceState } from '../model/vehicleDynamics';
+import {wingOpening} from '../model/straightMode';
 import type { RacingApex } from './racingApex';
 import { rawMagic, packedMagic, restoreColumns } from './replayCodec';
 
@@ -78,7 +79,7 @@ export function unpackReplay(buffer: ArrayBuffer, track: TrackDefinition, vehicl
     // Acceleration limits were solved and validated at publication. Recompute
     // only tyre loads, resistance and gravity needed for exact telemetry.
     const force = vehicleForceState(v2, {curvature: d[9 * n + i], grade, bank: (bank + d[6 * n + j]) / 2,
-      verticalCurvature: 0, throttleUtil: 1, brakeUtil: 1}, vehicle, mu, false, 'lateral');
+      verticalCurvature: 0, throttleUtil: 1, brakeUtil: 1,wingFraction:wingOpening(track.id,lap.direction,progress*track.lengthM,track.lengthM)}, vehicle, mu, false, 'lateral');
     const p = solvedSample({
       index: i, progress, trackSM: progress * track.lengthM, canonicalSM: canonical * track.lengthM,
       x: d[i], y: d[n + i], elevationM: d[2 * n + i], offset: d[3 * n + i], curvature: d[4 * n + i],
@@ -106,12 +107,12 @@ export function unpackReplay(buffer: ArrayBuffer, track: TrackDefinition, vehicl
       const j=(i+1)%n,speed=d[7*n+i],nextSpeed=d[7*n+j],grade=d[5*n+i],bank=d[6*n+i];
       const curvature=d[4*n+i],ds=d[8*n+i],progress=i/n;
       const v2=(speed*speed+nextSpeed*nextSpeed)/2;
-      const force=roadLoads(v2,grade,(bank+d[6*n+j])/2,d[9*n+i],0,vehicle);
+      const force=roadLoads(v2,grade,(bank+d[6*n+j])/2,d[9*n+i],0,vehicle,wingOpening(track.id,lap.direction,progress*track.lengthM,track.lengthM));
       const {accel,throttlePct,brakePct}=pedalState(speed,nextSpeed,ds,vehicle,force);
       const canonical=wrap(lap.direction==='reverse'?wrap(1-progress):progress);
       line[i]={x:d[i],y:d[n+i],elevationM:d[2*n+i],lineOffsetM:d[3*n+i],
-        progress,canonicalSM:canonical*track.lengthM,bankRad:bank,
-        steeringWheelDeg:estimateSteering(curvature,steering).steeringWheelDeg,
+        progress,timeS:times[i],canonicalSM:canonical*track.lengthM,bankRad:bank,
+        steeringWheelDeg:estimateSteering(curvature,steering,speed,grade,bank).steeringWheelDeg,
         speedMps:speed,speedKph:speed*3.6,throttlePct,brakePct,
         longitudinalAccelMps2:accel,lateralAccelMps2:speed*speed*Math.cos(grade)**2*curvature};
     }

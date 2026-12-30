@@ -27,7 +27,7 @@ function probe(marker:DistanceBoard){
   const sign=marker.side==='left'?1:-1;
   const width=sign===1?r.widthLeftM:r.widthRightM;
   const x=r.x+r.normalX*width*sign,z=-r.y-r.normalY*width*sign;
-  const slope=Math.sin(r.bankRad)*sign;
+  const slope=Math.tan(r.bankRad)*sign;
   const originY=r.elevationM-width*slope;
   const nx=r.normalX*sign,nz=-r.normalY*sign;
   const hits:{name:string;lo:number;hi:number;base:number;top:number}[]=[];

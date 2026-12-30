@@ -7,6 +7,7 @@ import {loadVehicle,stockPaint} from '../three/vehicleAsset';
 import {createGhost} from '../three/ghost';
 import {daylight} from '../three/daylight';
 import {PhotoPanel} from './PhotoPanel';
+import {hasDeployment,wingStatus} from '../lib/wingStatus';
 import {Pedals} from './ReplayControls';
 import { useI18n } from '../i18n';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -359,6 +360,7 @@ export function DriveViewport({ onInspection,baseline,baselineFrame,showBaseline
 
   const active=runtime.current;
   const photo=photoOpen&&cameraMode==='orbit'&&!playing&&status==='ready'&&active?.car&&active.renderer.photo;
+  const wing=hasDeployment(lap,vehicle)?wingStatus(lap,vehicle,frame.trackSM,track.lengthM):undefined;
   const wheel = frame.steeringWheelDeg;
   const counter=useMemo(()=>new RevCounter(vehicle),[vehicle]);
   const {gear,rpm,box}=counter.sample(frame);
@@ -413,6 +415,10 @@ export function DriveViewport({ onInspection,baseline,baselineFrame,showBaseline
       <span className="line-key brake-key">{t("Brake")}</span><span className="line-key throttle-key">{t("Throttle")}</span><span className="line-key candidate-key">{t("Coast")}</span>
     </div>}
     <div className="map-live-hud">
+      {wing!==undefined&&<div className="drive-wing" data-open={wing>.5} role="meter"
+        aria-label={t('Rear wing deployment')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(wing*100)}>
+        <span>DRS</span><i><b style={{transform:'scaleX('+wing+')'}}/></i>
+      </div>}
       <div className="drive-speedline">
         <span className="drive-gear" data-shift={rpm/box.redline>.975} role="img" title={estimated} aria-label={estimated}>{gear}</span>
         <div>

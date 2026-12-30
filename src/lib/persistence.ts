@@ -1,6 +1,8 @@
 import { readPreference, readFormat } from './interchange';
 import type { CircuitStudySession, LineParameters, LineSetup, TrackDefinition, VehicleProfile } from '../model/schema';
 import { validateVehicleConfiguration } from '../model';
+import {compressKnots,expandKnots} from './splineWire';
+import {unpackGuide} from '../model/racingSpline';
 
 export interface StudyPreset {
   id: string;
@@ -14,6 +16,8 @@ const SESSION_KEY = 'smartrace.session.v1';
 const MAX_IMPORT_BYTES = 250_000;
 const LIMITS: Record<keyof LineParameters, [number, number]> = {
   apexShift: [-0.35, 0.35], entryWidth: [0, 1], exitWidth: [0, 1], lineBias: [-0.4, 0.4],
+  turnInShift:[-.3,.3],apexWidth:[0,1],exitShift:[-.3,.3],straightBias:[-1,1],
+  liftDistanceM:[0,100],throttleRiseS:[.1,1.5],brakeReleaseS:[.1,1],
   brakeUtilization: [0.55, 1], throttleUtilization: [0.55, 1],
 };
 
@@ -38,9 +42,11 @@ function validateSetup(value: unknown, direction: 'forward' | 'reverse', track?:
   const source = record(value, `${direction} setup`);
   if (source.direction !== direction) throw new Error('Setup direction does not match its direction slot.');
   const global = record(source.global, 'Global parameters');
-  const params = {} as LineParameters;
+  const legacy = {turnInShift:0,apexWidth:.78,exitShift:0,straightBias:0,liftDistanceM:0,throttleRiseS:.28,brakeReleaseS:.25};
+  const params = {...legacy} as LineParameters;
   for (const key of Object.keys(LIMITS) as (keyof LineParameters)[]) {
     const [min, max] = LIMITS[key];
+    if(global[key]===undefined && Object.hasOwn(legacy,key))continue;
     params[key] = finite(global[key], key, min, max);
   }
   const inputCorners = record(source.corners ?? {}, 'Corner adjustments');
@@ -59,8 +65,16 @@ function validateSetup(value: unknown, direction: 'forward' | 'reverse', track?:
     }
     corners[id] = result;
   }
+  let spline:LineSetup['spline'];
+  if(source.spline!==undefined){
+    const raw=record(source.spline,'Racing spline');
+    const trackId=textValue(raw.trackId,'Spline layout ID');
+    if((track&&trackId!==track.id)||raw.direction!==direction)throw new Error('Spline layout or direction mismatch.');
+    spline={trackId,direction,knots:textValue(raw.knots,'Spline controls',16384)};
+    unpackGuide(spline,track?.lengthM);
+  }
   return {
-    direction, global: params, corners,
+    direction, global: params, corners,...(spline?{spline}:{}),
     gripScale: source.gripScale === undefined ? 1 : finite(source.gripScale, 'Grip', 0.75, 1.15),
   };
 }
@@ -156,19 +170,53 @@ export function importPreset(raw: string, tracks?: TrackDefinition[], vehicles?:
   return validatePreset(object, tracks, vehicles);
 }
 
-export function sessionToHash(session: CircuitStudySession): string {
-  const raw = JSON.stringify(validateSession(session));
-  const bytes = new TextEncoder().encode(raw);
-  let binary = '';
-  bytes.forEach(b => { binary += String.fromCharCode(b); });
-  return `#study=${btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '')}`;
+function toUrlBytes(value:unknown) {
+  const bytes=new TextEncoder().encode(JSON.stringify(value));
+  let binary='';
+  for(const b of bytes)binary+=String.fromCharCode(b);
+  return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');
 }
 
-export function sessionFromHash(hash: string, tracks?: TrackDefinition[], vehicles?: VehicleProfile[]): CircuitStudySession | null {
-  if (!hash.startsWith('#study=') || hash.length > MAX_IMPORT_BYTES * 2) return null;
-  try {
-    const binary = atob(hash.slice(7).replace(/-/g, '+').replace(/_/g, '/'));
-    const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
-    return validateSession(JSON.parse(new TextDecoder().decode(bytes)), tracks, vehicles);
-  } catch { return null; }
+/** Keep links independent of the installed search version. Each distinct
+ * curve is embedded once. Candidate edits usually share the baseline guide. */
+export function sessionToHash(session:CircuitStudySession):string {
+  const packet=validateSession(session);
+  const guides:string[]=[];
+  for(const pair of Object.values(packet.setupsByDirection)){
+    for(const {spline} of [pair.base,pair.candidate]){
+      if(!spline)continue;
+      if(!guides.includes(spline.knots))guides.push(spline.knots);
+      spline.knots=String(guides.indexOf(spline.knots));
+    }
+  }
+  const raw=toUrlBytes(packet);
+  return '#study='+(guides.length?['2',raw,...guides.map(compressKnots)].join('.'):raw);
+}
+
+export function sessionFromHash(hash:string,tracks?:TrackDefinition[],vehicles?:VehicleProfile[]):CircuitStudySession|null {
+  if(!hash.startsWith('#study=')||hash.length>MAX_IMPORT_BYTES*2)return null;
+  try{
+    const parts=hash.slice(7).split('.',7);
+    const packed=parts.length>1;
+    if(packed&&(parts[0]!=='2'||parts.length<3||parts.length>6))return null;
+    const binary=atob(parts[packed?1:0].replace(/-/g,'+').replace(/_/g,'/'));
+    const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+    const session=JSON.parse(new TextDecoder().decode(bytes));
+    if(packed){
+      const guides=parts.slice(2).map(expandKnots);
+      const used=new Set<number>();
+      for(const direction of ['forward','reverse']){
+        const pair=session.setupsByDirection[direction];
+        for(const setup of [pair.base,pair.candidate]){
+          if(!setup.spline)continue;
+          const index=setup.spline.knots;
+          if(typeof index!=='string'||!/^[0-3]$/.test(index)||Number(index)>=guides.length)return null;
+          setup.spline.knots=guides[Number(index)];
+          used.add(Number(index));
+        }
+      }
+      if(used.size!==guides.length)return null;
+    }
+    return validateSession(session,tracks,vehicles);
+  }catch{return null;}
 }

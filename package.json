@@ -9,7 +9,9 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "optimize:tracks": "node --import tsx scripts/optimize-tracks.ts",
     "check:optimized": "node --import tsx scripts/optimize-tracks.ts --check",
-    "prebuild": "node --import tsx --test tests/vehicle-reference.test.ts && node --import tsx scripts/optimize-tracks.ts --jobs 3",
+    "prebuild": "node --import tsx --test tests/vehicle-reference.test.ts && npm run check:optimized",
+    "pace:evidence": "bash scripts/pace-evidence.sh",
+    "pace:inputs": "node --import tsx scripts/pace-input.ts",
     "summarize:optimized": "node --import tsx scripts/summarize-optimization.ts",
     "bake:replays": "node --import tsx scripts/bake-replays.ts",
     "audit:assets": "node --import tsx scripts/audit-drive.ts",
@@ -18,6 +20,7 @@
     "audit:visibility": "node --import tsx tools/blender/check-visibility.ts",
     "audit:contact": "node --import tsx scripts/audit-contact.mts",
     "audit:displays": "node --import tsx scripts/audit-displays.mts",
+    "check:pages": "node scripts/verify-pages.mjs",
     "benchmark:replay": "node scripts/benchmark-replay.mjs"
   },
   "dependencies": {

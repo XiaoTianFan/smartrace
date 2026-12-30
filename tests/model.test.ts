@@ -156,13 +156,13 @@ test('steering ratio changes playback steering channels without changing the spe
   assert.equal(lap.steeringModel?.usesFallback, false);
   assert.ok(Math.abs(changed.samples[0].steeringWheelDeg) > Math.abs(lap.samples[0].steeringWheelDeg));
   for (const sample of lap.samples) {
-    const expected = estimateSteering(sample.curvature1pm, lap.steeringModel!);
+    const expected = estimateSteering(sample.curvature1pm, lap.steeringModel!,sample.speedMps,sample.gradeRad,sample.bankRad);
     assert.equal(sample.steeringWheelDeg, expected.steeringWheelDeg);
     assert.equal(sample.roadWheelDeg, expected.roadWheelDeg);
   }
   for (const progress of [.001, .2015, .724, .9998]) {
     const frame = sampleLapAtProgress(lap, progress);
-    const expected = estimateSteering(frame.curvature1pm, lap.steeringModel!);
+    const expected = estimateSteering(frame.curvature1pm, lap.steeringModel!,frame.speedMps,frame.gradeRad,frame.bankRad);
     assert.equal(frame.steeringWheelDeg, expected.steeringWheelDeg);
     const timeFrame = sampleLapAtTime(lap, frame.timeS);
     assert.ok(Math.abs(timeFrame.steeringWheelDeg - frame.steeringWheelDeg) < 1e-8);

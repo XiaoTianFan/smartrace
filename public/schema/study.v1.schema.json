@@ -68,6 +68,48 @@
           "type": "number",
           "minimum": 0.55,
           "maximum": 1
+        },
+        "turnInShift": {
+          "type": "number",
+          "minimum": -0.3,
+          "maximum": 0.3,
+          "description": "Shift turn-in along the corner as a fraction of its length."
+        },
+        "apexWidth": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Inside half-width target at the apex."
+        },
+        "exitShift": {
+          "type": "number",
+          "minimum": -0.3,
+          "maximum": 0.3,
+          "description": "Shift exit along the corner as a fraction of its length."
+        },
+        "straightBias": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1,
+          "description": "Lateral bias on the following independent straight. Positive is left."
+        },
+        "liftDistanceM": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "Distance in metres to lift before the initial braking point."
+        },
+        "throttleRiseS": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1.5,
+          "description": "Time scale in seconds for a full throttle application."
+        },
+        "brakeReleaseS": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1,
+          "description": "Time scale in seconds for a full brake release."
         }
       },
       "required": [
@@ -118,6 +160,41 @@
           "minimum": -0.44999999999999996,
           "maximum": 0.44999999999999996,
           "description": "Additive adjustment to the global value; effective value is clamped to its parameter range."
+        },
+        "turnInShift": {
+          "type": "number",
+          "minimum": -0.6,
+          "maximum": 0.6
+        },
+        "apexWidth": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1
+        },
+        "exitShift": {
+          "type": "number",
+          "minimum": -0.6,
+          "maximum": 0.6
+        },
+        "straightBias": {
+          "type": "number",
+          "minimum": -2,
+          "maximum": 2
+        },
+        "liftDistanceM": {
+          "type": "number",
+          "minimum": -100,
+          "maximum": 100
+        },
+        "throttleRiseS": {
+          "type": "number",
+          "minimum": -1.4,
+          "maximum": 1.4
+        },
+        "brakeReleaseS": {
+          "type": "number",
+          "minimum": -0.9,
+          "maximum": 0.9
         }
       },
       "required": [],
@@ -163,6 +240,35 @@
           "additionalProperties": {
             "$ref": "#/$defs/cornerDelta"
           }
+        },
+        "spline": {
+          "type": "object",
+          "properties": {
+            "trackId": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 1
+            },
+            "direction": {
+              "enum": [
+                "forward",
+                "reverse"
+              ]
+            },
+            "knots": {
+              "type": "string",
+              "minLength": 32,
+              "maxLength": 16384,
+              "pattern": "^(?:[A-Za-z0-9+/]{4})+$",
+              "description": "Periodic world-space quintic control offsets in 10 micrometre units. Signed little-endian 24-bit integers encoded as base64, with one triplet per knot."
+            }
+          },
+          "required": [
+            "trackId",
+            "direction",
+            "knots"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -170,7 +276,49 @@
         "global",
         "corners"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "direction": {
+                "const": "forward"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spline": {
+                "properties": {
+                  "direction": {
+                    "const": "forward"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "direction": {
+                "const": "reverse"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "spline": {
+                "properties": {
+                  "direction": {
+                    "const": "reverse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "forwardSetup": {
       "allOf": [

@@ -1,0 +1,54 @@
+--- a/src/model/vehicleDynamics.ts
++++ b/src/model/vehicleDynamics.ts
+@@ -76,5 +76,5 @@
+     + aeroLoad + v2 * verticalCurvature);
+   const lateral = lateralAcceleration * Math.cos(bank) - G * cosGrade * Math.sin(bank);
+-  const engineAccel = Math.min(car.maxDriveForceN, car.wheelPowerKw * 1000 / Math.max(speed, 1)) / car.massKg;
++  const engineAccel = Math.min(car.maxDriveForceN, (car.wheelPowerKw + ((car as VehicleProfile & {gain?:number}).gain??0)*clamp((speed*3.6-190)/10,0,1)) * 1000 / Math.max(speed, 1)) / car.massKg;
+   const rolling = car.rollingResistanceCoefficient * normal;
+   const resistance = .5 * AIR_DENSITY * dragArea * v2 / car.massKg + rolling;
+--- a/scripts/pace-output.ts
++++ b/scripts/pace-output.ts
+@@ -13,5 +13,5 @@
+
+ const source=process.env.PACE_CATALOG?JSON.parse(readFileSync(process.env.PACE_CATALOG,'utf8')):undefined;
+-const rows=['track,car,netKw,dragArea,mu,lapS,peakKph,deltaFastestS,deltaP25S,deltaMedianS,finish,int1,int2,int3,trap'];
++const rows=['track,car,netKw,upper,mu,lapS,peakKph,deltaFastestS,deltaP25S,deltaMedianS,finish,int1,int2,int3,trap'];
+ const round=(v:number)=>v.toFixed(4);
+ type Gates=Partial<Record<'finish'|'int1'|'int2'|'int3'|'trap',number>>;
+@@ -19,5 +19,5 @@
+ for(const [key,field] of Object.entries(fields)){
+   const [trackId,vehicleId]=key.split('/');
+-  if(vehicleId==='aeroFormula')continue;
++  if(vehicleId!=='touringRWD')continue;
+   const track=tracks.find(t=>t.id===trackId)!;
+   const car=vehicleProfiles.find(c=>c.id===vehicleId)!;
+@@ -25,14 +25,9 @@
+   assert.ok(record);
+   const gates:Gates=events[key as keyof typeof events]?.[0].gates??{};
+-  const cup=vehicleId==='momentumFWD';
+-  const changes=cup?[
+-    [127,.78,1.25],[116,.72,1.30],[122,.72,1.30],[127,.72,1.30],[131,.72,1.30],[127,.80,1.30],
+-    [127,.80,1.25],[127,.86,1.25],[122,.76,1.27],[127,.72,1.25],[127,.74,1.25],[127,.76,1.25],
+-    [127,.76,1.24],[127,.75,1.24],[127,.78,1.24],[125,.76,1.25],[127,.74,1.24],[126,.77,1.25],
+-  ]:
+-    [[362],[350],[375],[382],[375,1.22],[375,1.22,1.50]];
++  const changes=[[362,362],[350,365],[353,368],[355,370],[358,373],[362,377],[365,381],[355,355],[367,367]];
+   let distance=0;
+-  for(const [wheelPowerKw,dragCoefficientAreaM2=car.dragCoefficientAreaM2,frictionCoefficient=car.frictionCoefficient] of changes){
+-    const lap=simulateLap(track,{...car,wheelPowerKw,dragCoefficientAreaM2,frictionCoefficient},record.setup);
++  for(const [wheelPowerKw,upper,frictionCoefficient=car.frictionCoefficient] of changes){
++    const profile={...car,wheelPowerKw,gain:upper-wheelPowerKw,frictionCoefficient};
++    const lap=simulateLap(track,profile,record.setup);
+     if(!distance){
+       assert.ok(Math.abs(lap.lapTimeS-record.optimizedTimeS)<1e-7);
+@@ -42,7 +37,7 @@
+     const times=[lap.lapTimeS,lap.maxSpeedKph,...field.lapS.slice(0,3).map(x=>lap.lapTimeS-x)];
+     const speeds=at.map(id=>gates[id]===undefined?'':round(sampleLapAtProgress(lap,gates[id]!/track.lengthM).speedKph));
+-    rows.push([trackId,vehicleId,wheelPowerKw,dragCoefficientAreaM2,frictionCoefficient,...times.map(round),...speeds].join(','));
++    rows.push([trackId,vehicleId,wheelPowerKw,upper,frictionCoefficient,...times.map(round),...speeds].join(','));
+   }
+   console.log(key,'ok');
+ }
+-writeFileSync('docs/pace/output-sweep.csv',rows.join('\n')+'\n');
++writeFileSync('docs/pace/bop-test.csv',rows.join('\n')+'\n');

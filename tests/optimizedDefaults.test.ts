@@ -178,3 +178,18 @@ test('all 102 installed track, stock car and direction combinations use their ex
   }
   assert.equal(checked,102);
 });
+
+test('a stock draft keeps its exact line across a JSON round trip, while a steering change drops eligibility',()=>{
+  for(const vehicle of vehicleProfiles){
+    const saved=JSON.parse(JSON.stringify(configurationFromVehicle(vehicle,'Dry qualifying')));
+    const loaded=applyVehicleConfiguration(vehicle,saved);
+    assert.equal(vehicleOptimizationFingerprint(loaded),vehicleOptimizationFingerprint(vehicle));
+    for(const dir of ['forward','reverse'] as const){
+      const record=optimizationRecordFor(track,vehicle,dir)!;
+      assert.ok(record);
+      assert.equal(optimizationRecordFor(track,loaded,dir),record);
+      const altered={...loaded,understeerDegPerG:(loaded.understeerDegPerG??0)+.05};
+      assert.equal(optimizationRecordFor(track,altered,dir),undefined);
+    }
+  }
+});

@@ -4,7 +4,7 @@ import { exportPreset, importPreset, sessionFromHash, sessionToHash, validateSes
 import type { CircuitStudySession, LineSetup } from '../src/model/schema';
 
 function setup(direction: 'forward' | 'reverse'): LineSetup {
-  return { direction, global: { apexShift: 0, entryWidth: .8, exitWidth: .8, lineBias: 0, brakeUtilization: 1, throttleUtilization: 1 }, gripScale: 1, corners: { T1: { apexShift: .04 } } };
+  return { direction, global: { apexShift: 0, entryWidth: .8, exitWidth: .8, turnInShift:0,apexWidth:.78,exitShift:0,straightBias:0,liftDistanceM:0,throttleRiseS:.28,brakeReleaseS:.25,lineBias: 0, brakeUtilization: 1, throttleUtilization: 1 }, gripScale: 1, corners: { T1: { apexShift: .04 } } };
 }
 function session(): CircuitStudySession {
   return { schemaVersion: 1, trackId: 'indy', vehicleId: 'club-rwd', activeDirection: 'reverse', setupsByDirection: { forward: {base:setup('forward'),candidate:setup('forward')}, reverse: {base:setup('reverse'),candidate:setup('reverse')} } };

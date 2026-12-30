@@ -157,13 +157,15 @@ test('current Yas Marina discloses its reconstructed heights and preserves the s
   assert.match(historic.modelNotes.join(' '), /2009.*2020/);
 });
 
-test('historical Indianapolis F1 explicitly keeps unknown heights and banking flat without inventing georeferencing', () => {
+test('historical Indianapolis F1 distinguishes the banked oval from unknown centreline heights', () => {
   const track = imported.find(t => t.id === 'indy-f1-2000')!;
   assert.equal(track.elevationProfile, undefined);
   assert.equal(track.georeference, undefined, 'The local SVG trace has no measured geographic registration.');
   assert.equal(track.quality.elevation, 'flat-assumption');
-  assert.equal(track.quality.banking, 'flat-assumption');
-  assert.ok(track.centerline.every(point => point.elevationM === 0 && point.bankDeg === 0));
+  assert.equal(track.quality.banking, 'estimated');
+  assert.ok(track.centerline.every(point => point.elevationM === 0));
+  assert.equal(Math.min(...track.centerline.map(p=>p.bankDeg)),-9.2);
+  assert.equal(Math.max(...track.centerline.map(p=>p.bankDeg)),0);
   assert.match(track.modelNotes.join(' '), /no verified elevation|no reliably registered road.height/i);
-  assert.match(track.modelNotes.join(' '), /bank.*zero/i);
+  assert.match(track.modelNotes.join(' '), /banked turn/);
 });

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, renameSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { defineConfig } from 'vite';
+import { compactStudies } from './scripts/pack-studies';
 import { compactTracks } from './scripts/pack-catalog';
 import { checkDriveHeader, requireDriveAssets } from './scripts/drive-assets';
 
@@ -42,13 +43,13 @@ export default defineConfig(({ command }) => {
             }
             if (id.startsWith('\0smartrace-data/')) return id.split('/').pop();
             if (id.endsWith('/src/lib/trackWire.ts')) return 'coordinates';
-            if (id.endsWith('/src/data/optimized-setups.json')) return 'setups';
+            if (id.endsWith('/src/lib/splineWire.ts')) return 'coordinates';
           },
         },
       },
     },
     define: { __DRIVE_FILES__: JSON.stringify(files) },
-    plugins: [compactTracks(), {
+    plugins: [compactTracks(), compactStudies(), {
       name: 'content-addressed-drive',
       apply: 'build',
       writeBundle(output) {

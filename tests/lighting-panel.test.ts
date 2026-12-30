@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as T from 'three';
 import {tracks} from '../src/data';
+import {vehicleProfiles} from '../src/model/vehicles';
 import type {LapFrame} from '../src/model';
 import {lightFor} from '../src/three/daylight';
 import {groundLight} from '../src/three/groundLight';
@@ -72,7 +73,7 @@ test('the LCD keeps a single texture across seeks, full lock, brake and throttle
     createElement:()=>({width:0,height:0,getContext:()=>ctx}),
   }});
   const panel=new T.Group(),wheel=new T.Group(),dash=new T.Group();
-  const show=mountDisplay(panel,wheel,dash,{id:'aeroFormula',maxSpeedKph:310});
+  const show=mountDisplay(panel,wheel,dash,vehicleProfiles.find(v=>v.id==='aeroFormula')!);
   const mesh=panel.getObjectByName('lap-display') as T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>;
   const map=mesh.material.map!;
   const shader={fragmentShader:T.ShaderLib.basic.fragmentShader,uniforms:{}} as T.WebGLProgramParametersWithUniforms;
@@ -92,10 +93,12 @@ test('the LCD keeps a single texture across seeks, full lock, brake and throttle
   }
   assert.equal(labels.length,17);
   const shift=shader.uniforms.shiftReading.value;
-  show({speedKph:268.9,steeringWheelDeg:0,brakePct:0,throttlePct:100} as LapFrame);
-  assert.equal(shift.x,6);assert.ok(shift.y>.999);
-  show({speedKph:269.1,steeringWheelDeg:0,brakePct:0,throttlePct:100} as LapFrame);
-  assert.equal(shift.x,7);assert.ok(shift.y<.93);
+  show({speedKph:259.9,steeringWheelDeg:0,brakePct:0,throttlePct:100} as LapFrame);
+  // Shift selection and gear ratio are distinct. On the calibrated
+  // six-to-seven shift the driver upshifts shy of the rev limiter.
+  assert.equal(shift.x,6);assert.ok(Math.abs(shift.y-259.9/267)<1e-5);
+  show({speedKph:260.1,steeringWheelDeg:0,brakePct:0,throttlePct:100} as LapFrame);
+  assert.equal(shift.x,7);assert.ok(Math.abs(shift.y-260.1/303)<1e-5);
   assert.equal(mesh.userData.shift,shift);
   assert.equal(map.version,start);
 });

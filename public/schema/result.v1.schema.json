@@ -30,7 +30,10 @@
           "minLength": 1
         },
         "curvatureMethod": {
-          "enum": ["trajectory", "legacy-fitted"],
+          "enum": [
+            "trajectory",
+            "legacy-fitted"
+          ],
           "description": "Trajectory differentiates the shared C2 curve. Legacy fitted mode only reproduces archived benchmark physics."
         },
         "trackId": {
@@ -254,7 +257,7 @@
           "type": "number",
           "exclusiveMinimum": -90,
           "exclusiveMaximum": 90,
-          "description": "Equivalent front road-wheel angle from atan(wheelbase \u00d7 fitted path curvature), in degrees, positive left. Present in model 1.1+; optional for older v1 exports."
+          "description": "Equivalent front wheel angle in degrees, positive left. Includes the lateral demand term when the steady-state model is active."
         },
         "steeringWheelDeg": {
           "type": "number",
@@ -471,7 +474,10 @@
       "type": "object",
       "properties": {
         "method": {
-          "const": "kinematic-bicycle"
+          "enum": [
+            "kinematic-bicycle",
+            "steady-state-bicycle"
+          ]
         },
         "wheelbaseM": {
           "type": "number",
@@ -486,6 +492,12 @@
         },
         "usesFallback": {
           "type": "boolean"
+        },
+        "understeerDegPerG": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "Estimated additional front wheel steer in degrees per lateral g. Zero preserves geometric steering."
         }
       },
       "required": [
@@ -496,7 +508,26 @@
         "usesFallback"
       ],
       "additionalProperties": false,
-      "description": "Resolved parameters used for all steering estimates, preserved for reproducibility. Tire slip, understeer, compliance and steering lock are not modeled."
+      "description": "Steering on the simulated path. The steady-state model adds a lateral demand term to the geometric angle.",
+      "if": {
+        "properties": {
+          "method": {
+            "const": "steady-state-bicycle"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "understeerDegPerG"
+        ]
+      },
+      "else": {
+        "properties": {
+          "understeerDegPerG": {
+            "const": 0
+          }
+        }
+      }
     },
     "vehicleLineFit": {
       "type": "object",

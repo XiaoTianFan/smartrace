@@ -72,7 +72,7 @@
     "wheelbaseM": {
       "type": "number",
       "exclusiveMinimum": 0,
-      "description": "Wheelbase in meters for longitudinal load transfer and no-slip steering. Optional for legacy v1 profiles; missing steering value resolves to 2.7 m."
+      "description": "Wheelbase in metres for load transfer and steering. Older profiles without a wheelbase use 2.7 m for steering."
     },
     "steeringRatio": {
       "type": "number",
@@ -96,6 +96,30 @@
       "exclusiveMinimum": 0,
       "exclusiveMaximum": 1,
       "description": "Front share of downforce. If omitted, the static front fraction is used."
+    },
+    "tireLoadSensitivity": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 0.5,
+      "description": "Dimensionless friction reduction per static weight of aerodynamic load."
+    },
+    "straightDragReduction": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 0.6,
+      "description": "Fraction of drag area shed in a fully open reference zone."
+    },
+    "straightDownforceReduction": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 0.7,
+      "description": "Fraction of downforce area shed in a fully open reference zone."
+    },
+    "understeerDegPerG": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 2,
+      "description": "Estimated additional front wheel steer in degrees per lateral g. Zero preserves geometric steering."
     }
   },
   "required": [

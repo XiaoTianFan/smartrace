@@ -147,7 +147,11 @@
         },
         "bankDeg": {
           "type": "number",
-          "description": "Left edge lower is positive in canonical travel direction."
+          "description": "Positive means descending to the left at the centre, in canonical travel direction."
+        },
+        "crossfallRate1pm": {
+          "type": "number",
+          "description": "Optional second derivative of surface height by lateral distance, in inverse metres. Zero is planar."
         }
       },
       "required": [

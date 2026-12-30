@@ -1,12 +1,32 @@
+import type {PaceTarget} from '../lib/replayLink';
+import {reviewedTimeTrial,type TimeTrials} from '../lib/timeTrials';
+import timeTrials from '../data/time-options.json';
+import {VehicleEvidence} from './VehicleEvidence';
 import { readFormat } from '../lib/interchange';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { CircuitStudySession, LapComparison, TrackDefinition, VehicleProfile } from '../model';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type ComponentType } from 'react';
+import type { CircuitStudySession, LapComparison, TrackDefinition, VehicleProfile, LineSetup } from '../model';
 import { configurationFromVehicle, createElevationProfileTemplate } from '../model';
 import { deletePreset, exportPreset, importPreset, loadPresets, savePreset, sessionToHash, type StudyPreset } from '../lib/persistence';
 import { importVehicleConfiguration, saveVehicleConfiguration } from '../lib/vehicleConfigurations';
 import { Icon } from './Icons';
 import { useI18n } from '../i18n';
 import type {OptimizationCatalogRecord} from '../model/optimizationCatalog';
+
+type StudyProps=React.ComponentProps<typeof import('./QualifyingContext').StudyCharts>;
+function StudyCharts(props:StudyProps){
+  const {t}=useI18n();
+  const [Charts,show]=useState<ComponentType<StudyProps>>();
+  const [failed,fail]=useState(false);
+  useEffect(()=>{
+    let current=true;
+    void import('./QualifyingContext').then(m=>{if(current)show(()=>m.StudyCharts);})
+      .catch(()=>{if(current)fail(true);});
+    return ()=>{current=false;};
+  },[]);
+  return Charts?<Charts {...props}/>:<p role="status">
+    {t(failed?'Could not load the chart. Reopen it to retry.':'Loading telemetry…')}
+  </p>;
+}
 
 function download(name:string,text:string) { const blob=new Blob([text],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000); }
 
@@ -54,8 +74,11 @@ export function PresetDrawer({session,tracks,vehicles,onLoad,onClose}:PresetProp
   </Drawer>;
 }
 
-export function ModelDrawer({track,vehicle,comparison,optimization,onApplyOptimized,onApplyReference,onElevationImport,onElevationReset,onClose}:{track:TrackDefinition;vehicle:VehicleProfile;comparison:LapComparison;optimization?:OptimizationCatalogRecord;onApplyOptimized:()=>void;onApplyReference:()=>void;onElevationImport:(input:unknown)=>string;onElevationReset:()=>void;onClose:()=>void}) {
+export function ModelDrawer({track,vehicle,comparison,progress,paceSection,paceTarget,onSeek,onWatch,optimization,onApplyOptimized,onApplyFastest,onApplyDriver,pending,onApplyReference,onElevationImport,onElevationReset,onClose}:{track:TrackDefinition;vehicle:VehicleProfile;comparison:LapComparison;progress:number;paceSection?:string;paceTarget?:PaceTarget;onSeek:(progress:number)=>void;onWatch?:StudyProps['onWatch'];optimization?:OptimizationCatalogRecord;onApplyOptimized:()=>void;onApplyFastest:(setup:LineSetup)=>void;onApplyDriver?:(setup:LineSetup)=>void;pending?:boolean;onApplyReference:()=>void;onElevationImport:(input:unknown)=>string;onElevationReset:()=>void;onClose:()=>void}) {
   const {t,locale}=useI18n();
+  const adjusted=useMemo(()=>optimization?reviewedTimeTrial(optimization,timeTrials as TimeTrials):undefined,[optimization]);
+  const fastest=adjusted??optimization?.search.spatial?.fastest;
+  const [initialProgress]=useState(progress);
   const qualityLabels:Record<string,string>={surveyed:'Surveyed',traced:'Diagram-derived',estimated:'Estimated','flat-assumption':'Flat assumption'};
   const elevationInput=useRef<HTMLInputElement>(null);
   const [elevationMessage,setElevationMessage]=useState('');
@@ -82,12 +105,35 @@ export function ModelDrawer({track,vehicle,comparison,optimization,onApplyOptimi
     download(`${track.id}-elevation-template.json`,JSON.stringify(createElevationProfileTemplate(track),null,2));
   }
   return <Drawer title={t('Model / sources')} onClose={onClose}>
-    <section className="drawer-section"><h3>{t("Model estimate")}</h3><p>{t("Illustrative vehicle dynamics. No GRID telemetry calibration.")}</p><dl className="model-facts"><div><dt>{t("Engine")}</dt><dd>{comparison.candidate.modelVersion}</dd></div><div><dt>{t("Vehicle")}</dt><dd>{t(vehicle.name)}</dd></div><div><dt>{t("Mass / wheel power")}</dt><dd>{vehicle.massKg} kg / {vehicle.wheelPowerKw} kW</dd></div><div><dt>{t("Tyre friction")}</dt><dd>{vehicle.frictionCoefficient.toFixed(2)}</dd></div><div><dt>{t("Solver")}</dt><dd>{t(comparison.candidate.diagnostics.converged?'Converged':'Iteration limit')}</dd></div></dl></section>
+    <section className="drawer-section"><h3>{t("Model estimate")}</h3><p>{t("Dry qualifying estimates use published vehicle specifications and race timing. Pedals and steering are simulated.")}</p><dl className="model-facts"><div><dt>{t("Engine")}</dt><dd>{comparison.candidate.modelVersion}</dd></div><div><dt>{t("Vehicle")}</dt><dd>{t(vehicle.name)}</dd></div><div><dt>{t("Mass / wheel power")}</dt><dd>{vehicle.massKg} kg / {vehicle.wheelPowerKw} kW</dd></div><div><dt>{t("Base tyre friction")}</dt><dd>{vehicle.frictionCoefficient.toFixed(2)}</dd></div><div><dt>{t("Solver")}</dt><dd>{t(comparison.candidate.diagnostics.converged?'Converged':'Iteration limit')}{comparison.candidate.samples.length>Math.ceil(track.lengthM)?' · 0.5 m':''}</dd></div></dl>
+      <VehicleEvidence id={vehicle.id}/>
+    </section>
+    <StudyCharts onWatch={onWatch} paceTarget={paceTarget} stock={optimization?.setup} pending={pending} onApplyDriver={onApplyDriver} key={track.id+'/'+vehicle.id+'/'+comparison.candidate.direction} paceSection={paceSection} lap={comparison.candidate} vehicle={vehicle} length={track.lengthM} progress={initialProgress} onSeek={onSeek}/>
     {optimization&&<section className="drawer-section" aria-label={t('Optimized setup results')}><h3>{t("Lap-time search / 圈速优化")}</h3>
-      <dl className="model-facts"><div><dt>{t("Legacy model")}</dt><dd>{optimization.legacyReferenceTimeS.toFixed(3)} s</dd></div><div><dt>{t("Current reference")}</dt><dd>{optimization.referenceTimeS.toFixed(3)} s</dd></div><div><dt>{t("Global search")}</dt><dd>{optimization.globalTimeS.toFixed(3)} s</dd></div><div><dt>{t("Joint refinement")}</dt><dd>{optimization.optimizedTimeS.toFixed(3)} s</dd></div><div><dt>{t("Gain / current reference")}</dt><dd>{(optimization.referenceTimeS-optimization.optimizedTimeS).toFixed(3)} s · {((1-optimization.optimizedTimeS/optimization.referenceTimeS)*100).toFixed(2)}%</dd></div><div><dt>{t("Validation")}</dt><dd>{optimization.validation.spacingM} m · {optimization.validation.retainedGainS.toFixed(3)} {t("s gain")}</dd></div><div><dt>{t("Evaluations")}</dt><dd>{optimization.search.evaluations.toLocaleString(locale)}</dd></div></dl>
+      <dl className="model-facts">{optimization.legacyReferenceTimeS!=null&&<div><dt>{t("Previous model")}</dt><dd>{optimization.legacyReferenceTimeS.toFixed(3)} s</dd></div>}<div><dt>{t("Current reference")}</dt><dd>{optimization.referenceTimeS.toFixed(3)} s</dd></div><div><dt>{t("Global search")}</dt><dd>{optimization.globalTimeS.toFixed(3)} s</dd></div><div><dt>{t("Joint refinement")}</dt><dd>{optimization.optimizedTimeS.toFixed(3)} s</dd></div><div><dt>{t("Gain / current reference")}</dt><dd>{(optimization.referenceTimeS-optimization.optimizedTimeS).toFixed(3)} s · {((1-optimization.optimizedTimeS/optimization.referenceTimeS)*100).toFixed(2)}%</dd></div><div><dt>{t("Validation")}</dt><dd>{optimization.validation.spacingM} m · {optimization.validation.retainedGainS.toFixed(3)} {t("s gain")}</dd></div><div><dt>{t("Lap evaluations")}</dt><dd>{optimization.search.evaluations.toLocaleString(locale)}</dd></div>
+        {optimization.search.spatial&&<>
+          <div><dt>{t('Road-side preference')}</dt><dd>{t(optimization.search.spatial.guidance.kind==='observed'?'F1 onboards':'Predicted from turns')}</dd></div>
+          <div><dt>{t('Guided distance')}</dt><dd>{optimization.search.spatial.guidance.lengthM.toLocaleString(locale)} m</dd></div>
+          <div><dt>{t('Path controls')}</dt><dd>{optimization.search.spatial.knots.toLocaleString(locale)}</dd></div>
+          <div><dt>{t('Force stations')}</dt><dd>{optimization.search.spatial.collocation.toLocaleString(locale)}</dd></div>
+          <div><dt>{t('Closest to edge')}</dt><dd>{optimization.validation.continuous.minimumClearanceM.toFixed(2)} m</dd></div>
+        </>}
+      </dl>
       <div className="drawer-action-row"><button type="button" onClick={()=>{onApplyOptimized();onClose();}}>{t("Apply optimized")}</button><button type="button" onClick={()=>{onApplyReference();onClose();}}>{t("Original parameters")}</button><button type="button" onClick={()=>download(`${track.id}-${vehicle.id}-${optimization.direction}-search.json`,JSON.stringify(optimization,null,2))}><Icon name="download"/>{t("Search JSON")}</button></div>
+      {fastest&&<div className="pace-alternative">
+        <p>{t('This alternative posted a quicker time at both 1 m and 0.5 m spacing. The default also accounts for steering, pedal changes and track position.')}</p>
+        {adjusted&&<p>{t('Changing the radius at {turns} saved another {seconds} s. The change was also quicker at 0.25 m spacing.',{
+          turns:adjusted.details.changes.map(c=>c.turn).join(', '),seconds:adjusted.details.savings[0].toFixed(3)})}</p>}
+        <div className="drawer-action-row"><button type="button" disabled={pending} onClick={()=>{onApplyFastest(fastest.setup);onClose();}}>
+          {t('Try fastest line')} · {fastest.lapTimeS.toFixed(3)} s
+        </button></div>
+      </div>}
+      {adjusted&&<button type="button" className="pace-jump" onClick={()=>download(`${track.id}-${vehicle.id}-${optimization.direction}-trial.json`,
+        JSON.stringify({id:optimization.id,stockTimeS:optimization.optimizedTimeS,...adjusted},null,2))}>{t('Download radius trial')}</button>}
       <div className="drawer-action-row"><a href="/optimization/results.csv" download="smartrace-optimization-results.csv">{t("All results CSV")}</a><a href="/optimization/results.json" download="smartrace-optimized-setups.json">{t("All setups JSON")}</a></div>
-      <p>{t("Whole-lap objective; all turns share one search. Current results use the displayed curve’s curvature. V6 used filtered curvature.")}</p>
+      <p>{t("The search balances time and control changes across the whole lap. Each saved line is checked at 1 m and 0.5 m spacing.")}</p>
+      <p>{t("The previous model used different cars and roads. The gain compares two lines on the current car and road.")}</p>
+      <div className="drawer-action-row"><a href="https://github.com/XiaoTianFan/smartrace/blob/master/docs/pace/README.md" target="_blank" rel="noreferrer">{t("Calibration & sources")}</a></div>
     </section>}
     <section className="drawer-section"><h3>{t(track.name)}</h3><p>{t(track.description)}</p><dl className="model-facts">{Object.entries(track.quality).map(([key,value])=><div key={key}><dt>{t(key)}</dt><dd>{t(qualityLabels[value]||value)}</dd></div>)}<div><dt>{t("Reference direction")}</dt><dd>{t(track.canonicalDirection)}</dd></div></dl>{displayNotes.map((note,index)=><p key={index}>{t(note||'')}</p>)}</section>
     {!!track.timingSectors?.length&&<section className="drawer-section"><h3>{t("Timing sectors / 计时分段")}</h3>

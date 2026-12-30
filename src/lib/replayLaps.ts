@@ -1,5 +1,6 @@
 import {retainVehicleFit} from '../model/engine';
-import { parameterRanges, simulateLap, type LapResult, type LineSetup, type TrackDefinition, type VehicleProfile } from '../model';
+import {solveStudy} from './solveStudy';
+import { parameterRanges, type LapResult, type LineSetup, type TrackDefinition, type VehicleProfile } from '../model';
 import type { OptimizationCatalogRecord } from '../model/optimizationCatalog';
 import { driveUrl } from './driveUrl';
 import { replayPath, unpackReplay } from './replayFile';
@@ -47,7 +48,7 @@ export function stockLap(track: TrackDefinition, vehicle: VehicleProfile, record
 const controls = Object.keys(parameterRanges) as Array<keyof LineSetup['global']>;
 export function setupKey(setup: LineSetup) {
   const values = (row: Partial<LineSetup['global']>) => controls.map(k => row[k] ?? 0);
-  return JSON.stringify([setup.direction, setup.gripScale ?? 1, values(setup.global),
+  return JSON.stringify([setup.direction, setup.spline,setup.gripScale ?? 1, values(setup.global),
     Object.keys(setup.corners).sort().map(k => [k, ...values(setup.corners[k])])]);
 }
 
@@ -64,7 +65,7 @@ export function replayLaps(track: TrackDefinition, vehicle: VehicleProfile, stoc
     if (stock && key === stockKey) return stock;
     let lap = saved.get(key);
     if (lap) saved.delete(key);
-    else lap = simulateLap(track, vehicle, setup);
+    else lap = solveStudy(track, vehicle, setup);
     saved.set(key, lap);
     if (saved.size > 4) saved.delete(saved.keys().next().value!);
     return lap;

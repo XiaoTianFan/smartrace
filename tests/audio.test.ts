@@ -54,7 +54,12 @@ test('load, scrub, brake, revs, crowds, wall reflections and replay discontinuit
   assert.ok(pit.snap&&pit.speed>68&&pit.gas>.95&&pit.brake<.05);
   assert.ok(pit.wallL!==pit.wallR&&pit.crowdL+pit.crowdR>.1);
   assert.ok(!at(.1).snap);
-  const brake=at(4.5),turn=at(5.9);
+  // Locate the first stop on the actual lap. T1 on this layout is now
+  // taken at full power. The former timestamps no longer reach the stop.
+  const first=lap.samples.find(s=>s.brakePct>80)!;
+  const slow=lap.samples.find(s=>s.timeS>first.timeS&&s.speedKph<155)!;
+  assert.ok(first&&slow&&slow.timeS-first.timeS<3);
+  const brake=at(first.timeS),turn=at(slow.timeS);
   assert.ok(brake.snap&&brake.brake>.5&&brake.gas===0);
   assert.ok(turn.gear<pit.gear&&turn.speed<pit.speed&&turn.scrub>.83);
   assert.ok(Math.abs(turn.weight)>.8&&turn.scrub>pit.scrub+.5);

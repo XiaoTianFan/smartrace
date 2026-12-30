@@ -38,31 +38,21 @@ class Circuit:
         self.meta['lengthM']=self.L;self.meta['tree']=self.a.tree
         self.meta['landscape']=self.a.turf;self.meta['pitSide']=self.a.pit[0]
         self.edges={1:self.raw[:,6].copy(),-1:self.raw[:,7].copy()}
-        self.extend_edges()
-    def extend_edges(self):
-        # Visible widening is outside the solver boundary. Do not move a timing
-        # line, a telemetry sample or any of the user's racing-line constraints.
-        if self.id=='yas-marina' and '2009' not in self.name:
-            self.edges[-1]+=7*between(self.s,1302,1341,83)
-        if self.id=='sepang':
-            self.edges[1]+=3*between(self.s,630,669,110)
-            self.edges[-1]+=2.3*between(self.s,5108,5161,140)
-        if self.id=='cota':
-            self.edges[-1]+=.665*between(self.s,582,665,100)
-        if self.id=='istanbul':
-            self.edges[-1]+=2.75*between(self.s,449,497,90)
-        if self.name.startswith('indy-'):
-            for side in [-1,1]:
-                self.edges[side]=np.maximum(self.edges[side],7.62*between(self.start,-221,245,180))
-                if self.name in ('indy-f1-2000','indy-gp-historic'):
-                    # IMS publishes 60 ft in the four oval turns. Only two
-                    # of the road layouts in the archive actually use one.
-                    a=3345 if self.name=='indy-f1-2000' else 3380
-                    self.edges[side]=np.maximum(self.edges[side],9.144*between(self.s,a,a+405,95))
+        self.crossfall=self.raw[:,9] if self.raw.shape[1]>9 else None
+        # guides.ts supplies the full asphalt envelope used by the trajectory
+        # solver, including the banked turns and local widenings.
     def pt(self,station):
         return int(round((station%self.L)/self.L*len(self.all)/2))%self.n
     def v(self,x):return np.broadcast_to(np.asarray(x),(self.n,))
     def coord(self,x,h=0):
+        if self.crossfall is not None:
+            # Same parabolic cross section as the physics. Continue its
+            # edge height through the kerb. Fade into the planar outfield
+            # beyond the shoulder to avoid raising distant walls.
+            across=self.v(x)
+            d=np.clip(across,-self.edges[-1],self.edges[1])
+            blend=np.clip((np.abs(across-d)-2)/8,0,1)
+            h=h+.5*self.crossfall*d**2*(1-blend**2*(3-2*blend))
         return self.path+self.normal*self.v(x)[:,None]+up*self.v(h)[:,None]
     def stripe(self,a,b,z1,z2,mat,c,repeat=0,mask=None,step=1):
         v=self.coord(a,z1)[::step];w=self.coord(b,z2)[::step]
@@ -78,6 +68,7 @@ class Circuit:
             ua=gridxy((self.v(a)-rubber)/12+.5,s)
             ub=gridxy((self.v(b)-rubber)/12+.5,s)
             detail=quads(ua,ub);detail[-1,2:,1]=round(self.L/83)
+            if mask is not None:detail=detail[use]
         elif mat=='Paint':
             # All unprofiled runoff has a zero lateral coordinate. The
             # shaped concrete panels below share this material and draw.
@@ -519,7 +510,15 @@ class Circuit:
     def road(self):
         left=self.edges[1];right=self.edges[-1]
         offsets=[-right,-right*.51,np.zeros(self.n),left*.51,left]
-        for j in range(4):self.stripe(offsets[j],offsets[j+1],0,0,'Drive','ffffff',5.81)
+        # Refine only the non-planar span, including the transition
+        # segments. Preserve the original materials and metre UVs.
+        curve=None if self.crossfall is None else (self.crossfall!=0)|(roll(self.crossfall)!=0)
+        for a,b in zip(offsets[:-1],offsets[1:]):
+            self.stripe(a,b,0,0,'Drive','ffffff',5.81,mask=None if curve is None else ~curve)
+            if curve is not None:
+                fine=np.linspace(a,b,5)
+                for p,q in zip(fine[:-1],fine[1:]):
+                    self.stripe(p,q,0,0,'Drive','ffffff',5.81,mask=curve)
         for sign in [-1,1]:
             edge=self.edges[sign]
             self.boundary(sign,edge)

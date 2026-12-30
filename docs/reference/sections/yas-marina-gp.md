@@ -20,7 +20,7 @@ In the CSV, `kerb_profile` identifies raised, low or recessed sections. `crest_m
 | [Turn 6](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=yas-marina-gp&at=2517.00) | left | 2517.0 | 13.00 | 1.27 | 1.49 | 2.20 | 39.41 | 0.00 | 0.06 |
 | [Turn 7](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=yas-marina-gp&at=2586.00) | right | 2586.0 | 13.00 | 1.49 | 1.49 | 2.20 | 24.78 | 0.00 | 0.37 |
 | [Turn 8](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=yas-marina-gp&at=2809.00) | left | 2809.0 | 13.00 | 1.27 | 1.49 | 2.30 | 18.41 | 0.00 | 0.08 |
-| [T9 · South marina arc](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=yas-marina-gp&at=3606.00) | left | 3606.0 | 13.00 | 1.27 | 1.49 | 2.20 | 53.00 | 0.00 | 0.05 |
+| [T9 · South marina arc](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=yas-marina-gp&at=3606.00) | left | 3606.0 | 18.00 | 1.27 | 1.49 | 2.20 | 53.00 | 0.00 | 0.05 |
 | [Turn 10](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=yas-marina-gp&at=3967.00) | right | 3967.0 | 13.00 | 1.27 | 1.49 | 2.30 | 18.21 | 0.00 | 0.64 |
 | [Turn 11](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=yas-marina-gp&at=4108.00) | right | 4108.0 | 13.00 | 1.27 | 1.49 | 2.30 | 18.16 | 0.00 | 0.64 |
 | [Turn 12](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=yas-marina-gp&at=4236.00) | right | 4236.0 | 13.00 | 1.27 | 1.49 | 2.20 | 25.21 | 0.00 | 0.42 |

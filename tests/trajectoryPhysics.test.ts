@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import oldCars from './fixtures/old-cars.json';
+import type {VehicleProfile} from '../src/model/schema';
 import {tracks} from '../src/data';
 import {auditTrajectory,defaultLineSetup,simulateLap,sampleLapAtProgress,vehicleProfiles,MODEL_VERSION} from '../src/model';
 import {PeriodicPath} from '../src/model/periodicCurve';
@@ -37,7 +39,8 @@ test('smooth physical corridor saturation stays bounded and has continuous slope
 
 test('Sport Formula has a reproducible legacy reference while corrected dynamics follow the actual continuous trajectory',()=>{
   const track=tracks.find(t=>t.id==='indy-sport-historic')!,car=vehicleProfiles.find(v=>v.id==='aeroFormula')!,setup=defaultLineSetup('forward');
-  const old=simulateLap(track,car,setup,{curvatureMode:'legacy-fitted'});
+  const original={...oldCars.find(v=>v.id===car.id)!,name:car.name,description:'',assumptions:[]} as VehicleProfile;
+  const old=simulateLap(track,original,setup,{curvatureMode:'legacy-fitted'});
   assert.ok(Math.abs(old.lapTimeS-95.08057834322972)<1e-7,'Historical comparison must preserve the old path and curvature model.');
   assert.equal(old.modelVersion,'point-mass-1.3.1');
   const lap=simulateLap(track,car,setup),dense=simulateLap(track,car,setup,{spacingM:.5});
@@ -47,7 +50,10 @@ test('Sport Formula has a reproducible legacy reference while corrected dynamics
   for(const progress of [.031245,.171171,.573451,.999991]){
     const location=progress*lap.samples.length,index=Math.floor(location),t=location-index,frame=sampleLapAtProgress(lap,progress);
     assert.ok(Math.abs(frame.curvature1pm-trajectoryCurvatureAt(curve,index,t))<1e-10);
-    assert.ok(Math.abs(frame.roadWheelDeg-Math.atan(car.wheelbaseM!*frame.curvature1pm)*180/Math.PI)<1e-10);
+    const geo=Math.atan(car.wheelbaseM!*frame.curvature1pm)*180/Math.PI;
+    const c=Math.cos(frame.gradeRad);
+    const demandG=(frame.speedMps*c)**2*frame.curvature1pm*Math.cos(frame.bankRad)/9.80665-c*Math.sin(frame.bankRad);
+    assert.ok(Math.abs(frame.roadWheelDeg-geo-(car.understeerDegPerG??0)*demandG)<1e-10);
   }
   for(const solution of [lap,dense]){
     const audit=auditTrajectory(track,car,solution);

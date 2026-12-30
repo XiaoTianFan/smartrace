@@ -2,7 +2,6 @@ import {lineSamples} from '../model/lineSeries';
 import type { InspectionView } from './inspection';
 import { Box3, MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import type { LapFrame, LapResult } from '../model';
-import {ovalLift} from '../lib/ovalBank';
 import type { DrivePose } from './driveMath';
 import type { CarModel } from './carModel';
 import { PITCH_LIMIT } from '../lib/cameraSettings';
@@ -137,8 +136,8 @@ export function driveCamera(camera: PerspectiveCamera) {
           const j=Math.floor(u)%n,t=u-Math.floor(u);
           const a=samples[j],b=samples[(j+1)%n];
           preview.set(MathUtils.lerp(a.x,b.x,t),
-            MathUtils.lerp(a.elevationM+ovalLift(lap.trackId,a,lap.direction),
-              b.elevationM+ovalLift(lap.trackId,b,lap.direction),t),-MathUtils.lerp(a.y,b.y,t));
+            MathUtils.lerp(a.elevationM,
+              b.elevationM,t),-MathUtils.lerp(a.y,b.y,t));
           preview.sub(pose.position);
           const depth=Math.max(5,preview.dot(pose.forward));
           yaw=.44*yaw+.56*MathUtils.clamp(6.5*preview.dot(pose.right)/depth,-1.85,1.85);

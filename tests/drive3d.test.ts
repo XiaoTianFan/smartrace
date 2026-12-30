@@ -60,7 +60,7 @@ test('road cross-slope matches the engine banking convention in either direction
   const b = buildTrackGeometry(track, 'reverse').samples[0];
   assert.ok(surfacePoint(a, 2).y < surfacePoint(a, -2).y);
   assert.ok(surfacePoint(a, 2).distanceTo(surfacePoint(b, -2)) < 1e-9);
-  assert.ok(Math.abs(surfacePoint(a, 2).y - (a.elevationM - 2 * Math.sin(a.bankRad))) < 1e-12);
+  assert.ok(Math.abs(surfacePoint(a, 2).y - (a.elevationM - 2 * Math.tan(a.bankRad))) < 1e-12);
 });
 
 test('road and racing-line meshes close the lap and contain finite, bounded geometry', () => {

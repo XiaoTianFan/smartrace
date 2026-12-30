@@ -1,41 +1,34 @@
-# Optimized defaults verification
+# Verifying the 2.0 racing lines
 
-## Automated verification
+The web app, the [case records](cases), [summary](benchmark-summary.md) and [portable results](../../public/optimization/results.json) use the same 102 decisions. The earlier verification for model 1.4.1 is [archived with the previous release](https://github.com/XiaoTianFan/smartrace/blob/e31305b/docs/optimization/verification.md).
 
-- **104 unique Node tests pass**, with zero failures, cancellations, skips or pending tests. The completed runs contain 101 noncatalog tests and three catalog integration tests; their test names do not overlap. This is the aggregate of two completed runs, not a claim that one invocation produced both logs.
-- The three catalog tests check every registered layout, stock car and direction, reproduce **all 102 published lap times** using the actual 1 m app solver to within `1e-7` seconds, retain force and clearance feasibility, and invalidate fingerprints when geometry, altitude or vehicle physics changes. The other 101 tests cover the imported layout registry, geographic registration, turn order, elevation provenance, search, grade-dependent force bounds, telemetry, configuration portability and existing behavior.
-- `npm run check:optimized` confirms **102/102 current combinations**: 17 layouts × three stock car models × two directions. Every record uses model `point-mass-1.4.1` and optimizer `coupled-lap-search-1`, has current geometry/car fingerprints, and passes both recorded validation flags. Every result passes the 0.5 m resolution check and the independent continuous-trajectory audit.
-- All 102 searches retain the full per-case budgets of **160 global / 600 collective-turn / 48 fine trials**. The catalog records 82,752 actual evaluations, including 2,142 reference/validation evaluations outside those trial budgets. No budget or numerical tolerance was reduced for this catalog.
-- `python tests/validate-schemas.py` validates **eight portable JSON schemas and 75 payload/semantic checks**, including the complete generated catalog and rejection of mismatched setup directions.
-- `npx tsc --noEmit` and `git diff --check` pass.
-- The two unabridged Node logs, aggregate counts and additional verification outputs are retained in [`test-results.txt`](test-results.txt). The complete 102-case matrix, evaluation totals and validation extrema are in [`benchmark-summary.md`](benchmark-summary.md); numerical validation for each case is also included in `results.json` and its per-case report.
+## What was checked
 
-## Browser verification — v8
+| Question | Check | Result |
+| --- | --- | --- |
+| Is every layout usable? | 17 layouts × 3 cars × 2 directions. Recompute the default on the same car and road as its neutral reference. | 102 improve, averaging 10.839 s or 9.86% per lap. |
+| Did the higher Formula peak come from the limiter? | [442 fixed-line trials](../pace/ablation.csv) keep width, geometry and sampling identical within each group. | No Formula or GT3 peak changed with the limiter alone. The one Cup exception is reverse Spa. |
+| Does the result depend on sampling? | [Quarter-metre audit](../pace/refinement.csv) of 102 defaults and 50 time alternatives, plus [eight combination trials](../pace/time-trials.csv). | All pass. Mean absolute lap change on defaults from 0.5 m to 0.25 m is 0.058 s. |
+| Do the body corners stay on the road? | [16 body sections](../pace/footprint.csv), [alternative radii](../pace/arc-bodies.csv) and [additional time trials](../pace/time-bodies.csv). | The smallest clearance for a body extremity in the half-metre radius checks is 0.094 m. Road limits refer to the digital surface. |
+| Does the line resemble the drivers' choices? | [Eight comparison onboards](../pace/section-scores.csv) through 2025, with lane labels kept out of the direct path guidance. | Exact band matches improve from 458 to 594 of 689. Section-level estimates cannot establish centimetre precision. |
+| Does a driver fit carry over? | [Same controls on later fields](../pace/driver-transfer.csv), including a six-driver Spa 2020 group and a Silverstone 2024 group kept outside the main study. | On the 2025 field the speed error falls from 9.18 to 8.50 km/h. Brake-switch disagreement falls from 5.13% to 4.21% of distance. |
+| Does the built app receive exactly the tested geometry? | [Production module check](../../scripts/verify-pages.mjs) imports each emitted road, setup, reference and season page. | 17 roads, 102 setups, 8 chart tables, 9 layout-specific telemetry pages and 18 single-season fields. The check treats rounded negative zero as zero. |
 
-The managed development preview was checked after completing the 102-case catalog. These are observed UI values; production verification is recorded separately when completed.
+The [calibration notes](../pace/README.md) explain source dates, evidence quality, extrapolation to other roads and differences between the 2023–25 and 2026 fields. Precision in numerical comparisons is much finer than prediction accuracy.
 
-- Brands Hatch, Formula Aero, CW loads **1:18.205**, saving 3.960 s; CCW loads **1:17.917**, saving 3.851 s. Switching to Touring RWD while retaining CCW loads **1:38.106**, saving 4.100 s.
-- Searching `Spa` ranks Circuit de Spa-Francorchamps before the Spain/Jarama match. Spa, Formula Aero, CW loads **2:06.732**, saving 3.097 s.
-- Reversing Spa to CCW loads **2:07.192**, saving 3.194 s. Native keyboard selection of Momentum FWD in CCW loads **3:06.656**, saving 5.037 s, with the selected stock profile displaying 1,080 kg, 105 kW and FWD.
-- Seeking to **0:19.155** displays T3 Raidillon, 266 km/h, 97% friction use and 13° right steering. Map and Chase 3D show the corresponding location; the 3D view visibly climbs the reconstructed uphill section.
-- Driver-view playback advances to **0:20.571** and automatically focuses the T4 detail panel, while speed, steering and friction update to 265 km/h, 4° left and 33%.
-- Spa's Model / sources drawer shows engine `1.4.1`, current reference **129.830 s**, global result **128.873 s**, joint result **126.732 s**, a **3.056 s** retained gain at 0.5 m and **829 evaluations**. The elevation profile is labeled estimated with a displayed 102.1 m range. `All results CSV` and `All setups JSON` links are present.
+## Reproduction
 
-[V8 Spa map, driver view and results in the original screenshot archive](https://github.com/XiaoTianFan/smartrace/tree/5ae2df8999dc8a420cac98a7cdeb17bd0d620090/docs/screenshots).
+Use a full checkout with the root lockfile. The [test list](test-results.txt) records the automated release checks. The lower concurrency below caps the number of simultaneous test files on a shared host.
 
-## Historical browser verification — v7
+```sh
+npm ci
+node --import tsx --test --test-concurrency=2 tests/*.test.ts
+python3 tests/validate-schemas.py
+npm run build
+npm run check:pages
+npm run audit:assets
+```
 
-The following observations and screenshots document the prior v7 preview. They are retained as historical evidence, not as a v8 browser check.
+A complete build uses the offline source files to verify search identities. A deployment omits the Blender and research trees and still validates model version, vehicle, geometry, setup and coverage. The [graphics and audio instructions](../../scripts/review/README.md) cover native tests including the built worker and audio worklet. The [startup and solver measurements](../drive-3d.md#startup-size) report separate byte counts and CPU times.
 
-- Sport / Motorcycle, Formula Aero, CCW loads 1:33.130 with a −3.814 s comparison; reversing direction loads the distinct 1:32.793 setup.
-- The same Sport study loads separate Touring RWD (1:55.308) and Momentum FWD (2:11.991) searched defaults when switching unedited stock cars.
-- Original parameters restores 1:36.944; Apply optimized returns to 1:33.130. Global controls and section controls show their corresponding searched values. Reset direction restores the searched seed after a manual edit.
-- Selecting T8 seeks to its calculated apex and displays its +0.029 s local tradeoff, matching the model report.
-- Map and 3D driver views show the candidate; playing and pausing advances speed, steering, pedals, friction demand, current corner, and telemetry together.
-- The Model / sources drawer displays the historical reference, corrected reference, global result, joint result, validation spacing, retained gain and evaluation count.
-
-[V7 map and search results in the original screenshot archive](https://github.com/XiaoTianFan/smartrace/tree/5ae2df8999dc8a420cac98a7cdeb17bd0d620090/docs/screenshots).
-
-## Interpretation
-
-The catalog contains model estimates on reconstructed track geometry. Validation establishes internal consistency within this model and its stated tolerances; it is not measured GRID telemetry or a proof of the global optimum. The selected 1 m result is reported in the app; 0.5 m runs are an independent resolution check.
+For a published version, `python3 scripts/verify-deployment.py --dist dist` compares the public downloads, compressed lap resources, renderer files and compiled JavaScript against the active domain. The check also verifies that the retired dimension comparison page is unavailable.

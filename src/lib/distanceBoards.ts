@@ -55,7 +55,7 @@ export function buildDistanceBoards(track: TrackDefinition, geometry: OrientedTr
     const offsetM = sign * ((sign === 1 ? road.widthLeftM : road.widthRightM) + 3.5);
     return [{ id: definition.id, cornerId: definition.cornerId, distanceM: definition.distanceM, progress, side, offsetM, road,
       x: road.x + road.normalX * offsetM, y: road.y + road.normalY * offsetM,
-      elevationM: road.elevationM - offsetM * Math.sin(road.bankRad),
+      elevationM: road.elevationM - offsetM * Math.tan(road.bankRad),
       provenance: definition.quality === 'surveyed' ? 'sourced' as const : 'modeled' as const, sourceIds: definition.sourceIds ?? [] }];
   });
 }

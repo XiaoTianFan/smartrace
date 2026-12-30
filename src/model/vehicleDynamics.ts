@@ -1,12 +1,15 @@
 import type { FrictionCircleDemand, FrictionSnapshot, LapSample, VehicleProfile } from './schema';
 
 const G = 9.80665;
-const AIR_DENSITY = 1.225;
+export const AIR_DENSITY = 1.225;
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 
 export interface SegmentGeometry {
   curvature: number; grade: number; bank: number; verticalCurvature: number;
   brakeUtil: number; throttleUtil: number;
+  wingFraction?: number;
+  /** Retain the old finite-step traction root for archived lap benchmarks. */
+  legacyTraction?: boolean;
 }
 
 /** Forces are divided by mass, in m/s²; positive tire force propels the car. */
@@ -15,6 +18,7 @@ export interface ForceState {
   engineAccel: number; propulsion: number; braking: number; maxAccel: number; maxDecel: number;
   frontNormal: number; rearNormal: number; frontLateral: number; rearLateral: number;
   transferRatio: number; usesAxleModel: boolean;
+  effectiveMu: number;
 }
 
 export function hasAxleParameters(car: VehicleProfile): boolean {
@@ -38,19 +42,42 @@ function residualAxleGrip(mu: number, load: number, sideForce: number): number {
   return Math.sqrt(Math.max(0, (mu * Math.max(0, load)) ** 2 - sideForce ** 2));
 }
 
+export function liftPerSpeedSquared(car:VehicleProfile, wingFraction=0) {
+  return .5 * AIR_DENSITY * car.downforceCoefficientAreaM2 *
+    (1-wingFraction*(car.straightDownforceReduction??0)) / car.massKg;
+}
+
+function loadSensitiveMu(car:VehicleProfile, mu:number, aeroLoad:number) {
+  return mu / (1+(car.tireLoadSensitivity??0)*aeroLoad/G);
+}
+function zeroDemandFront(car:VehicleProfile, normal:number, aeroLoad:number, rolling:number, transferRatio:number) {
+  const fraction=car.staticFrontWeightFraction!;
+  return clamp((normal-aeroLoad)*fraction + aeroLoad*(car.frontAeroFraction??fraction) + rolling*transferRatio, 0, normal);
+}
+/** Same pure lateral bound as the full force model, without allocating
+ * work for drive torque, power, drag or the friction snapshot. */
+export function lateralCapacity(car:VehicleProfile, mu:number, normal:number, aeroLoad:number):number {
+  mu=loadSensitiveMu(car,mu,aeroLoad);
+  if (!hasAxleParameters(car)) return mu*normal;
+  const f=car.staticFrontWeightFraction!;
+  const front=zeroDemandFront(car,normal,aeroLoad,normal*car.rollingResistanceCoefficient,car.cgHeightM!/car.wheelbaseM!);
+  return Math.min(mu*front/f,mu*(normal-front)/(1-f));
+}
+
 /** Normal load, rolling resistance, gravity and engine limit drive both
  * pedal traces and the full tyre model. Plotting never needs an axle split. */
 export function roadLoads(v2:number,grade:number,bank:number,curvature:number,
-    verticalCurvature:number,car:VehicleProfile) {
+    verticalCurvature:number,car:VehicleProfile,wingFraction=0) {
   const speed = Math.sqrt(Math.max(0, v2)), cosGrade = Math.cos(grade);
-  const aeroLoad = .5 * AIR_DENSITY * car.downforceCoefficientAreaM2 * v2 / car.massKg;
+  const dragArea=car.dragCoefficientAreaM2*(1-wingFraction*(car.straightDragReduction??0));
+  const aeroLoad = liftPerSpeedSquared(car,wingFraction) * v2;
   const lateralAcceleration = v2 * cosGrade ** 2 * curvature;
   const normal = Math.max(0, G * cosGrade * Math.cos(bank) + lateralAcceleration * Math.sin(bank)
     + aeroLoad + v2 * verticalCurvature);
   const lateral = lateralAcceleration * Math.cos(bank) - G * cosGrade * Math.sin(bank);
   const engineAccel = Math.min(car.maxDriveForceN, car.wheelPowerKw * 1000 / Math.max(speed, 1)) / car.massKg;
   const rolling = car.rollingResistanceCoefficient * normal;
-  const resistance = .5 * AIR_DENSITY * car.dragCoefficientAreaM2 * v2 / car.massKg + rolling;
+  const resistance = .5 * AIR_DENSITY * dragArea * v2 / car.massKg + rolling;
   const gravity = G * Math.sin(grade);
   return {normal, lateral, aeroLoad, rolling, engineAccel, resistance, gravity};
 }
@@ -60,12 +87,14 @@ export function roadLoads(v2:number,grade:number,bank:number,curvature:number,
  * act in the road plane. Therefore front-to-rear transfer is Fx × h / wheelbase, where
  * Fx is net road-contact force, not merely the vehicle's net acceleration.
  * Lateral axle force follows steady yaw equilibrium and the static CG location.
- * There is no tire load sensitivity, left/right transfer, transient pitch or aero pitch moment.
+ * Effective friction falls with aero load. This preserves a concave growth of grip
+ * with downforce without assuming measured tyre curves or left/right load splits.
  */
 export function vehicleForceState(v2: number, point: SegmentGeometry, car: VehicleProfile, mu: number, vertical: boolean,
   mode: 'both' | 'accel' | 'brake' | 'lateral' = 'both'): ForceState {
   const {normal, lateral, aeroLoad, rolling, engineAccel, resistance, gravity} =
-    roadLoads(v2,point.grade,point.bank,point.curvature,vertical ? point.verticalCurvature : 0,car);
+    roadLoads(v2,point.grade,point.bank,point.curvature,vertical ? point.verticalCurvature : 0,car,point.wingFraction);
+  mu = loadSensitiveMu(car,mu,aeroLoad);
   const grip = mu * normal;
   const longitudinal = Math.sqrt(Math.max(0, grip * grip - lateral * lateral));
   let propulsion = 0, braking = 0, lateralLimit = grip;
@@ -75,7 +104,7 @@ export function vehicleForceState(v2: number, point: SegmentGeometry, car: Vehic
     const frontFraction = car.staticFrontWeightFraction!;
     transferRatio = car.cgHeightM! / car.wheelbaseM!;
     // At zero commanded wheel force, rolling resistance shifts a small amount of load forward.
-    frontNormal = clamp((normal - aeroLoad) * frontFraction + aeroLoad * (car.frontAeroFraction ?? frontFraction) + rolling * transferRatio, 0, normal);
+    frontNormal = zeroDemandFront(car,normal,aeroLoad,rolling,transferRatio);
     rearNormal = normal - frontNormal;
     frontLateral = lateral * frontFraction;
     rearLateral = lateral * (1 - frontFraction);
@@ -84,12 +113,25 @@ export function vehicleForceState(v2: number, point: SegmentGeometry, car: Vehic
       // The unloading axle must still carry its steady lateral force, even if it is not driven.
       const unloadLimit = transferRatio > 0 ? Math.max(0, frontNormal - Math.abs(frontLateral) / mu) / transferRatio : Infinity;
       const upper = Math.min(engineAccel * point.throttleUtil, longitudinal * car.driveGripFraction * point.throttleUtil, unloadLimit);
-      propulsion = feasibleForce(upper, force => {
-        const front = residualAxleGrip(mu, frontNormal - transferRatio * force, frontLateral);
-        const rear = residualAxleGrip(mu, rearNormal + transferRatio * force, rearLateral);
-        const driven = car.drivetrain === 'FWD' ? front : car.drivetrain === 'RWD' ? rear : front + rear;
-        return driven * car.driveGripFraction * point.throttleUtil;
-      });
+      const use=car.driveGripFraction*point.throttleUtil;
+      if (car.drivetrain === 'AWD'||point.legacyTraction) {
+        propulsion=feasibleForce(upper,force=>{
+          const front=residualAxleGrip(mu,frontNormal-transferRatio*force,frontLateral);
+          const rear=residualAxleGrip(mu,rearNormal+transferRatio*force,rearLateral);
+          return use*(car.drivetrain==='FWD'?front:car.drivetrain==='RWD'?rear:front+rear);
+        });
+      } else {
+        // One driven axle gives an exact quadratic. Avoid a nested iterative
+        // force solve on every trial speed. Use the stable root on unloading.
+        const front=car.drivetrain==='FWD', load=front?frontNormal:rearNormal;
+        const side=front?frontLateral:rearLateral, h=front?-transferRatio:transferRatio;
+        const gain2=(mu*use)**2;
+        const a=1-gain2*h*h, b=gain2*load*h;
+        const c=Math.max(0,gain2*load*load-(use*side)**2);
+        const d=Math.sqrt(Math.max(0,b*b+a*c));
+        const limit=b<0 ? c/(d-b) : a>0 ? (b+d)/a : Infinity;
+        propulsion=Math.min(upper,limit);
+      }
     }
     if (mode === 'both' || mode === 'brake') {
       const unloadLimit = transferRatio > 0 ? Math.max(0, rearNormal - Math.abs(rearLateral) / mu) / transferRatio : Infinity;
@@ -105,7 +147,7 @@ export function vehicleForceState(v2: number, point: SegmentGeometry, car: Vehic
   }
   return { lateral, grip, lateralLimit, resistance, gravity, engineAccel, propulsion, braking,
     maxAccel: propulsion - resistance - gravity, maxDecel: braking + resistance + gravity,
-    frontNormal, rearNormal, frontLateral, rearLateral, transferRatio, usesAxleModel };
+    frontNormal, rearNormal, frontLateral, rearLateral, transferRatio, usesAxleModel, effectiveMu:mu };
 }
 
 function circleDemand(longitudinal: number, lateral: number, capacity: number): FrictionCircleDemand {
@@ -120,6 +162,7 @@ function circleDemand(longitudinal: number, lateral: number, capacity: number): 
  * tireAccel = net acceleration + drag + rolling resistance + grade gravity.
  */
 export function vehicleFrictionSnapshot(tireAccel: number, state: ForceState, car: VehicleProfile, mu: number): FrictionSnapshot {
+  mu=state.effectiveMu??mu;
   const total = circleDemand(tireAccel, state.lateral, state.grip);
   const tireLateralMps2 = state.lateral, availableGripMps2 = state.grip;
   if (!state.usesAxleModel) return {total, tireLongitudinalMps2:tireAccel, tireLateralMps2, availableGripMps2, model:'aggregate', limitingAxle:'total', utilization:total.utilization};

@@ -1,3 +1,4 @@
+import {verifySpatial} from './verify-spatial';
 import {mkdir,readFile,rename,writeFile} from 'node:fs/promises';
 import {dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -65,6 +66,7 @@ export function validateCompleteCatalog(input:unknown):OptimizationCatalog{
     if(v?.passed!==true||v?.converged!==true||c?.passed!==true)bad('all publication, convergence, and continuous-audit pass flags are required.');
     if(s?.algorithmVersion!==LINE_OPTIMIZER_VERSION)bad('record optimizer version is stale.');
     if(!v||!c||!s){bad('validation/audit/search metadata is missing.');continue;}
+    verifySpatial(r,item.track.lengthM,bad);
     const times=[r.referenceTimeS,r.globalTimeS,r.optimizedTimeS,v.referenceTimeS,v.globalTimeS,v.optimizedTimeS];
     if(!times.every(n=>finite(n)&&n>0))bad('all current-model comparison times must be finite and positive.');
     if(!finite(v.spacingM)||v.spacingM<.5||v.spacingM>1)bad('validation spacing must be between 0.5 m and 1 m.');
@@ -91,7 +93,7 @@ export function validateCompleteCatalog(input:unknown):OptimizationCatalog{
     const counts=[s.evaluations,s.globalEvaluations,s.jointEvaluations,s.fineEvaluations,s.validationEvaluations,s.rejected];
     if(!counts.every(integer)||s.evaluations===0||s.rejected>s.evaluations)bad('evaluation counts must be consistent nonnegative integers.');
     if(s.evaluations!==s.globalEvaluations+s.jointEvaluations+s.fineEvaluations+s.validationEvaluations)bad('evaluation stage totals do not add up.');
-    if(s.globalEvaluations>s.requestedBudgets?.global||s.jointEvaluations>s.requestedBudgets?.joint||s.fineEvaluations>s.requestedBudgets?.fine)bad('stage evaluations exceed the requested budgets.');
+    if(s.globalEvaluations!==s.requestedBudgets?.global||s.jointEvaluations!==s.requestedBudgets?.joint||s.fineEvaluations!==s.requestedBudgets?.fine)bad('stage evaluations must match the requested budgets.');
     if(!finite(s.elapsedMs)||s.elapsedMs<0)bad('search elapsed time must be finite and nonnegative.');
     if(!['scheduled-search-complete','evaluation-budget-reached','no-validated-improvement'].includes(s.stopReason))bad('search stop reason is missing or unknown.');
   }
@@ -128,7 +130,7 @@ export function buildOptimizationSummary(input:unknown){
   return {
     format:'smartrace-optimization-summary',schemaVersion:1,modelVersion:catalog.modelVersion,optimizerVersion:catalog.optimizerVersion,
     catalogGeneratedAt:catalog.generatedAt,sourceCatalog:'src/data/optimized-setups.json',
-    qualification:'Deterministic quasi-static model estimates, not measured racing or GRID telemetry. Improvements compare identical current-model car and track inputs. The bounded search does not establish a globally optimal racing line.',
+    qualification:'Simulated dry qualifying laps with a quasi-static vehicle model. The reference and searched line share the same car, road, direction and solver. The search finds a validated local solution. See the calibration report for separate comparisons with measured qualifying results.',
     coverage:{tracks:tracks.length,stockVehicles:vehicleProfiles.length,directions:directions.length,cases:records.length,validatedCases:records.length},
     grids:{productionSpacingM:1,validationSpacingsM:[...new Set(records.map(r=>r.validation.spacingM))].sort((a,b)=>a-b)},
     overall:aggregate(records),
@@ -145,12 +147,22 @@ export function buildOptimizationSummary(input:unknown){
       minimumRetainedDenseGainS:extremum(records,r=>r.validation.retainedGainS,true),
       auditEvaluations:total(records.map(r=>r.validation.continuous.sampleCount)),
     },
+    spatial:{
+      knots:total(records.map(r=>r.search.spatial!.knots)),
+      collocation:total(records.map(r=>r.search.spatial!.collocation)),
+      warmIterations:total(records.map(r=>r.search.spatial!.warmIterations)),
+      solves:total(records.map(r=>r.search.spatial!.contenders.length)),
+      iterations:total(records.flatMap(r=>r.search.spatial!.contenders.map(p=>p.iterations))),
+      functionEvaluations:total(records.flatMap(r=>r.search.spatial!.contenders.map(p=>p.evaluations))),
+      measuredGuidance:records.filter(r=>r.search.spatial!.guidance.kind==='observed').length,
+      alternatives:records.filter(r=>r.search.spatial!.fastest).length,
+    },
     search:{fullProductionBudgets:OPTIMIZER_DEFAULT_BUDGETS,
       requestedPerCase:[...budgetGroups.entries()].sort(([a],[b])=>alphabetic(a,b)).map(([,value])=>value),
       requestedTotals:{global:total(records.map(r=>r.search.requestedBudgets.global)),joint:total(records.map(r=>r.search.requestedBudgets.joint)),fine:total(records.map(r=>r.search.requestedBudgets.fine))},
       evaluations:{...actual,total:total(Object.values(actual)),rejected:total(records.map(r=>r.search.rejected))},
       summedWorkerElapsedMs:total(records.map(r=>r.search.elapsedMs)),
-      elapsedTimeQualification:'Sum of overlapping per-case worker durations; not end-to-end wall time or measured CPU time.',
+      elapsedTimeQualification:'Per-case durations include offline proposal generation and scoring. Workers run concurrently.',
       stopReasons:Object.fromEntries([...stops.entries()].sort(([a],[b])=>alphabetic(a,b))),
     },
     tracks:tracks.map(t=>({id:t.id,name:t.name,shortName:t.shortName,country:t.country,lengthM:t.lengthM,canonicalDirection:t.canonicalDirection,fingerprint:trackOptimizationFingerprint(t)})),
@@ -161,6 +173,8 @@ export function buildOptimizationSummary(input:unknown){
       return {id:r.id,trackId:r.trackId,vehicleId:r.vehicleId,direction:r.direction,travelDirection,
         referenceTimeS:r.referenceTimeS,globalTimeS:r.globalTimeS,optimizedTimeS:r.optimizedTimeS,savedTimeS:gain(r),gainPercent:gainPercent(r),
         validationTimeS:r.validation.optimizedTimeS,validationSpacingM:r.validation.spacingM,resolutionDifferenceS:r.validation.resolutionDifferenceS,
+        knots:r.search.spatial!.knots,guidance:r.search.spatial!.guidance,source:r.search.spatial!.source,
+        previousTimeS:r.legacyReferenceTimeS,fastestAlternativeS:r.search.spatial!.fastest?.lapTimeS,
         evaluations:r.search.evaluations,rejected:r.search.rejected};
     }),
   };
@@ -176,24 +190,27 @@ const caseName=(id:string)=>{const [trackId,vehicleId,direction]=id.split('/');r
 export function renderSummaryMarkdown(summary:ReturnType<typeof buildOptimizationSummary>):string{
   const s=summary,lines:string[]=[];
   lines.push('# Optimization benchmark summary','',
-    `**${s.coverage.cases}/${s.coverage.cases} validated combinations** across ${s.coverage.tracks} tracks, ${s.coverage.stockVehicles} stock car models and both directions. Model: \`${s.modelVersion}\`; optimizer: \`${s.optimizerVersion}\`.`,
-    '',`Catalog snapshot: ${s.catalogGeneratedAt}. Regenerate with \`npm run summarize:optimized\`; the generator refuses incomplete, stale, failed or reduced-budget catalogs.`,
+    `**${s.coverage.cases}/${s.coverage.cases} validated combinations** across ${s.coverage.tracks} tracks, ${s.coverage.stockVehicles} stock car models and both directions. Runs use \`${s.modelVersion}\` with \`${s.optimizerVersion}\`.`,
+    '',`The catalog was generated on ${s.catalogGeneratedAt}. Run \`npm run summarize:optimized\` to check completeness and regenerate this report.`,
     '','## Model estimates (模型估算)','',s.qualification,
-    '',`Reference, global and final comparisons use the ${s.grids.productionSpacingM} m production grid. Denser validation uses ${s.grids.validationSpacingsM.map(v=>`${v} m`).join(', ')}. Track geometry, elevation and generic vehicle assumptions limit physical accuracy.`,
+    '',`Reference, global and final comparisons use the ${s.grids.productionSpacingM} m production grid. Denser validation uses ${s.grids.validationSpacingsM.map(v=>`${v} m`).join(', ')}. Track geometry, elevation and vehicle calibration limit physical accuracy.`,
     '','## Overall result','',
-    `The final setup improves ${s.overall.improvedCases} cases; ${s.overall.tiedWithinToleranceCases} are tied within ${epsilon} s. Mean saving is **${decimal(s.overall.meanSavedTimeS)} s** per modeled lap; mean relative improvement is **${decimal(s.overall.meanGainPercent,2)}%** and median relative improvement is **${decimal(s.overall.medianGainPercent,2)}%**.`,
-    '',`Across the complete matrix, saved model time totals ${decimal(s.overall.savedTimeSumS)} s: ${decimal(s.overall.globalSavedTimeSumS)} s from global setup selection and ${decimal(s.overall.afterGlobalSavedTimeSumS)} s from the subsequent collective-turn and fine search. The ratio of summed time saved to summed reference time is ${decimal(s.overall.weightedGainPercent,2)}%; the mean percentage above weights every combination equally.`,
+    `The final setup improves ${s.overall.improvedCases} cases and ${s.overall.tiedWithinToleranceCases} are tied within ${epsilon} s. Mean saving is **${decimal(s.overall.meanSavedTimeS)} s** per modeled lap. Mean relative improvement is **${decimal(s.overall.meanGainPercent,2)}%** and median relative improvement is **${decimal(s.overall.medianGainPercent,2)}%**.`,
+    '',`Across the complete matrix, saved model time totals ${decimal(s.overall.savedTimeSumS)} s, including ${decimal(s.overall.globalSavedTimeSumS)} s from global setup selection and ${decimal(s.overall.afterGlobalSavedTimeSumS)} s from the subsequent spatial and fine search. The ratio of summed time saved to summed reference time is ${decimal(s.overall.weightedGainPercent,2)}%. The mean percentage above weights every combination equally.`,
     '','## Per-car statistics','',
     '| Stock car | Cases | Improved | Mean saved (s) | Median saved (s) | Mean gain | Median gain | Gain range | Evaluations |',
     '|---|---:|---:|---:|---:|---:|---:|---:|---:|');
   for(const c of s.perVehicle)lines.push(`| ${escaped(c.name)} | ${c.cases} | ${c.improvedCases} | ${decimal(c.meanSavedTimeS)} | ${decimal(c.medianSavedTimeS)} | ${decimal(c.meanGainPercent,2)}% | ${decimal(c.medianGainPercent,2)}% | ${decimal(c.minimumGainPercent,2)}–${decimal(c.maximumGainPercent,2)}% | ${integerText(c.evaluations)} |`);
   lines.push('','## Search budgets and evaluations','',
+    `The offline solver begins with minimum curvature. It then runs ${integerText(s.spatial.solves)} nonlinear searches on a total of ${integerText(s.spatial.knots)} control points and ${integerText(s.spatial.collocation)} dynamic stations across the catalog. These searches take ${integerText(s.spatial.iterations)} nonlinear iterations and ${integerText(s.spatial.functionEvaluations)} objective evaluations.`,
+    '',`Measured side preferences inform ${s.spatial.measuredGuidance} cases. The other ${s.coverage.cases-s.spatial.measuredGuidance} use predictions from the turn sequence. The catalog retains ${s.spatial.alternatives} separate fastest alternatives. [Calibration report](../pace/README.md).`,
+    '','The following counts include only full laps evaluated in the app physics engine. The joint stage tests the curvature seed and the five nonlinear solutions.','',
     '| Stage | Requested trial budget, summed | Actual evaluations |','|---|---:|---:|');
   for(const stage of stages)lines.push(`| ${stage[0].toUpperCase()+stage.slice(1)} | ${integerText(s.search.requestedTotals[stage])} | ${integerText(s.search.evaluations[stage])} |`);
   lines.push(`| Validation/reference | Outside search budgets | ${integerText(s.search.evaluations.validation)} |`,
     `| **Total** | — | **${integerText(s.search.evaluations.total)}** |`,
-    '',`Requested per-case budget combinations (global / collective-turn / fine): ${s.search.requestedPerCase.map(b=>`${b.global} / ${b.joint} / ${b.fine} for ${b.cases} cases`).join('; ')}. Rejected evaluations: ${integerText(s.search.evaluations.rejected)}.`,
-    '',`Stop reasons: ${Object.entries(s.search.stopReasons).map(([reason,count])=>`\`${reason}\`: ${count}`).join('; ')}. Summed worker duration: ${decimal(s.search.summedWorkerElapsedMs/3600000,3)} h. ${s.search.elapsedTimeQualification}`,
+    '',`Requested budgets for global, spatial and fine search were ${s.search.requestedPerCase.map(b=>`${b.global} / ${b.joint} / ${b.fine} for ${b.cases} cases`).join('; ')}. The solver rejected ${integerText(s.search.evaluations.rejected)} evaluations.`,
+    '',`Searches ended with ${Object.entries(s.search.stopReasons).map(([reason,count])=>`\`${reason}\` for ${count} cases`).join(', ')}. Summed worker duration was ${decimal(s.search.summedWorkerElapsedMs/3600000,3)} h. ${s.search.elapsedTimeQualification}`,
     '','## Validation extrema','',
     `Every case passed the current station diagnostics, resolution gate and independent continuous-trajectory audit. The audit performed ${integerText(s.validation.auditEvaluations)} trajectory evaluations, including repeated endpoints at adjacent segments.`,
     '', '| Metric | Worst value | Case |','|---|---:|---|');
@@ -210,7 +227,7 @@ export function renderSummaryMarkdown(summary:ReturnType<typeof buildOptimizatio
   ];
   for(const [label,value] of extrema)lines.push(`| ${label} | ${compactNumber(value.value)} | ${escaped(caseName(value.caseId))} |`);
   lines.push('','## Complete combination matrix','',
-    'Each row is one track × stock car × direction result. CW/CCW describes physical travel; forward/reverse is relative to the registered layout. Lap times use minutes:seconds.milliseconds; savings are seconds. “Final” includes the collective-turn and fine search.',
+    'Each row is one track × stock car × direction result. CW/CCW describes physical travel. Forward and reverse refer to the registered layout. Lap times include minutes, seconds and milliseconds. Savings are in seconds. “Final” includes the spatial and fine search.',
     '', '| Track | Stock car | Direction | Default | Global | Final | Saved (s) | Gain | Validated lap | Evaluations |',
     '|---|---|---|---:|---:|---:|---:|---:|---:|---:|');
   for(const c of s.cases)lines.push(`| ${escaped(trackById.get(c.trackId)!.shortName)} | ${escaped(vehicleById.get(c.vehicleId)!.name)} | ${c.direction} · ${c.travelDirection==='clockwise'?'CW':'CCW'} | ${lapTime(c.referenceTimeS)} | ${lapTime(c.globalTimeS)} | ${lapTime(c.optimizedTimeS)} | ${decimal(c.savedTimeS)} | ${decimal(c.gainPercent,2)}% | ${lapTime(c.validationTimeS)} | ${integerText(c.evaluations)} |`);

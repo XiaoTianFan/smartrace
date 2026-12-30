@@ -1,4 +1,3 @@
-import {ovalLift} from '../lib/ovalBank';
 import * as T from 'three';
 import type {LapResult,LapFrame,VehicleProfile} from '../model';
 import {suspension} from './suspension';
@@ -71,7 +70,7 @@ export function createGhost(car:CarModel){
     update(lap:LapResult,f:LapFrame,enabled:boolean,camera?:T.PerspectiveCamera,
       surface?:RoadHeight,vehicle?:VehicleProfile,motion=true){
       if(!enabled){group.visible=false;return}
-      const d2=group.position.set(f.x,f.elevationM+ovalLift(lap.trackId,f,lap.direction),-f.y).distanceToSquared(car.group.position);
+      const d2=group.position.set(f.x,f.elevationM,-f.y).distanceToSquared(car.group.position);
       group.visible=d2>5.76&&d2<22500;
       if(!group.visible)return;
       const pose=poseAtFrame(lap,f);

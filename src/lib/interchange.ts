@@ -4,13 +4,6 @@
 const prefix = (edition:'race'|'play') => 'smart'+edition;
 const current=prefix('race'), previous=prefix('play');
 
-/** Solver v1 originally included the elevation file type in its input digest.
- * Preserve those exact bytes for the 102 precomputed laps. This
- * belongs only in cache comparison, never in an exported profile. */
-export function v1ElevationCacheTag(format:string){
-  return format===current+'-elevation' ? previous+'-elevation' : format;
-}
-
 export function readPreference(key:string):string|null{
   try{
     const value=localStorage.getItem(key);

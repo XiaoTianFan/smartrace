@@ -1,14 +1,22 @@
 import catalogData from '../data/optimized-setups.json';
+import previousSetups from '../data/previous-setups.json';
+import {setupFingerprint} from '../model/optimizationCatalog';
 import {applyVehicleConfiguration,defaultLineSetup,parameterRanges} from '../model';
 import type {CircuitStudySession,LineParameters,LineSetup,TrackDefinition,TravelDirection,VehicleConfiguration,VehicleProfile} from '../model';
 import {OPTIMIZATION_CATALOG_FORMAT,OPTIMIZATION_MODEL_VERSION,trackOptimizationFingerprint,vehicleOptimizationFingerprint,type OptimizationCatalog,type OptimizationCatalogRecord} from '../model/optimizationCatalog';
 
 const directions:TravelDirection[]=['forward','reverse'];
 const keys=Object.keys(parameterRanges) as (keyof LineParameters)[];
-const catalog=catalogData as unknown as OptimizationCatalog;
+const catalog=catalogData as unknown as import('./splineWire').RoutedCatalog;
+
+/** A development checkout or authoring run already contains every record. */
+export function prepareOptimizedTrack(trackId:string,retry=false) {
+  return catalog.prepare?.(trackId,retry);
+}
 
 /** Compiled seeds apply only to the exact physical problem on which they were verified. */
 export function optimizationRecordFor(track:TrackDefinition,vehicle:VehicleProfile,direction:TravelDirection,source:OptimizationCatalog=catalog):OptimizationCatalogRecord|undefined {
+  if(source===catalog&&catalog.ready&&!catalog.ready(track.id))throw new Error('Load racing lines before starting '+track.id);
   if(source.format!==OPTIMIZATION_CATALOG_FORMAT||source.schemaVersion!==1||source.modelVersion!==OPTIMIZATION_MODEL_VERSION)return undefined;
   const trackFingerprint=trackOptimizationFingerprint(track),vehicleFingerprint=vehicleOptimizationFingerprint(vehicle);
   return source.records.find(record=>record.trackId===track.id&&record.vehicleId===vehicle.id&&record.direction===direction&&record.setup.direction===direction&&record.validation.passed&&record.validation.continuous?.passed&&record.trackFingerprint===trackFingerprint&&record.vehicleFingerprint===vehicleFingerprint);
@@ -21,6 +29,7 @@ export function optimizedSetupFor(track:TrackDefinition,vehicle:VehicleProfile,d
 /** Ignore explicit zero offsets and the omitted default grip multiplier, but preserve real edits. */
 export function lineSetupsMatch(a:LineSetup,b:LineSetup):boolean {
   if(a.direction!==b.direction||Math.abs((a.gripScale??1)-(b.gripScale??1))>1e-10)return false;
+  if(a.spline?.knots!==b.spline?.knots||a.spline?.direction!==b.spline?.direction||a.spline?.trackId!==b.spline?.trackId)return false;
   if(keys.some(key=>Math.abs(a.global[key]-b.global[key])>1e-10))return false;
   return [...new Set([...Object.keys(a.corners),...Object.keys(b.corners)])].every(id=>
     keys.every(key=>Math.abs((a.corners[id]?.[key]??0)-(b.corners[id]?.[key]??0))<1e-10));
@@ -66,14 +75,18 @@ export function resetStudyBaseline(session:CircuitStudySession,track:TrackDefini
   }}};
 }
 
-/** Automatic upgrade is limited to unedited generic candidates. Shared/imported studies bypass this. */
+/** On an engine upgrade, replace an untouched local v1 candidate.
+ * Shared/imported studies and edited candidates retain their line. */
 export function migrateUntouchedCandidates(session:CircuitStudySession,track:TrackDefinition,profile:VehicleProfile,source:OptimizationCatalog=catalog):CircuitStudySession {
   const vehicle=configuredStudyVehicle(profile,session.vehicleConfiguration);
   let changed=false;
   const setupsByDirection={...session.setupsByDirection};
   for(const direction of directions){
     const pair=setupsByDirection[direction],record=optimizationRecordFor(track,vehicle,direction,source);
-    if(record&&lineSetupsMatch(pair.candidate,defaultLineSetup(direction))&&!lineSetupsMatch(pair.candidate,record.setup)){
+    const old=(previousSetups as Record<string,string>)[track.id+'/'+profile.id+'/'+direction];
+    const untouched=lineSetupsMatch(pair.candidate,defaultLineSetup(direction))||
+      (!!old && !pair.candidate.spline && setupFingerprint(pair.candidate)===old);
+    if(record&&untouched&&!lineSetupsMatch(pair.candidate,record.setup)){
       setupsByDirection[direction]={...pair,candidate:structuredClone(record.setup)};changed=true;
     }
   }
@@ -87,7 +100,7 @@ export function switchStudyVehicle(session:CircuitStudySession,track:TrackDefini
   const previousVehicle=configuredStudyVehicle(previousProfile,session.vehicleConfiguration),nextVehicle=configuredStudyVehicle(nextProfile,configuration);
   const setupsByDirection={...session.setupsByDirection};
   for(const direction of directions){
-    const pair=setupsByDirection[direction],oldRecord=optimizationRecordFor(track,previousVehicle,direction,source),nextRecord=optimizationRecordFor(track,nextVehicle,direction,source);
+    const pair=setupsByDirection[direction],oldRecord=optimizationRecordFor(track,previousVehicle,direction,source)??optimizationRecordFor(track,previousProfile,direction,source),nextRecord=optimizationRecordFor(track,nextVehicle,direction,source);
     const base=structuredClone(nextRecord?.setup??defaultLineSetup(direction));
     let candidate=pair.candidate;
     if(nextRecord&&(lineSetupsMatch(pair.candidate,defaultLineSetup(direction))||(oldRecord&&lineSetupsMatch(pair.candidate,oldRecord.setup)))){

@@ -42,6 +42,16 @@ export function buildTimingSectors(track: TrackDefinition, lap: LapResult): Timi
   return sectors.map((sector, index) => ({ ...sector, travelIndex: index + 1 }));
 }
 
+/** Some meetings time the same physical layout at different places.
+ * Gates are in travel order, starting at that event's finish line. */
+export function eventSectors(event:{gates:Partial<Record<'finish'|'int1'|'int2'|'int3',number>>},lap:LapResult,length:number){
+  const {finish,int1,int2,int3}=event.gates;
+  const progress=[finish,int1,int2,int3].filter((m):m is number=>m!==undefined).map(m=>m/length);
+  const t=progress.map(u=>sampleLapAtProgress(lap,u).timeS);
+  return t.map((start,i)=>({id:'S'+(i+1),startProgress:progress[i],endProgress:progress[(i+1)%t.length],
+    timeS:(t[(i+1)%t.length]-start+lap.lapTimeS)%lap.lapTimeS}));
+}
+
 export function timingSectorAtProgress(sectors: readonly TimingSector[], progress: number): TimingSector | undefined {
   let current: TimingSector | undefined, nearest = Infinity;
   for (const sector of sectors) {

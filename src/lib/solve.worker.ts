@@ -1,4 +1,5 @@
-import {retainVehicleFit,simulateLap} from '../model/engine';
+import {solveStudy} from './solveStudy';
+import {retainVehicleFit} from '../model/engine';
 import type {SegmentGeometry} from '../model/vehicleDynamics';
 import type {TrackDefinition,VehicleLineFit,VehicleProfile} from '../model/schema';
 import {packReplay} from './packReplay';
@@ -26,15 +27,15 @@ self.onmessage=({data}:MessageEvent<SolveRequest>)=>{
   // A cold grip search can take more than 30 seconds under contention.
   // Only report completed work. Fast edits still transfer just one packet.
   let last=performance.now();
-  const lap=simulateLap(track,vehicle,record.setup,{},values=>{segments=values},completed=>{
+  const lap=solveStudy(track,vehicle,record.setup,values=>{segments=values},completed=>{
     const now=performance.now();
     if(now-last<4000)return;
     last=now;
     self.postMessage({completed} satisfies SolveProgress);
   });
-  // Preserve all diagnostics for an unconverged simulation, which cannot
-  // use the stricter on-disk publication format.
-  if(!lap.diagnostics.converged){self.postMessage({lap});return}
+  // The binary transport requires the ordinary 1 m grid. Preserve both
+  // dense recoveries and unresolved diagnostics as structured results.
+  if(!lap.diagnostics.converged||lap.samples.length!==Math.ceil(track.lengthM)){self.postMessage({lap});return}
   const {buffer}=packReplay(lap,segments,track,record);
   self.postMessage(buffer,{transfer:[buffer]});
 };

@@ -3,7 +3,7 @@
   "name": "Sepang International Circuit — Grand Prix Circuit",
   "shortName": "Sepang International Circuit",
   "country": "Malaysia",
-  "description": "Full15-turn Malaysian Grand Prix layout, including both long straights. Plan-view topology matches the GRID-era course; later surface and camber revisions are not reproduced.",
+  "description": "Malaysian Grand Prix layout with two long straights and 15 turns. The final hairpin uses an estimated profile for the 2016 redesign.",
   "canonicalDirection": "cw",
   "lengthM": 5543,
   "widthM": 16,
@@ -677,6 +677,17 @@
       "notes": "Full15-turn5543m circuit, control-line and direction arrow. Intermediate timing locations2465m and4020m are series-specific; not automatically F1 timing sectors."
     },
     {
+      "id": "sepang-2016-design",
+      "title": "Jarno Zaffelli on the Sepang redesign, Crash.net",
+      "url": "https://www.crash.net/motogp/feature/230271/1/zaffelli-explains-new-turn-15-at-sepang",
+      "accessed": "2026-12-30",
+      "supports": [
+        "width",
+        "banking"
+      ],
+      "notes": "The designer describes the two revised limits and the raised inner kerb. The local slopes are estimates."
+    },
+    {
       "id": "sepang-operator",
       "title": "Sepang International Circuit: Architecture",
       "url": "https://www.sepangcircuit.com/architecture",
@@ -731,10 +742,9 @@
   },
   "modelNotes": [
     "Geographic centerline is a third-party trace; plan-view geometry checked against primary official maps.",
-    "Constant road width is an estimated modeling simplification within official published limits; local widening, kerbs, crossfall, banking and surface changes are not surveyed.",
     "Official F1 lap distance is used as the model target; raw source polyline length differs slightly.",
     "GRID Autosport geometry is not extracted from the game. This represents the corresponding real-world Grand Prix layout.",
-    "2016resurfacing changed some corner crossfall, includingT15. No width or bank-angle survey is imported; this is not a calibrated2014GRIDsurface reproduction."
+    "The 2016 redesign moved the outer limits at T1 and T15. The model uses 16 m between limits. T15 has an estimated adverse slope, steepest near the inside. The exact cross section is unknown."
   ],
   "elevationResearch": {
     "status": "official-illustrated-profile-available",

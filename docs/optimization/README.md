@@ -1,68 +1,54 @@
-# Track and car setup search
+# How SmartRace searches a full lap
 
-SmartRace generates a separate starting line setup for every registered **track × default vehicle × travel direction**. Its objective is the integrated time of a complete periodic lap. Every turn proposal is evaluated with all other corners, their connections, braking propagation, and the closing start/finish segment present.
+[Open the results](benchmark-summary.md) · [Every lap in CSV](results.csv) · [Research and inputs](../pace/README.md) · [Verification](verification.md)
 
-## Run and reuse
+SmartRace computes a separate racing line for every layout, car and direction. The same vehicle that scores the line in the editor makes the final decision offline. Only an editable path and its validation record are necessary to reproduce a stock lap. The web app can start even faster with the matching [baked replay](../../scripts/bake-replays.ts).
+
+## What the search optimizes
+
+The search minimizes lap time with small costs for abrupt steering, force changes and unlikely road placement. A line that improves the first half of a chicane can lose more than it gains on the exit. The score always includes the rest of the lap and the transition across the timing line.
+
+1. **Establish the reference**. Solve the neutral line at approximately 1 m and 0.5 m. Test eight global parameter combinations, including the earlier release's global parameters where available. Each uses the current car, road and solver. The result from commit `e31305b` is a separate historical measurement.
+2. **Find a smooth starting curve**. Five sequential sparse quadratic fits minimize bending inside a corridor using [OSQP](https://osqp.org/). The control polygon has a signed lateral variable approximately every 5.65 m. The permitted centre offsets account for vehicle half-width and a 0.325 m design allowance.
+3. **Optimize the entire lap**. [solve.py](../../tools/pace/solve.py) uses CasADi and IPOPT. It evaluates a periodic Cartesian quintic spline at twice the number of controls and solves for the path, kinetic energy, acceleration and brake allocation together. Forces share front and rear grip. The problem accounts for grade, banking, aero, tyre load sensitivity, engine power and longitudinal load transfer. A steering-rate bound and bounds on changes in longitudinal tyre demand apply during this stage. The final engine reconstructs all speeds independently.
+4. **Try five driving styles**. Three candidates have no preference for a side of the road and use smoothness weights 1, 0.35 and 2.8. Two more have the nominal smoothness weight and either 20% or 100% of the available position penalty. Observed edge and side cues use thresholds of 76% and 30% of the available lateral travel. Transferred edge and side cues use 72% and 42%. Middle cues allow the inner 34% on either side. Areas without a consensus have no side penalty. See [how the observations transfer](../pace/README.md#learning-where-to-place-the-car).
+5. **Re-solve every proposal**. [pace-search.ts](../../scripts/pace-search.ts) encodes the controls at 0.01 mm precision, intersects the curve with the simulator's road sections and scores all six initial paths in the app engine. It adds 48 full-lap tests of blends, smooth local substitutions and two-sided changes beginning with the slowest turns. The score includes steering and acceleration smoothness. For Formula, unusually early or late brake release and throttle recovery incur a small additional cost. The combined driving-style cost, excluding the separate side penalty, is capped at 0.1% of lap time.
+6. **Choose and validate**. The preferred result must fall within 0.5% of the quickest feasible 1 m contender for Formula on a directly observed layout, or 0.2% elsewhere. The default must also beat or match the neutral and global lines at both resolutions. The solver reruns leading candidates, in score order, until one survives every check. Across all three cars and both directions, it retains the quickest independently validated alternative if it saves at least 5 ms on both grids. **Try fastest line** puts it in the candidate slot and leaves the default baseline intact.
+7. **Check alternative radii**. A [separate study](../pace/README.md#alternative-corner-shapes) explores rounder arcs. It also combines partial radius changes and repeats the comparison at 1 m, 0.5 m and 0.25 m. This postprocessing adds seven new time-only alternatives and improves one of the original 50. Search JSON preserves the original run. When **Download radius trial** is present, it contains the additional controls, times, clearances and steering check. The live editor rechecks the stock setup identity before offering the new trial.
+
+For speed, [engine.ts](../../src/model/engine.ts) uses a periodic forward/backward energy solve and a finite brake application ramp. A further pass limits pedal release and throttle rise and allows the driver to lift before braking. The speed solver checks the resulting force envelope again. The power, friction and brake ceilings are fixed for each car. The initial effort caps permit the full available wheel force. The solver computes actual throttle, braking, grip and speed throughout each lap. No target sector time or professional speed curve is an input to these force calculations. The solver can find local optima. The result depends on the assumed road and tyres.
+
+## Checks before publication
+
+The production engine evaluates the saved trajectory at roughly 1 m, then again at 0.5 m. The time difference must stay within the larger of 0.3 s or 0.5% of the production time. The [audit](../../src/model/optimizationValidation.ts) independently evaluates both endpoints and three interior positions on every segment. It checks clearance, forward progress, curvature bounds, combined grip and force residuals. This is a sampled audit of a continuous curve.
+
+At both resolutions a selected spatial line must leave at least 0.25 m after subtracting half the vehicle width at each road section. The dense force solve allows up to 1.0005 combined grip use and 0.0001 m/s² constraint residual. The quarter-segment check allows up to 1.002 and 0.01 m/s². A [separate footprint check](../pace/footprint.csv) projects the car's axle rows and overhangs onto neighbouring road sections. Its rectangle can approach the asphalt edge more closely than the centre-section allowance.
+
+[Individual reports](cases) include the parameters, histories, evaluation counts, candidate scores and both validation times. Nonlinear iterations and elapsed worker time are recorded separately from full simulator evaluations. The CSV's saved time uses the current neutral reference. Compare with the prior model using [the before and after measurements](../pace/laps.csv).
+
+## Authoring and deployment
+
+Use Node 22 or newer and Python 3.12 with the pinned dependencies. The checked-in priors and directional maps are sufficient to run the search without historical-data requests.
 
 ```sh
-npm run optimize:tracks -- --jobs 4
-npm run optimize:tracks -- --track indy-sport-historic --vehicle aeroFormula --direction forward
-npm run check:optimized
+npm ci
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r tools/pace/requirements.txt
+npm run optimize:tracks -- --jobs 3
 npm run summarize:optimized
+npm run bake:replays
+npm run check:optimized
+npm test
+npm run build
 ```
 
-Adding a track to the `src/data/index.ts` registry or a default vehicle to `src/model/vehicles.ts` adds its combinations to the search registry. Researched GP imports are generated in `src/data/tracks-grandprix.json`; the original Indianapolis references remain in `src/data/tracks.json`. The `prebuild` hook runs the pipeline, searches only missing or stale cases, and leaves valid existing records untouched. Thus a new track receives one offline calibration job before publication; a visitor does not wait for a search in the browser.
+To replace only one case, use `npm run optimize:tracks -- --track yas-marina-gp --vehicle aeroFormula --direction forward --force`. A layout edit can invalidate both directions and every car. Regenerate the [research inputs](../pace/README.md#reproduction) when adding or changing a road. If the forward Formula path changes, rebuild the rubber groove and the matching [circuit assets](../../tools/README.md).
 
-Records are invalidated by model/optimizer version, exact physical track and vehicle fingerprints, or a request for a larger search budget. Concurrent workers share a parent-owned atomic checkpoint queue. A local parent lock prevents separate calibration jobs from racing on the catalog; interrupted jobs resume from completed cases. A stale lock is removed only when its recorded process no longer exists.
+The orchestrator owns one job lock. Each completed case goes into a resumable checkpoint at `qa/pace/checkpoint.json`. It publishes a replacement catalog only after the complete registry passes validation. Python can reuse proposals with identical solver code, priors, guidance, road and car. The authoring command checks the search code and guide identity as well as vehicle and layout fingerprints. Bump the physics and catalog model version together for a dynamics change. `--ready` filters to existing proposal files. `--quick` exercises the parameter-only development search and cannot publish a production catalog.
 
-`--force` reruns the selected combinations. `--global-budget`, `--joint-budget`, and `--fine-budget` set evaluation budgets. `--jobs` supports one to eight workers; elevated cases are scheduled first to expose import/force issues early. `--quick` writes development results only and cannot replace the production catalog. `--check` checks coverage without searching.
+Vercel checks coverage and builds the static app. The production app downloads the selected layout’s road geometry, elevation and six verified records in one request. The [build check](../../scripts/verify-pages.mjs) matches each downloaded circuit to its source coordinates and records. Position charts and telemetry follow only on request. The [downloadable JSON](../../public/optimization/results.json), [CSV](../../public/optimization/results.csv), [summary](../../public/optimization/summary.json) and the in-app catalog ship together. The build never runs a nonlinear search. An unverified custom vehicle or elevation cannot acquire a stock optimization label.
 
-## Search procedure
+## Research background
 
-The four geometric controls are apex shift, entry width, exit width, and inside bias. Values remain on the existing one-percentage-point UI grid. The car's physical values, tyre friction, road, clearance margin, and grip multiplier are fixed.
-
-Braking and throttle effort caps are held at 100%. In this model they are available-force ceilings, not prescribed pedal traces; lowering them only shrinks the feasible speed envelope. Braking points and actual pedal demand are recomputed for every candidate path by the periodic forward/backward speed solve. No thermal, fuel, or tyre-wear objective creates a benefit from intentionally reducing an available actuator ceiling.
-
-1. **Reference.** Evaluate the original static settings at 1 m and 0.5 m with the corrected trajectory-based model. Evaluate the preceding filtered-curvature model separately as a legacy comparator. Only the original Indianapolis cases were historical app benchmarks; new circuits were not previously published under that model.
-2. **Global search.** Explore bounded Halton points and deliberate geometric seeds, then refine several promising starts with pattern search. The production budget is 160 new global evaluations. All corners initially share the candidate's four global values.
-3. **Joint turn refinement.** Optimize the complete vector of local corner adjustments. Coordinate passes change each corner while scoring the full lap; neighboring exit/entry and paired-apex blocks explore combinations that individual corner changes can miss. The production budget is 600 new joint evaluations. A slower individual section can be accepted if the whole lap is faster.
-4. **Production-grid refinement.** Re-evaluate a diverse competitive shortlist at the app's 1 m grid. Use up to 48 further fine-grid evaluations on influential local coordinates and global block moves. The coarse grid is a search surrogate, never the reported production time.
-5. **Validation and acceptance.** Rank production candidates by full-lap time and verify them at 0.5 m. Require improvement to survive against both original and global incumbents. If the fastest candidate fails, try other competitive candidates before falling back. Preserve an incumbent if no validated gain is found.
-
-Each record includes resolved budgets, evaluations by stage, rejections, stop reason, raw stage times, validation metrics, and the complete final parameter setup. The default job has an explicit evaluation budget; it reports the best validated result found, not a proof of a global mathematical minimum. The fixed physical model and bounded editable line family determine the scope of that result.
-
-## Feasibility and numerical checks
-
-Every trial requires convergence, finite positive speeds/times, force constraints, axle-friction limits, and road clearance. Production/fine candidates additionally reconstruct the continuous racing and road curves and audit five positions per segment. This checks actual curvature and speed, body-width clearance, forward progression, and instantaneous axle-force demand.
-
-The independent audit tolerates at most 2 mm numerical clearance error, 0.2% axle-use error, and 0.01 m/s² force-limit error. Curvature extrema are calculated within each cubic segment and checked for leakage. Final 1 m versus 0.5 m times must agree within the greater of 0.3 s and 0.5% of lap time, with gains retained at both resolutions. Actual discrepancies are published in every record.
-
-Model 1.4.0 corrects a discrepancy found while preparing the search: the preceding model used 16 m filtered curvature despite displaying a sharper spline. It also replaces hard-clamp curvature artifacts with a C2 corridor transition and enforces force constraints at both endpoint speeds. The physical car and road inputs are unchanged. See [trajectory-physics-v7.md](../trajectory-physics-v7.md) for the measured discrepancy and correction. Comparisons between search stages always use the same corrected model; the 95.080578-second historical Sport Formula time is retained separately.
-
-Model 1.4.1 adds continuous tangent-grade extrema and conservative normal/lateral/gravity/rolling-force bounds. Imported elevation exposed a small difference between average-grade constraints and instantaneous axle demand. The fix preserves average-grade gravitational work, unchanged audit tolerances, and exact flat-track behavior. See [trajectory-physics-v8.md](../trajectory-physics-v8.md). The expanded catalog is recalibrated under this version for all 17 layouts × three cars × two directions.
-
-## Runtime behavior and portability
-
-The app uses the validated search result for the exact car configuration, physical track data and direction as its canonical comparison baseline. Fresh studies initialize independent baseline and candidate copies of that result in both directions. Local-session restoration, shared links, named presets and JSON imports refresh eligible baselines from the current catalog while retaining candidate experiments. This runs on every restore, independently of the earlier one-time migration for untouched generic candidates, so new and existing users receive the same searched reference.
-
-**Reset baseline** restores only the active direction's canonical searched result; **Set as baseline** provides an explicit comparison override until reset or study restoration. **Reset direction** restores the complete candidate seed. **Reset section** restores its saved corner adjustment while retaining deliberate global changes. The Model / Sources drawer continues to expose the historical reference, original static reference, global and joint times, **Apply optimized**, **Original parameters**, and **Search JSON**. The main lap delta therefore starts at zero for a new untouched optimized study, while the search report preserves the measured improvement over original parameters.
-
-Custom vehicle physics or registered elevation changes require an exact matching search. Without one, restoring an existing custom study retains its comparison; a fresh study, explicit reset or switch to an unsearched configuration uses the generic line reference. Renaming a physically unchanged stock configuration does not invalidate its search. A stock result is never labeled validated for different physical inputs.
-
-Normal study JSON exports carry the line and vehicle values needed to reproduce candidate experiments. On import, matching catalog results become the comparison baselines again. The [v9 baseline policy](../baseline-policy-v9.md) documents this distinction and the pure integration helpers in `src/lib/optimizedDefaults.ts`; it does not change historical search reports, numerical results or the v1 study format.
-
-## Deliverables and source code
-
-- `results.csv` and `results.json` contain the complete case matrix.
-- `cases/*.json` contain each case's resolved settings, accepted progress history, stage summaries, and validation details.
-- `src/data/optimized-setups.json` is the runtime catalog; `public/optimization/results.json` and `results.csv` are downloadable copies.
-- `public/schema/optimized-setups.v1.schema.json` specifies the portable catalog contract.
-- `src/model/optimizer.ts` contains the deterministic search; `scripts/optimize-tracks.ts` owns registry discovery, workers, resumable checkpoints, and reports.
-- `src/model/optimizationValidation.ts` contains the independent continuous-trajectory audit.
-- `scripts/summarize-optimization.ts` checks complete, current, validated coverage before regenerating `benchmark-summary.md` and `public/optimization/summary.json`. It never changes the optimization results.
-
-## Research basis
-
-[Kapania, Subosits and Gerdes, Stanford Dynamic Design Lab](https://ddl.stanford.edu/publications/conference-proceeding/sequential-two-step-algorithm-fast-generation-vehicle-racing) describe the coupling of path selection and forward/backward speed optimization. [TUM's minimum-time trajectory implementation](https://github.com/TUMFTM/global_racetrajectory_optimization/blob/master/opt_mintime_traj/Readme.md) treats lap time, vehicle dynamics and track constraints together; a minimum-curvature path is not generally identical to a minimum-time path. [GERAD's NOMAD documentation](https://github.com/bbopt/nomad/blob/master/doc/user_guide/source/Introduction.rst) motivates bounded derivative-free search for simulation objectives with nonsmooth constraints.
-
-SmartRace's implementation is an original bounded pattern/block search using its existing model. It does not import NOMAD or TUM's solver and does not claim their specific convergence guarantees.
+[Kapania, Subosits and Gerdes](https://arxiv.org/abs/1902.00606) describe iterating between a path and a velocity profile. [TUM's global racing trajectory project](https://github.com/TUMFTM/global_racetrajectory_optimization) demonstrates minimum curvature and minimum-time search. SmartRace implements its own periodic model, empirical driver costs and independent replay checks. Timing or course accuracy from those studies does not transfer to these reconstructed roads.

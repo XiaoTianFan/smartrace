@@ -1,7 +1,7 @@
 import { readPreference } from '../lib/interchange';
 import { useI18n } from '../i18n';
 import { createContext, memo, useContext, useState } from 'react';
-import { effectiveParameters, type LapComparison, type LapFrame, type LapResult, type LineParameters, type LineSetup, type VehicleProfile } from '../model';
+import { effectiveParameters, parameterRanges, straightAfter, type LapComparison, type LapFrame, type LapResult, type LineParameters, type LineSetup, type VehicleProfile } from '../model';
 import { deltaClass, formatDelta } from './Icons';
 import {FrictionCircle} from './FrictionCircle';
 
@@ -17,7 +17,21 @@ const controls: { key: ParameterKey; label: string; min: number; max: number; st
   { key: 'throttleUtilization', label: 'Throttle commitment', min: .55, max: 1, step: .01, format: n => `${Math.round(n * 100)}%`, hint: 'Fraction of available propulsion force used.' },
 ];
 
+const timing:typeof controls=[
+  {key:'turnInShift',label:'Turn-in shift',...parameterRanges.turnInShift,format:signed,hint:'Positive moves turn-in later along the lap.'},
+  {key:'apexWidth',label:'Apex width',...parameterRanges.apexWidth,format:n=>Math.round(100*n)+'%',hint:'Increase to aim closer to the inside edge.'},
+  {key:'exitShift',label:'Exit shift',...parameterRanges.exitShift,format:signed,hint:'Positive moves the exit target farther down the road.'},
+  {key:'straightBias',label:'Straight bias',...parameterRanges.straightBias,format:signed,hint:'Positive moves left on the next straight. Negative moves right.'},
+];
+const pedals:typeof controls=[
+  {key:'liftDistanceM',label:'Lift early',...parameterRanges.liftDistanceM,format:n=>Math.round(n)+' m',hint:'Lift this far before a sustained brake application. The braking point may move as speed changes.'},
+  {key:'brakeReleaseS',label:'Brake release',...parameterRanges.brakeReleaseS,format:n=>n.toFixed(2)+' s',hint:'Time allowed to ease from full brake pressure to zero. Longer releases start earlier.'},
+  {key:'throttleRiseS',label:'Throttle pickup',...parameterRanges.throttleRiseS,format:n=>n.toFixed(2)+' s',hint:'Time allowed to open the throttle from zero to full. Available grip may delay full power.'},
+];
+function signed(n:number){return (n>0?'+':'')+Math.round(100*n)+'%';}
+
 interface Props {
+  trackLengthM:number;
   comparison: LapComparison; frame:LapFrame; selectedId: string; setup: LineSetup; vehicle: VehicleProfile; guide?: TurnGuide;
   onParameter: (key: ParameterKey, value: number, scope: ParameterScope) => void;
   onReset: (scope: ParameterScope) => void; onSetBaseline: () => void; onResetBaseline: () => void;
@@ -32,7 +46,7 @@ function LiveFriction({lap}:{lap:LapResult}){
 export function TurnInspector({frame,...controls}:Props){
   return <Cursor.Provider value={frame}><TurnControls {...controls}/></Cursor.Provider>;
 }
-const TurnControls=memo(function TurnControls({ comparison, selectedId, setup, vehicle, guide, onParameter, onReset, onSetBaseline, onResetBaseline }: Omit<Props,'frame'>) {
+const TurnControls=memo(function TurnControls({ comparison, selectedId, setup, vehicle, guide, onParameter, onReset, onSetBaseline, onResetBaseline,trackLengthM }: Omit<Props,'frame'>) {
   const {t} = useI18n();
   const [scope, setScope] = useState<ParameterScope>('section');
   const [mode,setMode]=useState<'detail'|'friction'>(()=>{try{return readPreference('smartrace.inspector.v1')==='friction'?'friction':'detail';}catch{return 'detail';}});
@@ -41,6 +55,18 @@ const TurnControls=memo(function TurnControls({ comparison, selectedId, setup, v
   const section = comparison.candidate.sections.find(item => item.physicalCornerId === selectedId);
   const delta = comparison.sections.find(item => item.id === section?.id)?.deltaTimeS ?? 0;
   const values = scope === 'global' ? setup.global : effectiveParameters(setup, selectedId);
+  const straight=scope==='global' || !!straightAfter(comparison.candidate.corners,corner?.directionIndex===undefined?-1:corner.directionIndex-1,trackLengthM);
+  const slider=(control:typeof controls[number])=>{
+    const disabled=control.key==='straightBias'&&!straight;
+    const hint=t(disabled?'The next turn shares this exit. Choose a section with a longer straight.':control.hint);
+    return <label key={control.key} className="parameter-row" title={hint}>
+      <span>{t(control.label)}</span>
+      <input type="range" min={control.min} max={control.max} step={control.step} disabled={disabled}
+        value={values[control.key]} onChange={e=>onParameter(control.key,Number(e.target.value),scope)}
+        aria-description={hint} aria-label={t("{scope} {parameter}",{scope:t(scope),parameter:t(control.label)})} />
+      <output>{disabled?'—':control.format(values[control.key])}</output>
+    </label>;
+  };
   const isLate = values.apexShift > .02, isEarly = values.apexShift < -.02;
   const minSpeed = section?.minimumSpeedKph ?? 0;
   const pace = corner?.kind ?? (minSpeed < 80 ? 'slow' : minSpeed < 150 ? 'medium' : 'fast');
@@ -68,11 +94,17 @@ const TurnControls=memo(function TurnControls({ comparison, selectedId, setup, v
     <div className="section-metrics"><span>{t("Time")} <strong>{section?.timeS.toFixed(3) ?? '—'} s</strong></span><span>{t("Delta")} <strong className={deltaClass(delta)}>{formatDelta(delta)}</strong></span></div>
     </>}
     <div className="parameter-controls">
-      {controls.map(control => <label key={control.key} className="parameter-row" title={t(control.hint)}>
-        <span>{t(control.label)}</span>
-        <input type="range" min={control.min} max={control.max} step={control.step} value={values[control.key]} onChange={e => onParameter(control.key,Number(e.target.value),scope)} aria-label={t("{scope} {parameter}",{scope:t(scope),parameter:t(control.label)})} />
-        <output>{control.format(values[control.key])}</output>
-      </label>)}
+      {controls.map(slider)}
+      <details className="line-timing">
+        <summary>{t('Turn timing & positioning')}</summary>
+        <div>{timing.map(slider)}</div>
+        <p>{t(straight?'Positive shifts move targets later. On straights, positive means left.':'The next turn shares this exit. Choose a section with a longer straight.')}</p>
+      </details>
+      <details className="line-timing">
+        <summary>{t('Pedal timing')}</summary>
+        <div>{pedals.map(slider)}</div>
+        <p>{t('Lift and release affect the approach. Pickup affects the exit. Longer times mean gentler inputs.')}</p>
+      </details>
     </div>
     <div className="inspector-bottom">
       <button type="button" className="text-action" onClick={() => onReset(scope)}>{t(scope==='global'?'Reset direction':'Reset section')}</button>

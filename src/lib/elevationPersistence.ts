@@ -26,3 +26,17 @@ export function saveElevationProfiles(profiles: ElevationProfiles): boolean {
 export function tracksWithElevation(tracks: TrackDefinition[], profiles: ElevationProfiles): TrackDefinition[] {
   return tracks.map(track => profiles[track.id] ? applyElevationProfile(track, profiles[track.id]) : track);
 }
+
+/** Apply saved terrain only after the requested route has its coordinates.
+ * Profiles for every other track stay available without forcing downloads. */
+export function elevationDirectory(tracks:TrackDefinition[],profiles:ElevationProfiles){
+  const cache=new Map<string,TrackDefinition[]>();
+  return (id:string)=>{
+    if(!Object.hasOwn(profiles,id))return tracks;
+    const prior=cache.get(id);
+    if(prior)return prior;
+    const resolved=tracksWithElevation(tracks,{[id]:profiles[id]});
+    cache.set(id,resolved);
+    return resolved;
+  };
+}

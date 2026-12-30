@@ -89,7 +89,7 @@ export function placeBoards(group:T.Group,track:string,boards:DistanceBoard[]){
       const {width,offset,height}=fitBoard(measures[marker.id]);
       const {road:r,side}=marker;
       const lateral=side==='left'?r.widthLeftM+offset:-r.widthRightM-offset;
-      const pos=new T.Vector3(r.x+r.normalX*lateral,r.elevationM-lateral*Math.sin(r.bankRad)+height,
+      const pos=new T.Vector3(r.x+r.normalX*lateral,r.elevationM-lateral*Math.tan(r.bankRad)+height,
         -r.y-r.normalY*lateral);
       rot.setFromUnitVectors(front,new T.Vector3(-r.tangentX,0,r.tangentY).normalize());
       batch.setMatrixAt(i,matrix.compose(pos,rot,new T.Vector3(width/1.65,1,1)));

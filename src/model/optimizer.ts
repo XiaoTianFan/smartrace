@@ -1,10 +1,13 @@
 import {buildTrackGeometry, defaultLineSetup, effectiveParameters, parameterRanges, simulateLap} from './engine';
 import type {LapDiagnostics, LapResult, LineParameters, LineSetup, SimulationOptions, TrackDefinition, TravelDirection, VehicleProfile} from './schema';
 
-/** Offline setup calibration. Every trial is a complete periodic lap, including its seam. */
-export const LINE_OPTIMIZER_VERSION = 'coupled-lap-search-1';
-export const OPTIMIZER_DEFAULT_BUDGETS = Object.freeze({global:160,joint:600,fine:48});
-export const GEOMETRY_PARAMETERS = ['apexShift', 'entryWidth', 'exitWidth', 'lineBias'] as const;
+/** These budgets count full simulation passes. Sparse QP and nonlinear
+ * iterations are recorded separately, never as browser lap evaluations. */
+export const LINE_OPTIMIZER_VERSION = 'quintic-collocation-2.1';
+export const OPTIMIZER_DEFAULT_BUDGETS = Object.freeze({global:8,joint:6,fine:48});
+const CONTROL_SEARCH_VERSION='coupled-controls-2';
+const CONTROL_BUDGETS=Object.freeze({global:160,joint:600,fine:48});
+export const GEOMETRY_PARAMETERS = ['apexShift','entryWidth','exitWidth','lineBias','apexWidth','turnInShift','exitShift','straightBias'] as const;
 type GeometryParameter = typeof GEOMETRY_PARAMETERS[number];
 export type OptimizationStage = 'reference' | 'global' | 'joint' | 'fine' | 'validation' | 'complete';
 type BudgetStage = 'global' | 'joint' | 'fine' | 'validation';
@@ -41,7 +44,8 @@ export interface OptimizationOptions extends Partial<Omit<OptimizationSettings, 
   validateCandidate?: (lap: LapResult, stage: OptimizationStage, spacingM: number) => boolean;
 }
 export interface LineOptimizationResult {
-  algorithmVersion: typeof LINE_OPTIMIZER_VERSION;
+  algorithmVersion: typeof LINE_OPTIMIZER_VERSION | typeof CONTROL_SEARCH_VERSION;
+  spatial?:SpatialSearch;
   trackId: string;
   vehicleId: string;
   direction: TravelDirection;
@@ -65,6 +69,21 @@ export interface LineOptimizationResult {
   };
   history: OptimizationProgress[];
   settings: OptimizationSettings;
+}
+
+export interface SpatialSearch {
+  authoringId:string;
+  knots:number;
+  stepM:number;
+  collocation:number;
+  paddingM:number;
+  warmIterations:number;
+  warmTimeS:number|null;
+  contenders:{regularization:number;sideWeight:number;iterations:number;evaluations:number;collocationTimeS:number;timeS:number|null}[];
+  guidance:{kind:'observed'|'inferred';laps:number;lengthM:number;windows:number};
+  fastest?:{setup:LineSetup;lapTimeS:number;validationTimeS:number;minimumClearanceM:number};
+  penaltyS:number;
+  source:string;
 }
 
 const EPSILON_S = .0001;
@@ -99,7 +118,7 @@ function halton(index: number, base: number): number {
   while (index > 0) {fraction /= base;result += fraction * (index % base);index = Math.floor(index / base);}
   return result;
 }
-function summary(lap: LapResult): OptimizationLapSummary {
+export function summary(lap: LapResult): OptimizationLapSummary {
   return {setup:copy(lap.setup),lapTimeS:lap.lapTimeS,pathLengthM:lap.pathLengthM,
     meanSpeedKph:lap.meanSpeedKph,diagnostics:{...lap.diagnostics}};
 }
@@ -127,9 +146,9 @@ function resolvedSettings(options: OptimizationOptions): OptimizationSettings {
     return value ?? fallback;
   };
   const result: OptimizationSettings = {
-    globalBudget:integer(options.globalBudget,OPTIMIZER_DEFAULT_BUDGETS.global,0,100000),
-    jointBudget:integer(options.jointBudget,OPTIMIZER_DEFAULT_BUDGETS.joint,0,100000),
-    fineBudget:integer(options.fineBudget,OPTIMIZER_DEFAULT_BUDGETS.fine,0,100000),
+    globalBudget:integer(options.globalBudget,CONTROL_BUDGETS.global,0,100000),
+    jointBudget:integer(options.jointBudget,CONTROL_BUDGETS.joint,0,100000),
+    fineBudget:integer(options.fineBudget,CONTROL_BUDGETS.fine,0,100000),
     shortlistSize:integer(options.shortlistSize,8,1,64),
     coarseSpacingM:options.coarseSpacingM ?? 4,
     fineSpacingM:options.fineSpacingM ?? 1,
@@ -243,7 +262,7 @@ export function optimizeLineSetup(track: TrackDefinition, vehicle: VehicleProfil
   const broadCount = Math.min(48,Math.max(0,Math.floor(settings.globalBudget*.32)));
   for (let i=0;i<broadCount && counts.global<settings.globalBudget;i++) {
     const s = copy(referenceSetup);
-    GEOMETRY_PARAMETERS.forEach((key,j)=>{s.global[key]=coordinate(key,halton(i+1+settings.sequenceOffset,[2,3,5,7][j]));});
+    GEOMETRY_PARAMETERS.forEach((key,j)=>{s.global[key]=coordinate(key,halton(i+1+settings.sequenceOffset,[2,3,5,7,11,13,17,19][j]));});
     tryGlobal(s);
   }
   const starts = globalCandidates.slice(0,3);
@@ -307,7 +326,7 @@ export function optimizeLineSetup(track: TrackDefinition, vehicle: VehicleProfil
     for(let i=0;i<cornerIds.length && counts.joint<settings.jointBudget;i++) {
       const id=cornerIds[i],nextId=cornerIds[(i+1)%cornerIds.length];
       if(id===nextId)continue;
-      for(const pair of [['exitWidth','entryWidth'],['apexShift','apexShift']] as const) {
+      for(const pair of [['exitWidth','entryWidth'],['apexShift','apexShift'],['exitShift','turnInShift']] as const) {
         const before=joint;
         for(const pattern of [[1,1],[-1,-1],[1,-1],[-1,1]]) {
           if(counts.joint>=settings.jointBudget){exhausted=true;break;}
@@ -346,7 +365,7 @@ export function optimizeLineSetup(track: TrackDefinition, vehicle: VehicleProfil
     if(dense?.value && dense.score<=Math.min(denseGlobal.score,denseReference.score)+EPSILON_S && optimizationResolutionIsStable(candidate.score,dense.score)){optimized=candidate;denseOptimized=dense;break;}
   }
   emit('complete',settings.fineSpacingM,optimized.score,reference.score);
-  return {algorithmVersion:LINE_OPTIMIZER_VERSION,trackId:track.id,vehicleId:vehicle.id,direction,
+  return {algorithmVersion:CONTROL_SEARCH_VERSION,trackId:track.id,vehicleId:vehicle.id,direction,
     reference:reference.value!,global:global.value!,optimized:optimized.value!,
     validation:{spacingM:settings.validationSpacingM,reference:denseReference.value!,global:denseGlobal.value!,optimized:denseOptimized.value!,retainedGainS:denseReference.score-denseOptimized.score},
     statistics:{evaluations:count(),cacheHits,rejected,byStage:counts,elapsedMs:performance.now()-began,

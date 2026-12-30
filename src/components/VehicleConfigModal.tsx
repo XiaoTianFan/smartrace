@@ -1,18 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  configurationFromVehicle, validateVehicleConfiguration, vehicleParameterDefinitions, vehicleProfiles,
-  type NumericVehicleParameterKey, type VehicleConfiguration, type VehicleProfile,
+  applyVehicleConfiguration, configurationFromVehicle, validateVehicleConfiguration, vehicleParameterDefinitions, vehicleProfiles,
+  type NumericVehicleParameterKey, type VehicleConfiguration, type VehicleProfile, type TrackDefinition, type LapResult,
 } from '../model';
 import {
   deleteVehicleConfiguration, exportVehicleConfiguration, importVehicleConfiguration,
   loadVehicleConfigurations, saveVehicleConfiguration,
 } from '../lib/vehicleConfigurations';
-import { Icon } from './Icons';
+import { Icon,formatDelta,formatTime,deltaClass } from './Icons';
+import {trialOnLine,vehicleTrials} from '../lib/vehicleTrials';
 import { useI18n } from '../i18n';
 
 interface Props {
   baseVehicle: VehicleProfile;
   configuration?: VehicleConfiguration;
+  track?:TrackDefinition;
+  lap?:LapResult;
+  pending?:boolean;
   onApply: (configuration: VehicleConfiguration | null) => void;
   onClose: () => void;
 }
@@ -28,7 +32,7 @@ function download(configuration: VehicleConfiguration) {
   link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function VehicleConfigModal({ baseVehicle, configuration, onApply, onClose }: Props) {
+export function VehicleConfigModal({ baseVehicle, configuration, onApply, onClose,track,lap,pending }: Props) {
   const {t}=useI18n();
   const [working, setWorking] = useState(() => configuration && configuration.baseVehicleId === baseVehicle.id
     ? validateVehicleConfiguration(configuration) : configurationFromVehicle(baseVehicle, t('{vehicle} setup',{vehicle:t(baseVehicle.name)})));
@@ -46,7 +50,32 @@ export function VehicleConfigModal({ baseVehicle, configuration, onApply, onClos
     && vehicleParameterDefinitions.every(definition => values[definition.key].trim() !== '' && Number(values[definition.key]) === item.parameters[definition.key])) ? working.id : '';
   const powerToWeight = Number(values.massKg) > 0 ? Number(values.wheelPowerKw) / Number(values.massKg) * 1000 : NaN;
 
-  useEffect(() => { dialog.current?.showModal(); return () => dialog.current?.close(); }, []);
+  const request=useRef(0);
+  const [trial,showTrial]=useState<{lap:LapResult;key:string;busy?:boolean;failed?:boolean;
+    result?:Awaited<ReturnType<typeof trialOnLine>>}>();
+  const draftKey=JSON.stringify([selectedBase.id,values,drivetrain]);
+  const active=lap&&trial?.lap===lap&&trial.key===draftKey?trial:undefined;
+  const patches=vehicleTrials[selectedBase.id]??[];
+  const canTest=track&&lap&&lap.trackId===track.id&&selectedBase.id===lap.vehicleId;
+  async function preview(){
+    if(!track||!lap||!canTest||pending||active?.busy)return;
+    setMessage('');
+    setError('');
+    let car:VehicleProfile;
+    try{car=applyVehicleConfiguration(selectedBase,current());}
+    catch(reason){setError(reason instanceof Error?reason.message:String(reason));return;}
+    const id=++request.current;
+    const snapshot={lap,key:draftKey};
+    showTrial({...snapshot,busy:true});
+    try{
+      const result=await trialOnLine(track,car,lap);
+      if(id===request.current)showTrial({...snapshot,result});
+    }catch{
+      if(id===request.current)showTrial({...snapshot,failed:true});
+    }
+  }
+
+  useEffect(() => { dialog.current?.showModal(); return () => { request.current++;dialog.current?.close(); }; }, []);
 
   function stage(next: VehicleConfiguration) {
     setWorking(next); setValues(numericDraft(next)); setName(next.name); setDrivetrain(next.parameters.drivetrain);
@@ -110,8 +139,35 @@ export function VehicleConfigModal({ baseVehicle, configuration, onApply, onClos
         </select></label>
         <button type="button" className="icon-button vehicle-config-delete" aria-label={t('Remove selected saved vehicle configuration')} title={t('Remove saved copy')} disabled={!savedSelection} onClick={deleteSaved}><Icon name="close" /></button>
       </div>
-      <div className="vehicle-config-summary"><span>{Number.isFinite(powerToWeight) ? powerToWeight.toFixed(0) : '—'} kW/t</span><span>{t(drivetrain)}</span></div>
+      <div className="vehicle-config-summary"><span>{Number.isFinite(powerToWeight) ? powerToWeight.toFixed(0) : '—'} kW/t</span><span>{t(drivetrain)}</span>
+        {canTest&&<button type="button" disabled={pending||active?.busy} onClick={preview}>
+          {t(active?.busy?'Calculating…':'Test on this line')}
+        </button>}
+      </div>
+      {canTest&&active&&!pending&&<div className="vehicle-trial-result" role="status">
+        {active.result?<><span>{t('Lap')} <strong>{formatTime(active.result.seconds)}</strong>
+          {' '}<b className={deltaClass(active.result.delta)}>{formatDelta(active.result.delta)} s</b></span>
+          <span>{t('Peak speed')} <strong>{active.result.peak.toFixed(1)} km/h</strong>
+          {' '}({active.result.change>0.05?'+':''}{active.result.change.toFixed(1)})</span></>:
+          t(active.failed?'No feasible result on this line. Check the width and force limits.':'Computing a lap on your candidate line…')}
+      </div>}
       <div className="vehicle-parameter-grid">
+        {canTest&&patches.length>0&&<div className="vehicle-experiments">
+          <span>{t('Try in draft')}</span>
+          {patches.map(({label,parameters})=>{
+            const patch=Object.entries(parameters);
+            const selected=patch.every(([k,v])=>Number(values[k as NumericVehicleParameterKey])===v);
+            return <button type="button" key={label} disabled={selected} onClick={()=>{
+              setValues(prev=>({...prev,...Object.fromEntries(patch.map(([k,v])=>[k,String(v)]))}));
+              setMessage('');setError('');
+            }}>{t(label)}</button>;
+          })}
+          <small>{t(selectedBase.id==='aeroFormula'?
+            'The field fit changes power, wings, tyres and braking. It matched the calibration circuits more closely and lost accuracy on unseen layouts.':selectedBase.id==='touringRWD'?
+            'Field fit also sets drag area to 1.20 m² and grip to 1.56.':
+            'Field fit also sets drag area to 0.80 m² and grip to 1.25.')}</small>
+          <small>{t('Test compares with your current candidate. Changes stay in this draft until you apply them.')}</small>
+        </div>}
         {groups.map(group => <fieldset key={group} className="vehicle-parameter-group"><legend>{t(group)}</legend>
           {group === 'Powertrain' && <label className="vehicle-parameter-row"><span>{t("Drivetrain")}</span><select aria-label={t('Drivetrain')} value={drivetrain} onChange={event => { setDrivetrain(event.target.value as VehicleConfiguration['parameters']['drivetrain']); setMessage(''); }}>
             <option value="FWD">{t("FWD")}</option><option value="RWD">{t("RWD")}</option><option value="AWD">{t("AWD")}</option>

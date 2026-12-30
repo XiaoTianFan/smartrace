@@ -1,4 +1,4 @@
-import {simulateLap} from '../model/engine';
+import {solveStudy} from './solveStudy';
 import type {LapResult,LineSetup,TrackDefinition,VehicleProfile} from '../model/schema';
 import {trackOptimizationFingerprint,vehicleOptimizationFingerprint} from '../model/optimizationCatalog';
 import {retainRacingApexes} from './racingApex';
@@ -94,7 +94,7 @@ export function createLapQueue(factory:WorkerFactory=makeWorker){
             pending=tail.then(()=>compute(track,vehicle,record,stock))
               // A blocked worker, decoding error or failed chunk must not
               // break a saved session. Keep the original synchronous path.
-              .catch(()=>simulateLap(track,vehicle,setup));
+              .catch(()=>solveStudy(track,vehicle,setup));
             const task=pending;
             tail=task.then(()=>{},()=>{if(cache.get(id)===task)cache.delete(id)});
           }

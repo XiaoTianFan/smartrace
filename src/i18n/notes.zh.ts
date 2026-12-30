@@ -103,5 +103,6 @@ export const noteZh:Record<string,string>={
   "Relative height above the minimum of the published profile; absolute datum unspecified": "相对于公开剖面最低点的高度；未注明绝对高程基准",
   "manual stations": "手动里程配准",
   "EGM2008 · Copernicus DEM GLO-30 DSM": "EGM2008 · Copernicus GLO-30 数字表面模型",
-  "georeferenced centerline": "地理配准中心线"
+  "georeferenced centerline": "地理配准中心线",
+  "The 2016 redesign moved the outer limits at T1 and T15. The model uses 16 m between limits. T15 has an estimated adverse slope, steepest near the inside. The exact cross section is unknown.": "2016 年改造时，1 号弯和 15 号弯的外侧白线向内移动。模型按两条白线之间 16 米计算。15 号弯为反向横坡，内侧最陡。实际横断面尚无测绘数据。",
 };

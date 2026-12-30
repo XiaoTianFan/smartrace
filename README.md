@@ -1,5 +1,19 @@
 # SmartRace · Circuit study lab
 
+[Inspect the Yas Marina T6 braking zone](https://smartrace.xiaotianfanx.com/?view=driver&track=yas-marina-gp&car=aeroFormula&at=2395&panel=pace&turn=T6&year=2024&channel=wheel) · [Illustrated study (PDF)](public/optimization/SmartRace-Physics-and-Racing-Lines.pdf) · [Vehicle and qualifying data](docs/pace/README.md) · [102 optimized laps](docs/optimization/benchmark-summary.md)
+
+Open **Model / sources** and choose **Compare by distance**. Pick a corner, scrub through the speed, gear, throttle, brake switch, DRS or steering estimate, then jump to the same point in the replay. The strip underneath shows the car and the asphalt edges. It distinguishes a side favoured in qualifying from a prediction based on the bends. **Inspect track use** is available on routes without a qualifying curve.
+
+At Yas Marina, **Formula · Aero** reaches 330.6 km/h and completes a dry lap in 1:22.064. The reference field of 18 Q3 laps from 2023–25 had a median peak of 328 km/h and a median time of 1:22.894. Use [Model / sources](https://smartrace.xiaotianfanx.com/?track=yas-marina-gp&car=aeroFormula&panel=pace&timing=q3) to compare the car with a particular season. The 2026 data show how the field changed under different regulations.
+
+Use **Follow this channel in 3D** to watch the selected driver or field alongside the car. Both readings use the same roughly 20 m track sections. Select the readout to return to the chart. At [Yas in 2025](https://smartrace.xiaotianfanx.com/?view=driver&track=yas-marina-gp&car=aeroFormula&panel=pace&turn=T6&at=2395&field=q3&year=2025&channel=braking), **Try NOR 2024 fit** applies an earlier driver's inputs without changing the reference year.
+
+**Three experiments to try**
+
+* [Inspect the straight at Yas](https://smartrace.xiaotianfanx.com/?view=driver&track=yas-marina-gp&car=aeroFormula&at=1880&panel=pace&after=T5&year=2024&channel=wing). The dry Formula default reaches 330.6 km/h. In vehicle configuration, **Wing closed** and **Test on this line** isolate the effect on the same path. You can discard the draft.
+* [Take a different arc through T1](https://smartrace.xiaotianfanx.com/?view=driver&track=yas-marina-gp&car=aeroFormula&at=269&panel=pace&turn=T1). **Try rounder line** raises minimum speed here by about 10 km/h and costs 0.23 s per lap. You can also place the car at a specific station and test whether the new line is feasible.
+* [Compare GT3 timing at Spa](https://smartrace.xiaotianfanx.com/?track=spa-francorchamps-gp&car=touringRWD&panel=pace&year=2026&session=2&timing=1). Use **Other timing lines** to see why changing a split can change sector times on an identical lap.
+
 [See the Formula wheel at 42°](https://smartrace.xiaotianfanx.com/?view=driver&track=cota-gp&car=aeroFormula&at=680&lens=42) · [Brake uphill at Spa in the GT](https://smartrace.xiaotianfanx.com/?view=driver&track=spa-francorchamps-gp&car=touringRWD&at=914&lens=42) · [Drive the Cup at Yas Marina](https://smartrace.xiaotianfanx.com/?view=driver&track=yas-marina-gp&car=momentumFWD&at=3700&lens=42)
 
 Press **Play** to hear the car. Use the speaker or **M** to mute, then open the arrow beside the speaker for the [stereo mixer](docs/drive-3d.md#replay-sound). Engine, rolling noise, brake bite, tyre scrub, the crowd and the other car follow the replay.
@@ -40,7 +54,8 @@ Vercel deploys the `master` branch to [smartrace.xiaotianfanx.com](https://smart
 - `src/data/`: track definitions, source provenance and direction-specific corner guides.
 - `src/model/schema.ts`: stable TypeScript data contract.
 - `src/model/engine.ts`: geometry orientation, bounded line generation, closed-lap speed solving, interpolation and section comparison.
-- `src/model/vehicles.ts`: generic momentum/FWD, touring/RWD and formula/aero examples.
+- `src/model/vehicles.ts` holds dry qualifying presets for a one-make hatchback, a front-engine GT3 and a ground-effect Formula car.
+- `tools/pace/` and `scripts/pace-search.ts` fit driver behaviour and generate and verify the spatial paths offline.
 - `src/lib/persistence.ts`: versioned session validation, safe imports, browser persistence and URL encoding.
 - `src/lib/optimizedDefaults.ts`: canonical searched baselines, restored-session normalization and candidate-preserving configuration changes.
 - `src/i18n/`: English/Simplified Chinese display translation, language preference and content dictionaries.
@@ -77,15 +92,15 @@ The map's coordinates use meters and positive Y up. Display projection preserves
 
 The GP dataset follows the 2009 iRacing reference map's 13 physical labels; other documents group the route as 12 turns. The stable ID `indy-gp-historic` is retained for schema compatibility and refers to the post-2008 route, not the 2000–07 F1 double-hairpin route.
 
-These are study references reconstructed from published maps or GPS traces and scaled to documented reference lengths. The exact GRID edition and in-game route have not been verified from an in-game map or exported mesh. Widths are estimates and banking is unmodeled. The thirteen new non-Indianapolis layouts include estimated elevation: digitized official profiles, integrated engineering grades, smoothed Copernicus surface heights, or an explicitly reconstructed modern Yas Marina profile. The four Indianapolis references retain flat elevation. No GRID telemetry is included. See [circuit research](docs/circuits/RESEARCH.md) and [attribution](src/data/NOTICE.md) for layout-era and source limitations.
+Published maps and GPS traces supply the base layouts. Widths and transitions are estimates. The solver and Blender share the same ribbon, including the wider Yas hairpin, the cambered Yas Turn 9 and the Indianapolis oval sections. The 13 non-Indianapolis references include estimated elevation. Indianapolis retains a level centreline. See [circuit research](docs/circuits/RESEARCH.md) and [attribution](src/data/NOTICE.md) for layout eras and source limitations.
 
 ## Model interpretation
 
-The lap estimate follows actual generated path length and curvature, combined tire-force constraints, wheel power, drag, downforce, rolling resistance and optional grade/banking. Per-corner edits can affect adjacent transitions, braking onset and later straight-line speed. Parameter changes therefore recalculate geometry and speed instead of applying an arbitrary time bonus.
+The periodic lap solve uses actual trajectory length and curvature, wheel power, axle friction circles, longitudinal load transfer, grade and banking. Downforce increases normal load with a diminishing gain in grip. Formula has track-dependent drag reduction. Changes in turn placement can move braking and change the speed reached on a later straight.
 
-The vehicle is a quasi-static point mass with front/rear axle normal loads, combined friction limits and longitudinal load transfer. It has no gearshift delays, transient suspension, left/right load transfer, tire load sensitivity, steering-rate limits, actual ABS/TC strategy or thermal evolution. Pedal plots are idealized force demands, not a professional driver's pedal recording. Small pulses may reflect approximate geometry and the instant-control model. Lap times, deltas and speed classifications should be used to compare assumptions within a study, not as validated GRID targets or real-world braking instructions.
+The [offline search](docs/optimization/README.md) fits a periodic quintic control polygon for each car and direction. Timing, pedal demand and steering in the replay come from a new dynamics solve. [Qualifying references](docs/pace/README.md) describe a distribution of dry laps. In the 50 cases with a quicker validated alternative, use **Try fastest line** to compare it with the default.
 
-The line controls define a bounded family of feasible paths. A deterministic offline pipeline searches global parameters, then the joint vector of corner parameters, always scoring total lap time. It refines and independently validates candidates on denser stations before publishing defaults for each track, car and direction. This is a search within the implemented family, not a proof of a globally optimal racing line. Manual edits remain available. A later apex can lose time; a wider path can add distance; extra entry speed can compromise a linked corner. The app lets these tradeoffs emerge from the model. See [the optimizer](docs/optimization/README.md).
+The model omits traffic, slipstream, battery deployment, transient tyre behaviour, shift interruptions and mechanical suspension dynamics. The curves support comparisons within a study. Never use the displayed braking points for real-world driving.
 
 ## Optimized baselines
 
@@ -107,7 +122,7 @@ New UI and dataset prose use canonical English source keys with Chinese display 
 4. Add the definition to the registry. Track length, corner count, orientation and result units are data-driven.
 5. Add Chinese display translations for its names, corner labels, guides, provenance and model notes, plus bilingual venue/layout search aliases. Keep the source data and stable IDs unchanged; follow the [locale extension contract](docs/internationalization-v9.md).
 6. Validate the definition against the public schema and the geometric invariants in `docs/schema.md`; run the numerical feasibility and translation coverage tests.
-7. Run `npm run optimize:tracks -- --jobs 8`. Missing or stale track × car × direction cases are searched and checkpointed. `npm run check:optimized` checks complete current coverage; production builds also enforce it. Once complete, `npm run summarize:optimized` regenerates the benchmark report and downloadable summary, refusing incomplete or stale catalogs. The accepted setup becomes the canonical baseline for that physical combination.
+7. Follow the [authoring steps](docs/optimization/README.md). Regenerate the road inputs, direction-specific guidance and straight-line windows. Run the optimizer, bake the lap files and check the Blender assets for each affected layout. Production builds reject a stale or incomplete catalog.
 
 The researched import is reproducible from `data-sources/circuits/*/manifest.json` with `python scripts/import-circuits.py` (Python dependencies are pinned in `scripts/requirements-circuits.txt`). The script performs no network requests. It emits the application data, import report and public source/data downloads. Public source wrappers carry their canonical output `trackId` for joining to the track registry. Original raw coordinates, elevation traces, registration assumptions and source licenses are retained. New tracks can use the same schemas and engine without altering playback or UI contracts. Future calibrated vehicle profiles can replace the generic profiles while preserving saved setup structure. Breaking changes require a new schemaVersion and an explicit migration.
 

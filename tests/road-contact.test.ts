@@ -104,3 +104,42 @@ test('tyre patches follow the Red Bull Ring crest after a seek, with independent
     }
   }finally{car.dispose();disposeGroup(venue)}
 });
+
+test('the Formula skid block, floor and GT splitter clear the crest between replay stations',async()=>{
+  const track=tracks.find(t=>t.id==='red-bull-ring-gp')!;
+  const venue=await loadCircuit(track,()=>{},bytes('circuits/'+track.id));
+  const sample=roadHeight(venue)!;
+  const point=new T.Vector3();
+  try{
+    for(const vehicle of vehicleProfiles.filter(v=>v.id!=='momentumFWD')){
+      const car=await loadVehicle(vehicle,bytes('models/'+vehicle.id));
+      const rig=car.suspension!,body=rig.body;
+      // Measured points on the exported mesh. Include the splitter tip
+      // and floor shoulder where an axle-plane fit alone cuts the crest.
+      const probes=vehicle.id==='aeroFormula'?[
+        [.106,.02155,-1.244],[-.106,.02155,1.666],[.13575,.03079,.63128],[-.79715,.04652,.89731],
+      ]:[[.1935,.04717,-2.2422],[-.339,.04717,-2.231],[.988,.043,.838]];
+      try{
+        for(const direction of ['forward','reverse'] as const){
+          const record=optimizationRecordFor(track,vehicle,direction)!;
+          const data=Uint8Array.from(gunzipSync(readFileSync('public'+replayPath(record)))).buffer;
+          const {lap}=unpackReplay(data,track,vehicle,record);
+          for(let station=1263;station<1283;station+=.125){
+            const p=station/track.lengthM;
+            const frame=sampleLapAtProgress(lap,direction==='forward'?p:1-p);
+            const pose=poseAtFrame(lap,frame);
+            for(const motion of [false,true]){
+              rig.update(pose,lap,frame,sample,vehicle,motion);
+              for(const v of probes){
+                point.fromArray(v).applyQuaternion(body.quaternion).add(body.position)
+                  .applyQuaternion(pose.quaternion).add(pose.position);
+                const deck=sample(point.x,point.z,point.y);
+                assert.ok(deck!==undefined&&point.y-deck>.001,[vehicle.id,direction,station,motion,v].join(' '));
+              }
+            }
+          }
+        }
+      }finally{car.dispose()}
+    }
+  }finally{disposeGroup(venue)}
+});

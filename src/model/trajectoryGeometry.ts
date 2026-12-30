@@ -1,20 +1,28 @@
 import type { PeriodicPath } from './periodicCurve';
 
-const valueAt=(coefficients:readonly number[],t:number)=>coefficients.reduceRight((value,coefficient)=>value*t+coefficient,0);
+function valueAt(coefficients:readonly number[], t:number){
+  let value=0;
+  for(let i=coefficients.length-1;i>=0;i--)value=value*t+coefficients[i];
+  return value;
+}
 const derivative=(coefficients:readonly number[])=>coefficients.slice(1).map((value,index)=>value*(index+1));
-const multiply=(a:readonly number[],b:readonly number[])=>{
-  const result=Array(a.length+b.length-1).fill(0) as number[];
-  for(let i=0;i<a.length;i++)for(let j=0;j<b.length;j++)result[i+j]+=a[i]*b[j];
-  return result;
-};
+
 
 /** Isolate every real root in a bounded interval by the derivative's roots.
  * Between successive derivative roots the polynomial is monotone, so bisection
  * cannot skip an extremum. Repeated roots are checked at the interval boundaries.
  */
 function rootsInUnitInterval(input:readonly number[]):number[]{
-  const scale=Math.max(...input.map(Math.abs));
-  if(scale<1e-24)return [];
+  // On [0,1], every t^i lies between zero and one. Certify segments
+  // where the constant has strictly larger magnitude than the entire
+  // opposite-sign tail. Leave a guard for the repeated-root tolerance.
+  const a0=input[0];
+  let scale=Math.abs(a0),opposing=0;
+  for(let j=1;j<input.length;j++){
+    scale=Math.max(scale,Math.abs(input[j]));
+    if((input[j]>0)!==(a0>0))opposing+=Math.abs(input[j]);
+  }
+  if(scale<1e-24||Math.abs(a0)>opposing+1e-8*scale)return [];
   const coefficients=input.map(value=>value/scale);
   while(coefficients.length>1&&Math.abs(coefficients[coefficients.length-1])<1e-12)coefficients.pop();
   if(coefficients.length===1)return [];
@@ -35,54 +43,79 @@ function rootsInUnitInterval(input:readonly number[]):number[]{
   return roots.sort((a,b)=>a-b).filter((value,index,array)=>index===0||value-array[index-1]>1e-8);
 }
 
-export function trajectoryCurvatureAt(path:PeriodicPath,index:number,t:number):number{
-  const p=path.segment(index,t),speedSquared=p.x.first*p.x.first+p.y.first*p.y.first;
-  return speedSquared>1e-16?(p.x.first*p.y.second-p.y.first*p.x.second)/speedSquared**1.5:0;
-}
+type Derivatives=ReturnType<PeriodicPath['segment']>;
 
-/** Exact signed curvature bounds of a planar cubic, up to the bounded root tolerance.
- * Curvature extrema solve 2 N' D - 3 N D' = 0, where N=x'y''-y'x''
- * and D=x'^2+y'^2. Local-t derivatives avoid ill-scaled lap-station coefficients.
- */
-export function trajectoryCurvatureBounds(path:PeriodicPath,index:number):{minimum:number;maximum:number;envelope:number}{
-  const start=path.segment(index,0),end=path.segment(index,1),h=path.x.segmentSpan(index);
-  const x=[h*start.x.first,h*h*start.x.second,.5*h*h*(end.x.second-start.x.second)];
-  const y=[h*start.y.first,h*h*start.y.second,.5*h*h*(end.y.second-start.y.second)];
-  const numerator=[x[0]*y[1]-y[0]*x[1],2*(x[0]*y[2]-y[0]*x[2]),x[1]*y[2]-y[1]*x[2]];
-  const denominator=multiply(x,x),yy=multiply(y,y);
-  for(let i=0;i<denominator.length;i++)denominator[i]+=yy[i];
-  const a=multiply(derivative(numerator),denominator),b=multiply(numerator,derivative(denominator));
-  const critical=Array.from({length:Math.max(a.length,b.length)},(_,i)=>2*(a[i]??0)-3*(b[i]??0));
-  const points=[0,1,...rootsInUnitInterval(critical)];
-  let minimum=Infinity,maximum=-Infinity;
-  for(const t of points){const curvature=trajectoryCurvatureAt(path,index,t);minimum=Math.min(minimum,curvature);maximum=Math.max(maximum,curvature);}
-  return {minimum,maximum,envelope:Math.abs(minimum)>Math.abs(maximum)?minimum:maximum};
+function atCurvature(p:Derivatives) {
+  const norm=p.x.first*p.x.first+p.y.first*p.y.first;
+  return norm>1e-16 ? (p.x.first*p.y.second-p.y.first*p.x.second)/norm**1.5 : 0;
 }
-
-export function trajectoryGradeAt(path:PeriodicPath,index:number,t:number):number{
-  const p=path.segment(index,t);
+function atGrade(p:Derivatives) {
   return Math.atan2(p.z.first,Math.hypot(p.x.first,p.y.first));
 }
 
-/** Exact tangent-grade extrema of a spatial cubic. With Z=z' and
- * D=x'^2+y'^2, extrema of atan(Z/sqrt(D)) solve 2 Z' D - Z D'=0.
- * An average rise/run conserves gravitational work, but is not a force bound:
- * an axle can exhaust its combined grip at a steeper point inside the segment.
- */
-export function trajectoryGradeBounds(path:PeriodicPath,index:number):{minimum:number;maximum:number}{
-  const start=path.segment(index,0),end=path.segment(index,1),h=path.x.segmentSpan(index);
-  const x=[h*start.x.first,h*h*start.x.second,.5*h*h*(end.x.second-start.x.second)];
-  const y=[h*start.y.first,h*h*start.y.second,.5*h*h*(end.y.second-start.y.second)];
-  const z=[h*start.z.first,h*h*start.z.second,.5*h*h*(end.z.second-start.z.second)];
-  if(z.every(value=>value===0))return {minimum:0,maximum:0};
-  const denominator=multiply(x,x),yy=multiply(y,y);
-  for(let i=0;i<denominator.length;i++)denominator[i]+=yy[i];
-  const a=multiply(derivative(z),denominator),b=multiply(z,derivative(denominator));
-  const critical=Array.from({length:Math.max(a.length,b.length)},(_,i)=>2*(a[i]??0)-(b[i]??0));
-  let minimum=Infinity,maximum=-Infinity;
-  for(const t of [0,1,...rootsInUnitInterval(critical)]){
-    const grade=trajectoryGradeAt(path,index,t);minimum=Math.min(minimum,grade);maximum=Math.max(maximum,grade);
+export function trajectoryCurvatureAt(path:PeriodicPath,index:number,t:number):number{
+  return atCurvature(path.segment(index,t));
+}
+export function trajectoryGradeAt(path:PeriodicPath,index:number,t:number):number{
+  return atGrade(path.segment(index,t));
+}
+
+/** Both extrema have the form 2 N' D - order N D' = 0, where N is
+ * quadratic and D is the squared horizontal tangent length. Write the
+ * short convolution explicitly. These six coefficients are computed twice
+ * on every segment of every lap in a search. */
+function criticalPoints(order:number,n0:number,n1:number,n2:number,
+  d0:number,d1:number,d2:number,d3:number,d4:number) {
+  const c=2*n2,b=2*d2,g=3*d3,k=4*d4;
+  return rootsInUnitInterval([
+    2*(n1*d0)       -order*(n0*d1),
+    2*(n1*d1+c*d0)  -order*(n0*b+n1*d1),
+    2*(n1*d2+c*d1)  -order*(n0*g+n1*b+n2*d1),
+    2*(n1*d3+c*d2)  -order*(n0*k+n1*g+n2*b),
+    2*(n1*d4+c*d3)  -order*(n1*k+n2*g),
+    2*(c*d4)        -order*(n2*k)
+  ]);
+}
+
+/** Exact signed curvature and grade extrema of the same spatial cubic,
+ * subject to the root tolerance. Share both endpoint evaluations and the
+ * horizontal denominator. A segment-average grade conserves gravitational
+ * work, but an axle can exhaust its grip inside a steeper interval. */
+export function trajectoryBounds(path:PeriodicPath,index:number,start=path.segment(index,0),grade=true) {
+  const end=path.segment(index,1),h=path.x.segmentSpan(index);
+  const x=h*start.x.first,dx=h*h*start.x.second,ddx=.5*h*h*(end.x.second-start.x.second);
+  const y=h*start.y.first,dy=h*h*start.y.second,ddy=.5*h*h*(end.y.second-start.y.second);
+  const d0=x*x+y*y,d1=2*x*dx+2*y*dy;
+  const d2=(x*ddx+dx*dx+ddx*x)+(y*ddy+dy*dy+ddy*y);
+  const d3=2*dx*ddx+2*dy*ddy,d4=ddx*ddx+ddy*ddy;
+  const initial=atCurvature(start),last=atCurvature(end);
+  let minimum=Math.min(initial,last),maximum=Math.max(initial,last);
+  // N = x'y'' - y'x''. Local segment derivatives keep coefficients well scaled.
+  for(const t of criticalPoints(3,x*dy-y*dx,2*(x*ddy-y*ddx),dx*ddy-dy*ddx,d0,d1,d2,d3,d4)){
+    const value=trajectoryCurvatureAt(path,index,t);
+    minimum=Math.min(minimum,value); maximum=Math.max(maximum,value);
   }
+  let gradeMinimum=0,gradeMaximum=0;
+  if(grade&&(start.z.first!==0||start.z.second!==0||end.z.second!==0)){
+    // For the grade the numerator is z', with a square-root denominator.
+    const first=atGrade(start),final=atGrade(end);
+    gradeMinimum=Math.min(first,final); gradeMaximum=Math.max(first,final);
+    for(const t of criticalPoints(1,h*start.z.first,h*h*start.z.second,
+        .5*h*h*(end.z.second-start.z.second), d0,d1,d2,d3,d4)){
+      const value=trajectoryGradeAt(path,index,t);
+      gradeMinimum=Math.min(gradeMinimum,value); gradeMaximum=Math.max(gradeMaximum,value);
+    }
+  }
+  return {initial,minimum,maximum,envelope:Math.abs(minimum)>Math.abs(maximum)?minimum:maximum,gradeMinimum,gradeMaximum};
+}
+
+export function trajectoryCurvatureBounds(path:PeriodicPath,index:number) {
+  const {minimum,maximum,envelope}=trajectoryBounds(path,index,undefined,false);
+  return {minimum,maximum,envelope};
+}
+
+export function trajectoryGradeBounds(path:PeriodicPath,index:number) {
+  const {gradeMinimum:minimum,gradeMaximum:maximum}=trajectoryBounds(path,index);
   return {minimum,maximum};
 }
 

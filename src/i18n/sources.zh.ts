@@ -136,4 +136,6 @@ export const sourceZh: Record<string, string> = {
   'North chicane removed; old turns 11–14 replaced by banked arc; hotel corners opened up. Do not apply old corner numbering to modern route.': '北部减速弯被移除；原 T11–T14 改为带横向倾角的弧形弯；酒店段弯道半径加大。现代路线应采用新弯道编号。',
   'Formula 1 — 2020 Abu Dhabi Grand Prix circuit map': 'Formula 1 · 2020 阿布扎比大奖赛赛道图',
   'Contemporary 5,554 m route with old 21-turn numbering. Raw historical geometry is pinned to 2020-11-22.': '当时使用的 5,554 m 路线及旧版 21 弯编号。历史几何数据固定于 2020-11-22 的版本。',
+  "Jarno Zaffelli on the Sepang redesign, Crash.net": "Crash.net 专访设计师 Jarno Zaffelli 谈雪邦赛道改造",
+  "The designer describes the two revised limits and the raised inner kerb. The local slopes are estimates.": "设计师介绍了两处边界调整和内侧路肩的抬高情况。局部横坡采用估算值。",
 };

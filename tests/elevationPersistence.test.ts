@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { tracks } from '../src/data';
 import { createElevationProfileTemplate, type ElevationProfile } from '../src/model';
+import {trackDirectory,prepareRoad} from '../src/lib/trackWire';
+import {elevationDirectory} from '../src/lib/elevationPersistence';
 import { loadElevationProfiles, saveElevationProfiles, tracksWithElevation } from '../src/lib/elevationPersistence';
 
 function profileFor(index:number):ElevationProfile {
@@ -37,4 +39,22 @@ test('unavailable browser storage fails softly and reports an unsaved profile',(
   Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw new Error('storage unavailable');}});
   try{assert.deepEqual(loadElevationProfiles(tracks),{});assert.equal(saveElevationProfiles({}),false);}
   finally{if(before)Object.defineProperty(globalThis,'localStorage',before);else Reflect.deleteProperty(globalThis,'localStorage');}
+});
+
+test('two saved elevation imports wait for their own road before applying any heights',()=>{
+  const selected=tracks.slice(0,3);
+  const dir=trackDirectory(selected.map(({centerline,elevationProfile,...meta})=>meta));
+  const first=selected[0],second=selected[1];
+  const profiles={[first.id]:profileFor(0),[second.id]:profileFor(1)};
+  const resolve=elevationDirectory(dir,profiles);
+  assert.throws(()=>dir[0].centerline,/Load the road/);
+  prepareRoad(dir,first.id,first)();
+  const a=resolve(first.id);
+  assert.deepEqual(a[0],tracksWithElevation(selected,profiles)[0]);
+  assert.equal(a,resolve(first.id));
+  assert.throws(()=>dir[1].centerline,/Load the road/);
+  prepareRoad(dir,second.id,second)();
+  assert.deepEqual(resolve(second.id)[1],tracksWithElevation(selected,profiles)[1]);
+  assert.deepEqual(dir.slice(0,2),selected.slice(0,2));
+  assert.throws(()=>dir[2].centerline,/Load the road/);
 });

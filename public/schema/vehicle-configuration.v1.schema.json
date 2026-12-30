@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://smartrace.xiaotianfanx.com/schema/vehicle-configuration.v1.schema.json",
   "title": "SmartRace vehicle configuration v1",
-  "description": "Complete bounded physical-parameter snapshot for a named base vehicle profile. Built-in defaults are illustrative; no telemetry calibration is implied.",
+  "description": "A named base vehicle and its portable physical parameters. Older fixed-wing setups retain geometric steering.",
   "type": "object",
   "properties": {
     "format": {
@@ -107,7 +107,7 @@
           "type": "number",
           "minimum": 0.4,
           "maximum": 1,
-          "description": "Usable fraction of the driven axle’s remaining friction-circle capacity."
+          "description": "Usable fraction of the driven axle\u2019s remaining friction-circle capacity."
         },
         "frictionCoefficient": {
           "type": "number",
@@ -131,7 +131,7 @@
           "type": "number",
           "minimum": 0.1,
           "maximum": 3,
-          "description": "Drag equals half air density × CdA × speed squared."
+          "description": "Drag equals half air density \u00d7 CdA \u00d7 speed squared."
         },
         "downforceCoefficientAreaM2": {
           "type": "number",
@@ -151,6 +151,30 @@
             "RWD",
             "AWD"
           ]
+        },
+        "tireLoadSensitivity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5,
+          "description": "Dimensionless friction reduction per static weight of aerodynamic load."
+        },
+        "straightDragReduction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.6,
+          "description": "Fraction of drag area shed in a fully open reference zone."
+        },
+        "straightDownforceReduction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.7,
+          "description": "Fraction of downforce area shed in a fully open reference zone."
+        },
+        "understeerDegPerG": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "Estimated additional front wheel steer in degrees per lateral g. Zero preserves geometric steering."
         }
       },
       "required": [
@@ -172,7 +196,29 @@
         "frontAeroFraction",
         "drivetrain"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "dependentRequired": {
+        "tireLoadSensitivity": [
+          "straightDragReduction",
+          "straightDownforceReduction",
+          "understeerDegPerG"
+        ],
+        "straightDragReduction": [
+          "tireLoadSensitivity",
+          "straightDownforceReduction",
+          "understeerDegPerG"
+        ],
+        "straightDownforceReduction": [
+          "tireLoadSensitivity",
+          "straightDragReduction",
+          "understeerDegPerG"
+        ],
+        "understeerDegPerG": [
+          "tireLoadSensitivity",
+          "straightDragReduction",
+          "straightDownforceReduction"
+        ]
+      }
     }
   },
   "required": [

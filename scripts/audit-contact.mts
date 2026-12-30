@@ -1,6 +1,7 @@
 /** npm run audit:contact [-- red-bull-ring-gp ...]
  * Audits the four nominal tyre centres on the loaded render mesh at
- * every stock station. Set STEP=10 for a quick local sample. */
+ * every stock station. Set STEP=10 for a quick local sample.
+ * SUBSTEPS=4 also checks three interpolated frames between stations. */
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import * as T from 'three';
@@ -16,7 +17,8 @@ import {replayPath,unpackReplay} from '../src/lib/replayFile.ts';
 import {optimizationRecordFor} from '../src/lib/optimizedDefaults.ts';
 
 const ids=process.argv.slice(2);
-const step=Number(process.env.STEP??1);
+const step=Number(process.env.STEP??1),substeps=Number(process.env.SUBSTEPS??1);
+if(!Number.isSafeInteger(substeps)||substeps<1||substeps>32)throw new Error('Expected 1–32 substeps');
 if(!(step>0&&Number.isSafeInteger(step)))throw new Error('Expected a positive integer stride');
 if(ids.some(id=>!tracks.some(t=>t.id===id)))throw new Error('Unknown circuit');
 const bytes=(path:string)=>Uint8Array.from(readFileSync('public/drive/'+path+'.glb')).buffer;
@@ -70,8 +72,8 @@ for(const track of tracks.filter(t=>!ids.length||ids.includes(t.id))){
       const record=optimizationRecordFor(track,vehicle,direction)!;
       const data=Uint8Array.from(gunzipSync(readFileSync('public'+replayPath(record)))).buffer;
       const {lap}=unpackReplay(data,track,vehicle,record);
-      for(let i=0;i<lap.samples.length;i+=step){
-        const f=sampleLapAtProgress(lap,i/lap.samples.length);
+      for(let i=0;i<lap.samples.length*substeps;i+=step){
+        const f=sampleLapAtProgress(lap,i/(lap.samples.length*substeps));
         const pose=poseAtFrame(lap,f);
         rig.update(pose,lap,f,sample,vehicle,true);
         const b=rig.body;
@@ -111,7 +113,7 @@ for(const track of tracks.filter(t=>!ids.length||ids.includes(t.id))){
 }
 for(const {car} of targets)car.dispose();
 console.log(JSON.stringify({
-  stride:step,tyreCentres:results.reduce((s,r)=>s+r.count,0),
+  stride:step/substeps,tyreCentres:results.reduce((s,r)=>s+r.count,0),
   misses:results.reduce((s,r)=>s+r.lost,0),
   peakBeforeMm:Math.max(...results.map(r=>r.peakBeforeMm)),
   peakAfterMm:Math.max(...results.map(r=>r.peakAfterMm)),

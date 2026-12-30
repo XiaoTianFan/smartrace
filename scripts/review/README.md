@@ -9,6 +9,13 @@ This optional test uses the app's Three.js camera, lighting, instrument and mirr
 ```sh
 npm ci
 npm ci --prefix scripts/review
+
+# Linux x64 hosts that resolve the native module but cannot find its ANGLE libraries
+angle="$PWD/scripts/review/node_modules/@dsafdsaf132/node-gles-webgl2-linux-x64"
+if [ -f "$angle/libGLESv2.so" ] && [ -f "$angle/libEGL.so" ]; then
+  export LD_LIBRARY_PATH="$angle${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+
 W=704 H=396 node --import tsx --test scripts/review/viewport.mts
 npm run build
 W=640 H=360 STUDY_WORKER=$(find dist/assets -name 'solve.worker-*.js') node --import tsx --test scripts/review/app.mts

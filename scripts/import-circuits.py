@@ -10,6 +10,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+from road_profiles import update as update_road_profile
 
 import numpy as np
 from pyproj import Transformer
@@ -248,7 +249,7 @@ def build(manifest, folder):
     report = {'id': output['id'], 'lengthM': length, 'rawLengthM': round(float(raw_length), 3), 'scale': round(float(scale), 8), 'corners': len(corners), 'samples': count,
               'elevationStatus': output['quality']['elevation'], 'elevationRangeM': round(float(z.max() - z.min()), 3), 'maximumGradePct': round(float(np.max(np.abs(np.roll(z, -1) - z)) / (length / len(u)) * 100), 3),
               'manifestSha256': hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()}
-    return output, report
+    return update_road_profile(output), report
 
 
 def main():

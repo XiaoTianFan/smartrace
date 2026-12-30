@@ -1,4 +1,3 @@
-import {shapeDisplayGrid} from '../../src/lib/ovalBank.ts';
 /** Inspect shipped WebGL assets on a one-metre grid. No browser, no re-export.
  * `indirect` preserves each input triangle range for diagnostics. */
 import {readFileSync,existsSync,writeFileSync} from 'node:fs';
@@ -7,6 +6,7 @@ import * as T from 'three';
 import {loadModel} from '../../src/three/assets.ts';
 import {tracks} from '../../src/data/index.ts';
 import {buildTrackGeometry} from '../../src/model/index.ts';
+import {surfaceHeight} from '../../src/model/crossfall.ts';
 
 const subset=process.argv.slice(2);
 const results=[];
@@ -17,7 +17,7 @@ for(const track of tracks){
   if(!existsSync(src)){console.error('Missing',src);failed++;continue}
   const file=readFileSync(src);
   const venue=await loadModel(file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength));
-  const {samples}=shapeDisplayGrid(track.id,buildTrackGeometry(track,'forward'));
+  const {samples}=buildTrackGeometry(track,'forward');
   let drive:T.BufferGeometry;
   const pieces:{name:string,geometry:T.BufferGeometry}[]=[];
   let vertices=0,indices=0;
@@ -65,7 +65,7 @@ for(const track of tracks){
   for(const p of samples){
     for(const f of [-1,-.5,0,.5,1]){
       const off=f*((f>0?p.widthLeftM:p.widthRightM)-.24);
-      ray.origin.set(p.x+off*p.normalX,p.elevationM-off*Math.sin(p.bankRad)+3.75,-p.y-off*p.normalY);
+      ray.origin.set(p.x+off*p.normalX,surfaceHeight(p,off)+3.75,-p.y-off*p.normalY);
       const road=roadway.raycastFirst(ray,T.DoubleSide,3.4,4.1);
       if(!road){missed++;hit('missing road',p.index);continue}
       const delta=Math.abs(road.distance-3.75);

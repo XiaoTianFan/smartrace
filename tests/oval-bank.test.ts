@@ -8,7 +8,6 @@ import {buildTrackGeometry,sampleLapAtProgress,vehicleProfiles} from '../src/mod
 import {viewGeometry} from '../src/lib/viewGeometry';
 import {optimizationRecordFor} from '../src/lib/optimizedDefaults';
 import {replayPath,unpackReplay} from '../src/lib/replayFile';
-import {ovalSlope} from '../src/lib/ovalBank';
 import {loadModel,disposeGroup} from '../src/three/assets';
 import {createCarModel} from '../src/three/carModel';
 import {createGhost} from '../src/three/ghost';
@@ -33,15 +32,18 @@ test('the two historic GP routes carry the car and ghost across the shipped oval
       const {lap}=unpackReplay(Uint8Array.from(bytes).buffer,track,vehicle,record);
       const view=viewGeometry(track,dir);
       const middle=view.samples.find(p=>Math.abs(p.canonicalSM-3550)<1)!;
-      const angle=Math.atan(Math.sin(middle.bankRad));
+      const angle=middle.bankRad;
       assert.ok(Math.abs(angle-sign*9.2*Math.PI/180)<1e-8);
-      assert.ok(buildTrackGeometry(track,dir).samples.every(s=>!s.bankRad));
+      assert.equal(buildTrackGeometry(track,dir).samples[middle.index].bankRad,angle);
       for(const station of [2780,3260,3330,3362,3401,3451,3500,3550,3620,3715,3760,3810,4100]){
         const progress=dir==='forward'?station/track.lengthM:1-station/track.lengthM;
         const f=sampleLapAtProgress(lap,progress);
-        assert.ok(!f.bankRad);
+        const start=id==='indy-f1-2000'?3345:3380;
+        const u=Math.max(0,Math.min(1,(station-start+74)/130,(start+405+74-station)/130));
+        const slope=sign*Math.tan(9.2*Math.PI/180)*u**3*(10+u*(-15+6*u));
+        assert.ok(Math.abs(f.bankRad-Math.atan(slope))<.0004);
         const pose=poseAtFrame(lap,f);
-        assert.ok(Math.abs(pose.right.y-Math.sin(Math.atan(ovalSlope(id,station,dir))))<.003);
+        assert.ok(Math.abs(pose.right.y-Math.sin(Math.atan(slope)))<.003);
         ray.ray.origin.copy(pose.position);
         ray.ray.origin.y++;
         const [hit]=ray.intersectObject(road,false);

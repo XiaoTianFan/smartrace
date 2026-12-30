@@ -67,6 +67,8 @@ export interface CenterlineSample {
   widthRightM: number;
   /** Positive means the LEFT edge is lower, in the canonical direction. Reversal changes its sign. */
   bankDeg: number;
+  /** Optional second derivative of height across the road (1/m). Reversal preserves its sign. */
+  crossfallRate1pm?: number;
 }
 
 export interface CornerDefinition {
@@ -132,6 +134,11 @@ export interface VehicleProfile {
   maxDriveForceN: number;
   maxBrakeDecelMps2: number;
   frictionCoefficient: number;
+  /** Fall in effective tyre coefficient with additional aerodynamic load. Zero retains constant mu. */
+  tireLoadSensitivity?: number;
+  /** Fractional reductions in CdA and ClA inside a straight-mode window. */
+  straightDragReduction?: number;
+  straightDownforceReduction?: number;
   dragCoefficientAreaM2: number;
   downforceCoefficientAreaM2: number;
   rollingResistanceCoefficient: number;
@@ -143,6 +150,8 @@ export interface VehicleProfile {
   wheelbaseM?: number;
   /** Steering-wheel angle divided by equivalent road-wheel angle. Legacy fallback: 14:1. */
   steeringRatio?: number;
+  /** Front-wheel correction per g of transverse tyre demand. Zero is purely geometric. */
+  understeerDegPerG?: number;
   /** CG height above the axle contact plane; omission retains the legacy aggregate traction model. */
   cgHeightM?: number;
   /** Static front axle fraction on level ground. */
@@ -156,7 +165,8 @@ export type VehicleParameters = Pick<VehicleProfile,
   'massKg' | 'widthM' | 'wheelPowerKw' | 'maxDriveForceN' | 'maxBrakeDecelMps2' |
   'frictionCoefficient' | 'dragCoefficientAreaM2' | 'downforceCoefficientAreaM2' |
   'rollingResistanceCoefficient' | 'maxSpeedKph' | 'driveGripFraction' | 'drivetrain'
-> & { wheelbaseM: number; steeringRatio: number; cgHeightM: number; staticFrontWeightFraction: number; frontAeroFraction: number };
+> & { wheelbaseM: number; steeringRatio: number; understeerDegPerG: number; cgHeightM: number; staticFrontWeightFraction: number; frontAeroFraction: number;
+  tireLoadSensitivity:number; straightDragReduction:number; straightDownforceReduction:number };
 
 export interface VehicleConfiguration {
   format: 'smartrace-vehicle';
@@ -180,7 +190,8 @@ export interface VehicleLineFit {
 }
 
 export interface SteeringModel {
-  method: 'kinematic-bicycle';
+  method: 'kinematic-bicycle'|'steady-state-bicycle';
+  understeerDegPerG?: number;
   wheelbaseM: number;
   steeringRatio: number;
   positiveDirection: 'left';
@@ -191,7 +202,7 @@ export interface SteeringModel {
 export interface SteeringEstimate {
   /** Equivalent front road-wheel angle in degrees. Positive is left in selected travel. */
   roadWheelDeg: number;
-  /** Geometric steering-wheel estimate in degrees, positive left, with no artificial clamp. */
+  /** Estimated steering-wheel rotation in degrees, positive left, with no artificial clamp. */
   steeringWheelDeg: number;
 }
 
@@ -200,6 +211,13 @@ export interface LineParameters {
   apexShift: number;
   /** Fraction of usable outside half-width at corner entry. [0, 1] */
   entryWidth: number;
+  /** Fractional shift of the entry and exit targets, measured in corner spans. */
+  turnInShift: number;
+  exitShift: number;
+  /** Inside reach of the apex control. */
+  apexWidth: number;
+  /** Signed preference through the link to the next corner. Positive to driver's left. */
+  straightBias: number;
   /** Fraction of usable outside half-width at corner exit. [0, 1] */
   exitWidth: number;
   /** Bias toward this corner's geometric inside. [-.4, .4] */
@@ -208,10 +226,19 @@ export interface LineParameters {
   brakeUtilization: number;
   /** Fraction of available propulsion force used by the speed solver. [.55, 1] */
   throttleUtilization: number;
+  /** How far before the unmodified braking point to close the throttle. */
+  liftDistanceM: number;
+  /** Time scale for a full-travel throttle application on exit, in seconds. */
+  throttleRiseS: number;
+  /** Time scale for a full-travel brake release on entry, in seconds. */
+  brakeReleaseS: number;
 }
 
 export interface LineSetup {
   direction: TravelDirection;
+  /** Whole-lap guide. Signed lateral B-spline controls in 10 µm units, packed little-endian int24.
+   * Corner/global controls adjust the guide. No speed, pedal or timing data are stored here. */
+  spline?: {trackId:string; direction:TravelDirection; knots:string};
   global: LineParameters;
   /** Grip multiplier for controlled sensitivity experiments, default 1. [.75, 1.15] */
   gripScale?: number;
@@ -254,6 +281,7 @@ export interface OrientedCorner extends CornerDefinition {
 
 export interface GeometrySample {
   index: number;
+  wingFraction?: number;
   /** Arc coordinate in the selected direction, using the canonical centerline's length. */
   trackSM: number;
   canonicalSM: number;
@@ -264,6 +292,7 @@ export interface GeometrySample {
   widthLeftM: number;
   widthRightM: number;
   bankRad: number;
+  crossfallRate1pm?: number;
   tangentX: number;
   tangentY: number;
   normalX: number;

@@ -1,3 +1,5 @@
+import oldCars from './fixtures/old-cars.json';
+import {replayLaps} from '../src/lib/replayLaps';
 import {Thread} from './worker-client';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +10,7 @@ import {computeRacingApexes} from '../src/lib/racingApex';
 import {optimizationRecordFor} from '../src/lib/optimizedDefaults';
 import {unpackReplay,replayPath} from '../src/lib/replayFile';
 import {tracks} from '../src/data';
-import {simulateLap,vehicleProfiles,type LineSetup} from '../src/model';
+import {simulateLap,vehicleProfiles,type VehicleProfile,type LineSetup} from '../src/model';
 
 const vehicle=vehicleProfiles.find(v=>v.id==='aeroFormula')!;
 const track=tracks[0];
@@ -109,4 +111,32 @@ test('a slow search keeps its worker only while completed stages advance',async 
     queue.close();
     context.mock.timers.reset();
   }
+});
+
+test('an edited Cup on the reverse Spielberg grade retries at half spacing in both replay paths',async()=>{
+  const layout=tracks.find(t=>t.id==='red-bull-ring-gp')!;
+  const cup=vehicleProfiles.find(v=>v.id==='momentumFWD')!;
+  const old={...oldCars.find(v=>v.id===cup.id)!,widthM:cup.widthM,
+    name:cup.name,description:'',assumptions:[]} as VehicleProfile;
+  const setup=optimizationRecordFor(layout,cup,'reverse')!.setup;
+  const study=replayLaps(layout,old);
+  const lap=study(setup);
+  assert.equal(study(structuredClone(setup)),lap);
+  assert.equal(lap.samples.length,Math.ceil(layout.lengthM*2));
+  assert.ok(lap.diagnostics.converged && lap.diagnostics.maximumGripUsage<=1.0005);
+  assert.ok(lap.diagnostics.maximumConstraintViolationMps2<.0001);
+  assert.ok(lap.diagnostics.minimumBoundaryClearanceM>.25);
+  assert.ok(Math.abs(lap.lapTimeS-115.56471148)<.001);
+  assert.match(lap.assumptions.at(-1)!,/0\.5 m/);
+  const worker=new Thread();
+  const queue=createLapQueue(()=>worker as unknown as Worker);
+  try{
+    const other=await queue.forStudy(layout,old).get(setup);
+    assert.equal(worker.replies.length,1);
+    assert.equal(other.samples.length,lap.samples.length);
+    assert.equal(other.lapTimeS,lap.lapTimeS);
+    assert.deepEqual(other.samples[6118],lap.samples[6118]);
+    assert.deepEqual(other.diagnostics,lap.diagnostics);
+    assert.deepEqual(other.setup,setup);
+  }finally{queue.close()}
 });

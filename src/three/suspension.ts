@@ -1,3 +1,4 @@
+import {wingOpening} from '../model/straightMode';
 import {lineSamples} from '../model/lineSeries';
 import {Group,Vector3,MathUtils,type Object3D} from 'three';
 import type {LapFrame,LapResult,VehicleProfile} from '../model';
@@ -11,6 +12,26 @@ const tuning={
   aeroFormula: {front:620000,rear:680000,bar:760000,travel:.008},
   touringRWD:  {front:192000,rear:218000,bar:295000,travel:.015},
   momentumFWD: {front:112000,rear:102000,bar:190000,travel:.021},
+};
+
+// Conservative contact points on the 2.924 m skid block, floor shoulders
+// and GT splitter. Dimensions come from the Blender assets (metres).
+// The four tyre patches can straddle a crest or miss it ahead of the nose.
+function paired(x:number,y:number,z:number){
+  return [new Vector3(x,y,z),new Vector3(-x,y,z)];
+}
+const underside={
+  aeroFormula:[
+    ...Array.from({length:7},(_,i)=>paired(.108,.021,-1.245+.485*i)).flat(),
+    ...[-.45,.0,.45,.87,1.14].flatMap(z=>paired(.794,.045,z)),
+    ...paired(.337,.041,1.876),
+  ],
+  touringRWD:[
+    ...paired(.23,.046,-2.243),...paired(.58,.047,-2.201),...paired(.82,.052,-2.105),
+    ...[-.73,-.16,.85].flatMap(z=>paired(.986,.042,z)),
+    ...paired(.21,.046,1.985),
+  ],
+  momentumFWD:[],
 };
 
 export type Mount=ReturnType<typeof suspension>;
@@ -41,6 +62,7 @@ export function suspension(group:Object3D){
   const heights=new Float64Array(4);
   const rollRate=2*(rates.front*halfFront**2+rates.rear*halfRear**2)+rates.bar;
   const limit=rates.travel;
+  const probes=underside[frame.userData.profile as keyof typeof underside];
   const {clamp}=MathUtils;
   return {
     body,
@@ -75,7 +97,9 @@ export function suspension(group:Object3D){
         }
         const lever=vehicle.massKg*(vehicle.cgHeightM??.4);
         const transfer=along*lever/wheelbase;
-        const aero=.5*1.225*vehicle.downforceCoefficientAreaM2*f.speedMps**2;
+        const reduction=vehicle.straightDownforceReduction??0;
+        const wing=reduction?wingOpening(lap.trackId,lap.direction,f.trackSM,Math.abs(samples[2].canonicalSM-samples[1].canonicalSM)*n):0;
+        const aero=.5*1.225*vehicle.downforceCoefficientAreaM2*(1-reduction*wing)*f.speedMps**2;
         const share=vehicle.frontAeroFraction??.5;
         frontTravel=(transfer-aero*share)/(2*rates.front);
         rearTravel=(-transfer-aero*(1-share))/(2*rates.rear);
@@ -90,6 +114,16 @@ export function suspension(group:Object3D){
       const a=front+frontTravel,b=rear+rearTravel;
       body.position.y=(a+b)*.5;
       body.rotation.set(Math.atan((a-b)/wheelbase),0,Math.atan(roadRoll+roll));
+      if(probes.length){
+        let rise=0;
+        for(const v of probes){
+          point.copy(v).applyQuaternion(body.quaternion).add(body.position)
+            .applyQuaternion(pose.quaternion).add(pose.position);
+          const y=surface(point.x,point.z,point.y);
+          if(y!==undefined)rise=Math.max(rise,y+.004-point.y);
+        }
+        if(rise>0)body.position.y+=rise/Math.max(.8,pose.up.y);
+      }
     },
   };
 }

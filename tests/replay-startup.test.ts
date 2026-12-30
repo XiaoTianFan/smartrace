@@ -19,10 +19,10 @@ test('catalog compression reproduces every reference coordinate, profile and fin
   assert.deepEqual(restored.map(trackOptimizationFingerprint),tracks.map(trackOptimizationFingerprint));
 });
 
-test('irregular station spacing, variable widths and higher precision stay intact',()=>{
+test('irregular spacing and widths or coordinates beyond packed precision stay intact',()=>{
   const input=structuredClone(tracks.slice(0,3));
   input[0].centerline[9].u+=1.1e-12;
-  input[1].centerline[6].widthRightM+=.1;
+  input[1].centerline[6].widthRightM+=.10000001;
   input[2].centerline[17].x-=1e-8;
   const packed=packCatalog(input);
   assert.ok(packed.every(t=>Array.isArray(t.centerline)));

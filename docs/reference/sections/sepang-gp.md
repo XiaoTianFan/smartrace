@@ -12,7 +12,7 @@ In the CSV, `kerb_profile` identifies raised, low or recessed sections. `crest_m
 
 | Turn | Hand | Apex | Road | Inside kerb | Exit kerb | Apron | Paving | Gravel | Margin |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| [T1](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=sepang-gp&at=654.00) | right | 654.0 | 19.00 | 1.31 | 1.53 | 7.00 | 2.01 | 42.15 | 4.01 |
+| [T1](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=sepang-gp&at=654.00) | right | 654.0 | 16.00 | 1.31 | 1.53 | 7.00 | 2.01 | 42.15 | 4.01 |
 | [T2](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=sepang-gp&at=782.00) | left | 782.0 | 16.00 | 1.31 | 1.53 | 2.00 | 5.00 | 9.01 | 6.00 |
 | [T3](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=sepang-gp&at=1009.00) | right | 1009.0 | 16.00 | 1.31 | 1.53 | 2.00 | 3.00 | 51.00 | 4.00 |
 | [T4](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=sepang-gp&at=1570.00) | right | 1570.0 | 16.00 | 1.31 | 1.53 | 1.00 | 5.00 | 54.05 | 4.00 |
@@ -26,4 +26,4 @@ In the CSV, `kerb_profile` identifies raised, low or recessed sections. `crest_m
 | [T12](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=sepang-gp&at=3869.00) | left | 3869.0 | 16.00 | 1.31 | 1.53 | 2.00 | 6.01 | 29.05 | 5.01 |
 | [T13](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=sepang-gp&at=4045.00) | right | 4045.0 | 16.00 | 1.31 | 1.53 | 4.00 | 4.04 | 27.26 | 5.05 |
 | [T14](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=sepang-gp&at=4216.00) | right | 4216.0 | 16.00 | 1.31 | 1.53 | 4.00 | 4.00 | 34.02 | 5.00 |
-| [T15](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=sepang-gp&at=5147.00) | left | 5147.0 | 18.30 | 1.31 | 1.53 | 3.00 | 3.62 | 40.54 | 3.62 |
+| [T15](https://smartrace.xiaotianfanx.com/?view=driver&car=aeroFormula&track=sepang-gp&at=5147.00) | left | 5147.0 | 16.00 | 1.31 | 1.53 | 3.00 | 3.79 | 42.50 | 3.79 |

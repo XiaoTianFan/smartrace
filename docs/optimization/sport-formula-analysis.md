@@ -1,6 +1,8 @@
-# Historic Sport / Motorcycle: Formula Aero optimization
+# Archived Formula study for Indianapolis Sport
 
-This comparison uses Indianapolis Motor Speedway's Historic Sport / Motorcycle Road Course in its canonical **counterclockwise** direction, the unchanged default Formula Aero car, and model **point-mass-1.4.1** at 1 m spacing. These are calculated study results on the app's reference geometry, rather than measured GRID telemetry. Source: [the completed case record](cases/indy-sport-historic--aeroFormula--forward.json).
+This page records the earlier 1.4.1 model. The [current case](cases/indy-sport-historic--aeroFormula--forward.json) and the [current search method](README.md) use a new car and trajectory.
+
+This comparison uses Indianapolis Motor Speedway's Historic Sport / Motorcycle Road Course in its canonical **counterclockwise** direction, the unchanged default Formula Aero car, and model **point-mass-1.4.1** at 1 m spacing. These are calculated study results on the app's reference geometry, rather than measured GRID telemetry. Source: [the completed case record](https://github.com/XiaoTianFan/smartrace/blob/e31305b/docs/optimization/cases/indy-sport-historic--aeroFormula--forward.json).
 
 The 1.4.1 grade-force correction preserves the flat-track calculation. Regenerating all six Sport / Motorcycle cases produced exactly the same saved global/corner setups and reference/global/final lap times as 1.4.0, so the numerical analysis below is unchanged.
 

@@ -48,6 +48,7 @@ def path(layout):
     # incoming ray stays in world space even when a replay runs in reverse.
     n=columns*ceil(guide['length']/(8*columns))
     x=points[:,:3]+np.column_stack((points[:,3],points[:,4],-points[:,5]))*points[:,8:9]
+    if points.shape[1]>9:x[:,2]+=.5*points[:,9]*points[:,8]**2
     x[:,2]+=.84
     u=np.arange(n)/n*len(x)
     a=u.astype(int)

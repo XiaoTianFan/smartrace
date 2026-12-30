@@ -4,13 +4,19 @@ import type {
   SteeringEstimate, SteeringModel, TrackDefinition, TravelDirection, VehicleProfile, VehicleLineFit,
 } from './schema';
 import { PeriodicPath, PeriodicSpline, type SpatialColumns } from './periodicCurve';
+import {localBank,surfaceHeight} from './crossfall';
+import {racingOffsets} from './racingSpline';
+import {rampBrakeOnsets} from './brakeRamp';
+import {pedalEnvelope,pedalState} from './pedalEnvelope';
+export {pedalState} from './pedalEnvelope';
+import {wingOpening} from './straightMode';
 import { elevationAt, validateElevationProfile } from './elevation';
-import { hasAxleParameters, vehicleForceState as forceState, vehicleFrictionSnapshot } from './vehicleDynamics';
+import { AIR_DENSITY, hasAxleParameters, vehicleForceState as forceState, vehicleFrictionSnapshot, liftPerSpeedSquared, lateralCapacity } from './vehicleDynamics';
 import type { ForceState, SegmentGeometry } from './vehicleDynamics';
-import { smoothCorridorLimit, trajectoryCurvatureAt, trajectoryCurvatureBounds, trajectoryGradeBounds } from './trajectoryGeometry';
+import { smoothCorridorLimit, trajectoryCurvatureAt, trajectoryBounds } from './trajectoryGeometry';
 
 const DEG = Math.PI / 180;
-export const MODEL_VERSION = 'point-mass-1.4.1';
+export const MODEL_VERSION = 'point-mass-2.0.0';
 export const DEFAULT_TRAJECTORY_SPACING_M = 1;
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 const wrap = (x: number, period: number) => ((x % period) + period) % period;
@@ -19,37 +25,65 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const parameterRanges: Record<keyof LineParameters, { min: number; max: number; step: number }> = {
   apexShift: { min: -.35, max: .35, step: .01 },
   entryWidth: { min: 0, max: 1, step: .01 },
+  turnInShift: {min: -.3, max:.3, step:.01},
+  apexWidth: {min:0,max:1,step:.01},
+  exitShift: {min:-.3,max:.3,step:.01},
+  straightBias: {min:-1,max:1,step:.01},
   exitWidth: { min: 0, max: 1, step: .01 },
   lineBias: { min: -.4, max: .4, step: .01 },
   brakeUtilization: { min: .55, max: 1, step: .01 },
   throttleUtilization: { min: .55, max: 1, step: .01 },
+  liftDistanceM:{min:0, max:100, step:1},
+  throttleRiseS:{min:.10, max:1.5, step:.01},
+  brakeReleaseS:{min:.10, max:1, step:.01},
 };
 
 export function defaultLineSetup(direction: TravelDirection = 'forward'): LineSetup {
   return {
     direction,
-    global: { apexShift: .05, entryWidth: .82, exitWidth: .82, lineBias: 0, brakeUtilization: 1, throttleUtilization: 1 },
+    global: { apexShift: .05, entryWidth: .82, exitWidth: .82, apexWidth:.78, turnInShift:0, exitShift:0, straightBias:0, lineBias: 0, brakeUtilization: 1, throttleUtilization: 1, liftDistanceM:0,throttleRiseS:.28,brakeReleaseS:.25 },
     corners: {},
   };
 }
 export const defaultSetup = defaultLineSetup;
 
+/** Neutral targets for edits around a solved spatial guide. */
+export function guideSetup(spline:NonNullable<LineSetup['spline']>):LineSetup {
+  const setup=defaultLineSetup(spline.direction);
+  Object.assign(setup.global,{apexShift:0,entryWidth:.92,apexWidth:.92,exitWidth:.92});
+  return {...setup,spline};
+}
+
 /** Generic and explicit defaults preserve older vehicle-profile exports without inventing measured specifications. */
 export const LEGACY_STEERING_PARAMETERS = Object.freeze({ wheelbaseM: 2.7, steeringRatio: 14 });
 
-export function resolveSteeringParameters(vehicle: Pick<VehicleProfile, 'wheelbaseM' | 'steeringRatio'>): SteeringModel {
+export function resolveSteeringParameters(vehicle: Pick<VehicleProfile, 'wheelbaseM' | 'steeringRatio' | 'understeerDegPerG'>): SteeringModel {
   const wheelbaseM = vehicle.wheelbaseM ?? LEGACY_STEERING_PARAMETERS.wheelbaseM;
   const steeringRatio = vehicle.steeringRatio ?? LEGACY_STEERING_PARAMETERS.steeringRatio;
   if (!Number.isFinite(wheelbaseM) || wheelbaseM <= 0 || !Number.isFinite(steeringRatio) || steeringRatio <= 0) {
     throw new Error('Steering wheelbase and ratio must be finite and positive.');
   }
-  return { method: 'kinematic-bicycle', wheelbaseM, steeringRatio, positiveDirection: 'left', usesFallback: vehicle.wheelbaseM === undefined || vehicle.steeringRatio === undefined };
+  const understeerDegPerG=vehicle.understeerDegPerG??0;
+  if(!Number.isFinite(understeerDegPerG)||understeerDegPerG<0||understeerDegPerG>2)
+    throw new Error('Understeer gradient must be between 0 and 2 degrees per g.');
+  return { method: understeerDegPerG?'steady-state-bicycle':'kinematic-bicycle',
+    ...(understeerDegPerG?{understeerDegPerG}:{}),wheelbaseM,steeringRatio,positiveDirection:'left',
+    usesFallback:vehicle.wheelbaseM===undefined||vehicle.steeringRatio===undefined };
 }
 
-/** No-slip bicycle estimate for the fitted path; it does not model tire slip, compliance or understeer. */
-export function estimateSteering(curvature1pm: number, parameters: Pick<SteeringModel, 'wheelbaseM' | 'steeringRatio'>): SteeringEstimate {
-  const roadWheelDeg = Math.atan(parameters.wheelbaseM * curvature1pm) / DEG;
-  return { roadWheelDeg, steeringWheelDeg: roadWheelDeg * parameters.steeringRatio };
+/** Quasi-steady single-track relation. Use lateral demand in the road plane,
+ * including bank relief. The extra angle represents the difference in slip
+ * between axles. It cannot create any more tyre force. */
+export function estimateSteering(curvature1pm:number,
+    parameters:Pick<SteeringModel,'wheelbaseM'|'steeringRatio'|'understeerDegPerG'>,
+    speedMps=0,gradeRad=0,bankRad=0):SteeringEstimate {
+  let roadWheelDeg=Math.atan(parameters.wheelbaseM*curvature1pm)/DEG;
+  if(parameters.understeerDegPerG){
+    const c=Math.cos(gradeRad);
+    const lateralG=(speedMps*c)**2*curvature1pm*Math.cos(bankRad)/9.80665-c*Math.sin(bankRad);
+    roadWheelDeg+=parameters.understeerDegPerG*lateralG;
+  }
+  return {roadWheelDeg,steeringWheelDeg:roadWheelDeg*parameters.steeringRatio};
 }
 
 export function effectiveParameters(setup: LineSetup, cornerId: string): LineParameters {
@@ -67,7 +101,7 @@ function validateTrack(track: TrackDefinition): void {
   if (!(track.lengthM > 30) || track.centerline.length < 8) throw new Error('A track needs positive length and at least eight centerline samples.');
   let last = -1;
   for (const p of track.centerline) {
-    if (![p.u, p.x, p.y, p.elevationM, p.widthLeftM, p.widthRightM, p.bankDeg].every(Number.isFinite)) throw new Error('Track samples must contain finite numeric fields.');
+    if (![p.u, p.x, p.y, p.elevationM, p.widthLeftM, p.widthRightM, p.bankDeg, p.crossfallRate1pm ?? 0].every(Number.isFinite)) throw new Error('Track samples must contain finite numeric fields.');
     if (p.u < 0 || p.u >= 1 || p.u <= last) throw new Error('Track samples must have strictly increasing u in [0,1).');
     if (p.widthLeftM <= 0 || p.widthRightM <= 0) throw new Error('Track half-widths must be positive.');
     last = p.u;
@@ -89,6 +123,9 @@ function validateVehicle(vehicle: VehicleProfile): void {
     vehicle.maxBrakeDecelMps2, vehicle.frictionCoefficient, vehicle.maxSpeedKph, vehicle.driveGripFraction];
   if (!positive.every(n => Number.isFinite(n) && n > 0)) throw new Error('Vehicle mass, power, force, grip and speed limits must be positive.');
   if (vehicle.driveGripFraction > 1) throw new Error('Drive grip fraction must not exceed one.');
+  for(const v of [vehicle.straightDragReduction,vehicle.straightDownforceReduction,vehicle.tireLoadSensitivity]){
+    if(v!==undefined&&(!Number.isFinite(v)||v<0||v>=1))throw new Error('Tyre and wing factors must be in [0,1).');
+  }
   if (![vehicle.dragCoefficientAreaM2, vehicle.downforceCoefficientAreaM2, vehicle.rollingResistanceCoefficient].every(n => Number.isFinite(n) && n >= 0)) throw new Error('Vehicle resistance/aero coefficients must be nonnegative.');
   if (!['FWD', 'RWD', 'AWD'].includes(vehicle.drivetrain)) throw new Error('Unknown vehicle drivetrain.');
   if (vehicle.cgHeightM !== undefined && (!Number.isFinite(vehicle.cgHeightM) || vehicle.cgHeightM <= 0 || vehicle.cgHeightM > 1.2)) throw new Error('Vehicle CG height must be positive and at most 1.2 m.');
@@ -121,6 +158,7 @@ function sourceAt(points: CenterlineSample[], u: number): CenterlineSample {
     u, x: smooth.x.value, y: smooth.y.value, elevationM: smooth.z.value,
     widthLeftM: lerp(p0.widthLeftM, p1.widthLeftM, t),
     widthRightM: lerp(p0.widthRightM, p1.widthRightM, t), bankDeg: lerp(p0.bankDeg, p1.bankDeg, t),
+    crossfallRate1pm: lerp(p0.crossfallRate1pm??0, p1.crossfallRate1pm??0, t),
   };
 }
 
@@ -172,10 +210,12 @@ export function buildTrackGeometry(track: TrackDefinition, direction: TravelDire
     const dx = xs[next] - xs[prev], dy = ys[next] - ys[prev], norm = Math.hypot(dx, dy) || 1;
     return {
       index: i, trackSM: i / n * track.lengthM, canonicalSM: p.u * track.lengthM, progress: i / n,
+      wingFraction:wingOpening(track.id,direction,i/n*track.lengthM,track.lengthM),
       x: xs[i], y: ys[i], elevationM: options.includeElevation === false ? 0 : zs[i],
       widthLeftM: reverse ? p.widthRightM : p.widthLeftM,
       widthRightM: reverse ? p.widthLeftM : p.widthRightM,
       bankRad: options.includeBanking === false ? 0 : (reverse ? -p.bankDeg : p.bankDeg) * DEG,
+      crossfallRate1pm: options.includeBanking === false ? 0 : p.crossfallRate1pm,
       tangentX: dx / norm, tangentY: dy / norm, normalX: -dy / norm, normalY: dx / norm,
     };
   });
@@ -196,9 +236,9 @@ function makeAnchors(geometry: OrientedTrackGeometry, setup: LineSetup, shape: L
     const span = wrap(c.endM - c.startM, L);
     const apexRatio = clamp(wrap(c.apexM - c.startM, L) / span + clamp(p.apexShift + shape.apexOffset, -.35, .35), .12, .88);
     anchors.push(
-      { s: c.startM, offset: clamp(sign * (-p.entryWidth + p.lineBias * .5), -.97, .97) },
-      { s: wrap(c.startM + span * apexRatio, L), offset: clamp(sign * (.78 + p.lineBias * .4), -.97, .97) },
-      { s: c.endM, offset: clamp(sign * (-p.exitWidth + p.lineBias * .5), -.97, .97) },
+      { s: wrap(c.startM+span*Math.min(apexRatio-.09,p.turnInShift),L), offset: clamp(sign * (-p.entryWidth + p.lineBias * .5), -.97, .97) },
+      { s: wrap(c.startM + span * apexRatio, L), offset: clamp(sign * (p.apexWidth + p.lineBias * .4), -.97, .97) },
+      { s: wrap(c.endM+span*Math.max(apexRatio-.91,p.exitShift),L), offset: clamp(sign * (-p.exitWidth + p.lineBias * .5), -.97, .97) },
     );
   }
   anchors.sort((a, b) => a.s - b.s);
@@ -247,6 +287,7 @@ interface PathPoint extends GeometrySample {
   curvatureEnvelope: number; curvatureMinimum: number; curvatureMaximum: number;
   gradeMinimum: number; gradeMaximum: number;
   brakeUtil: number; throttleUtil: number; cornerId: string | null;
+  liftDistanceM:number; throttleRiseS:number; brakeReleaseS:number;
 }
 
 /** Fit a smooth path to the editable anchors by minimizing discrete bending energy.
@@ -291,11 +332,11 @@ function refineOffsets(geometry: OrientedTrackGeometry, initial: number[], ancho
     const x = m2.x - 4 * m1.x + 6 * p.x - 4 * p1.x + p2.x + distanceWeight * (2 * p.x - m1.x - p1.x);
     const y = m2.y - 4 * m1.y + 6 * p.y - 4 * p1.y + p2.y + distanceWeight * (2 * p.y - m1.y - p1.y);
     const z = m2.elevationM - 4 * m1.elevationM + 6 * p.elevationM - 4 * p1.elevationM + p2.elevationM + distanceWeight * (2 * p.elevationM - m1.elevationM - p1.elevationM);
-    const nz = -Math.sin(p.bankRad);
+    const nz = -Math.tan(p.bankRad);
     diagonal[i] = (6 + 2 * distanceWeight) * (1 + nz ** 2) + weights[i];
     preconditioner[i] = 6 + 2 * distanceWeight + weights[i];
     rhs[i] = -(p.normalX * x + p.normalY * y + nz * z) + weights[i] * initial[i];
-    const alignment = (q: GeometrySample) => p.normalX * q.normalX + p.normalY * q.normalY - nz * Math.sin(q.bankRad);
+    const alignment = (q: GeometrySample) => p.normalX * q.normalX + p.normalY * q.normalY - nz * Math.tan(q.bankRad);
     cMinus2[i] = alignment(m2); cMinus1[i] = (-4 - distanceWeight) * alignment(m1);
     cPlus1[i] = (-4 - distanceWeight) * alignment(p1); cPlus2[i] = alignment(p2);
   }
@@ -360,6 +401,19 @@ function contains(s: number, start: number, end: number, L: number): boolean {
   return wrap(s - start, L) <= wrap(end - start, L);
 }
 
+/** Cover a wrapped interval plus one candidate on either side. Keep the
+ * inclusive test for endpoints exactly on a sample despite round-off. */
+function eachCornerStation(samples: readonly {trackSM:number}[], start:number,end:number,
+    length:number, visit:(index:number)=>void){
+  const n=samples.length;
+  const first=Math.floor(wrap(start,length)*n/length)-1;
+  const count=Math.min(n,Math.ceil(wrap(end-start,length)*n/length)+4);
+  for(let k=first;k<first+count;k++){
+    const i=(k+n)%n;
+    if(contains(samples[i].trackSM,start,end,length))visit(i);
+  }
+}
+
 /** Local quadratic geometry fit, not a filter on speed or pedals.
  * Five stations span roughly 16 m independent of the sample resolution. This avoids interpreting
  * sub-meter tracing/interpolation noise as a sequence of separate steering inputs.
@@ -401,16 +455,82 @@ function fittedCurvature(points: PathPoint[], i: number): number {
   return denominator > 1e-10 ? 2 * (x[1] * y[2] - y[1] * x[2]) / denominator : 0;
 }
 
-function buildPath(geometry: OrientedTrackGeometry, vehicle: VehicleProfile, setup: LineSetup, options: SimulationOptions, shape: LineShape = DEFAULT_LINE_SHAPE): { points: PathPoint[]; clearance: number; pathCurve: PeriodicPath } {
+/** Only independent straights have a free lateral target. In a linked
+ * pair the next entry and the preceding exit already share that road. */
+export function straightAfter(corners:OrientedCorner[],i:number,lengthM:number) {
+  const current=corners[i],next=corners[(i+1)%corners.length];
+  if(!current || !next)return 0;
+  const gap=wrap(next.startM-current.endM,lengthM);
+  return gap>35 && gap<wrap(next.apexM-current.endM,lengthM)?gap:0;
+}
+
+interface LinePath { points:PathPoint[]; clearance:number; pathCurve:PeriodicPath }
+
+/** One entry per solver worker. A pedal edit changes the acceleration
+ * constraints without moving the car. Keep the last path only. Its inputs
+ * include both road grids and every control affecting lateral position. */
+let lastPath: {
+  road:OrientedTrackGeometry; reference:OrientedTrackGeometry;
+  key:string; path:LinePath;
+} | undefined;
+
+function applyPedals(points:PathPoint[], geometry:OrientedTrackGeometry, params:LineParameters[], setup:LineSetup) {
+  const apexOrder=[...geometry.corners].sort((a,b)=>a.apexM-b.apexM);
+  const fallback=effectiveParameters(setup,'');
+  let j=0;
+  for (const point of points) {
+    while(j<apexOrder.length&&apexOrder[j].apexM<point.trackSM)j++;
+    const before=apexOrder[j===0?apexOrder.length-1:j-1];
+    const after=apexOrder[j===apexOrder.length?0:j];
+    const entry=params[(after?.directionIndex??0)-1]??fallback;
+    const exit=params[(before?.directionIndex??0)-1]??fallback;
+    point.brakeUtil=entry.brakeUtilization;
+    point.throttleUtil=exit.throttleUtilization;
+    point.liftDistanceM=entry.liftDistanceM;
+    point.brakeReleaseS=entry.brakeReleaseS;
+    point.throttleRiseS=exit.throttleRiseS;
+  }
+}
+
+function buildPath(geometry: OrientedTrackGeometry, vehicle: VehicleProfile, setup: LineSetup, options: SimulationOptions, shape: LineShape = DEFAULT_LINE_SHAPE,reference=geometry,
+    guard?:()=>OrientedTrackGeometry): LinePath {
   const margin = options.marginM ?? .25;
   const legacy=options.curvatureMode==='legacy-fitted';
   const anchors = makeAnchors(geometry, setup, shape), n = geometry.samples.length, L = geometry.lengthM;
-  const normalized = smoothPeriodic(geometry.samples.map(p => anchorOffset(anchors, p.trackSM, L)), Math.max(1, Math.round(3 * (4 / (L / n)) ** 2)));
+  const params=geometry.corners.map(c=>effectiveParameters(setup,c.id));
+  const links=geometry.corners.flatMap((c,i)=>{
+    const gap=straightAfter(geometry.corners,i,L);
+    return gap&&params[i].straightBias!==0?[{from:c.endM,gap,bias:params[i].straightBias}]:[];
+  });
+  const key=setup.spline?JSON.stringify([setup.spline.knots,vehicle.widthM,margin,legacy,anchors,links]):'';
+  if(key&&lastPath?.road===geometry&&lastPath.reference===reference&&lastPath.key===key){
+    // The samples, segments and telemetry returned to callers are independent
+    // records. Only the private point buffer carries these two mutable limits.
+    applyPedals(lastPath.path.points,geometry,params,setup);
+    return lastPath.path;
+  }
   const leftWidths = geometry.samples.map(p => p.widthLeftM - vehicle.widthM / 2 - margin);
   const rightWidths = geometry.samples.map(p => p.widthRightM - vehicle.widthM / 2 - margin);
-  const refinedOffsets = refineOffsets(geometry, normalized.map((d, i) => d * (d >= 0 ? leftWidths[i] : rightWidths[i])), anchors, leftWidths, rightWidths, shape.anchorWeightScale, shape.distanceWeight,legacy);
-  const offsets=legacy?refinedOffsets:refinedOffsets.map((offset,i)=>smoothCorridorLimit(offset,-.97*rightWidths[i],.97*leftWidths[i]));
-  const apexOrder = [...geometry.corners].sort((a, b) => a.apexM - b.apexM);
+  const linkOffset=(s:number)=>{
+    for(const {from,gap,bias} of links){
+      const d=wrap(s-from,L);
+      if(d<gap)return bias*Math.sin(Math.PI*d/gap)**2;
+    }
+    return 0;
+  };
+  let offsets:number[];
+  if(setup.spline){
+    const base=makeAnchors(geometry,guideSetup(setup.spline),DEFAULT_LINE_SHAPE);
+    const moved=links.length||anchors.length!==base.length||anchors.some((a,i)=>a.s!==base[i].s||a.offset!==base[i].offset);
+    const adjust=moved?(s:number)=>anchorOffset(anchors,s,L)-anchorOffset(base,s,L)+linkOffset(s):undefined;
+    offsets=racingOffsets(setup.spline,reference,geometry,leftWidths,rightWidths,adjust,adjust?guard?.():undefined);
+  }else{
+    const normalized=smoothPeriodic(geometry.samples.map(p=>anchorOffset(anchors,p.trackSM,L)+linkOffset(p.trackSM)),Math.max(1,Math.round(3*(4/(L/n))**2)));
+    const refinedOffsets=refineOffsets(geometry,normalized.map((d,i)=>d*(d>=0?leftWidths[i]:rightWidths[i])),anchors,leftWidths,rightWidths,shape.anchorWeightScale,shape.distanceWeight,legacy);
+    offsets=legacy?refinedOffsets:refinedOffsets.map((offset,i)=>smoothCorridorLimit(offset,-.97*rightWidths[i],.97*leftWidths[i]));
+  }
+  const cornerAt=new Array<string|null>(n).fill(null);
+  for(const c of geometry.corners)eachCornerStation(geometry.samples,c.startM,c.endM,L,i=>{cornerAt[i]??=c.id;});
   let clearance = Infinity;
   const points: PathPoint[] = geometry.samples.map((p, i) => {
     const left = p.widthLeftM - vehicle.widthM / 2 - margin;
@@ -418,54 +538,51 @@ function buildPath(geometry: OrientedTrackGeometry, vehicle: VehicleProfile, set
     if (left <= 0 || right <= 0) throw new Error('The vehicle does not fit the supplied road half-widths and margin.');
     const offset = offsets[i];
     clearance = Math.min(clearance, p.widthLeftM - offset - vehicle.widthM / 2, p.widthRightM + offset - vehicle.widthM / 2);
-    const current = geometry.corners.find(c => contains(p.trackSM, c.startM, c.endM, L));
-    const nextApexIndex = apexOrder.findIndex(c => c.apexM >= p.trackSM);
-    const nextIndex = nextApexIndex < 0 ? 0 : nextApexIndex;
-    const next = apexOrder[nextIndex], previous = apexOrder[wrap(nextIndex - 1, apexOrder.length)];
-    const brakeP = effectiveParameters(setup, next?.id ?? '');
-    const throttleP = effectiveParameters(setup, previous?.id ?? '');
     return {
       ...p, x: p.x + p.normalX * offset, y: p.y + p.normalY * offset,
       // Lateral movement on a bank also changes height, using the given cross-slope convention.
-      elevationM: p.elevationM - offset * Math.sin(p.bankRad),
+      elevationM: surfaceHeight(p,offset),
+      bankRad: localBank(p.bankRad,offset,p.crossfallRate1pm),
       offset, ds: 0, curvature: 0, curvatureEnvelope:0, curvatureMinimum:0, curvatureMaximum:0,
       grade: 0, gradeMinimum:0, gradeMaximum:0, verticalCurvature: 0,
-      brakeUtil: brakeP.brakeUtilization, throttleUtil: throttleP.throttleUtilization, cornerId: current?.id ?? null,
+      brakeUtil: 1, throttleUtil: 1, liftDistanceM:0,throttleRiseS:.28,brakeReleaseS:.25, cornerId: cornerAt[i],
     };
   });
   const pathCurve = new PeriodicPath(points);
   for (let i = 0; i < n; i++) {
-    const a = points[(i + n - 1) % n], b = points[i], c = points[(i + 1) % n];
-    const ab = Math.hypot(b.x - a.x, b.y - a.y), bc = Math.hypot(c.x - b.x, c.y - b.y), ac = Math.hypot(c.x - a.x, c.y - a.y);
-    const cross = (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
-    b.curvature = ab * bc * ac > 1e-9 ? 2 * cross / (ab * bc * ac) : 0;
+    const b = points[i], c = points[(i + 1) % n];
     const curve = pathCurve.segment(i, 0), horizontal = Math.hypot(curve.x.first, curve.y.first);
     b.ds = Math.max(.02, pathCurve.length(i));
     // Segment-average grade conserves gravitational potential in the speed solve.
     b.grade = Math.asin(clamp((c.elevationM - b.elevationM) / b.ds, -1, 1));
     const horizontalSecond = horizontal > 1e-8 ? (curve.x.first * curve.x.second + curve.y.first * curve.y.second) / horizontal : 0;
     b.verticalCurvature = (horizontal * curve.z.second - curve.z.first * horizontalSecond) / Math.max(1e-8, (horizontal * horizontal + curve.z.first ** 2) ** 1.5);
-  }
-  for (let i = 0; i < n; i++) {
-    points[i].curvature=legacy?fittedCurvature(points,i):trajectoryCurvatureAt(pathCurve,i,0);
     if(!legacy){
-      const curvature=trajectoryCurvatureBounds(pathCurve,i),grade=trajectoryGradeBounds(pathCurve,i);
-      points[i].curvatureEnvelope=curvature.envelope;
-      points[i].curvatureMinimum=curvature.minimum;points[i].curvatureMaximum=curvature.maximum;
-      points[i].gradeMinimum=grade.minimum;points[i].gradeMaximum=grade.maximum;
+      const bounds=trajectoryBounds(pathCurve,i,curve);
+      b.curvature=bounds.initial;
+      b.curvatureEnvelope=bounds.envelope;
+      b.curvatureMinimum=bounds.minimum;
+      b.curvatureMaximum=bounds.maximum;
+      b.gradeMinimum=bounds.gradeMinimum;
+      b.gradeMaximum=bounds.gradeMaximum;
     }
   }
+  if(legacy)for(let i=0;i<n;i++)points[i].curvature=fittedCurvature(points,i);
   if(legacy)for(let i=0;i<n;i++)points[i].curvatureEnvelope=Math.abs(points[i].curvature)>=Math.abs(points[(i+1)%n].curvature)?points[i].curvature:points[(i+1)%n].curvature;
-  return { points, clearance, pathCurve };
+  applyPedals(points,geometry,params,setup);
+  const path={points,clearance,pathCurve};
+  if(key)lastPath={road:geometry,reference,key,path};
+  return path;
 }
 
 function localGeometry(p: PathPoint): SegmentGeometry {
-  return { curvature: p.curvature, grade: p.grade, bank: p.bankRad, verticalCurvature: p.verticalCurvature, brakeUtil: p.brakeUtil, throttleUtil: p.throttleUtil };
+  return { curvature: p.curvature, grade: p.grade, bank: p.bankRad, verticalCurvature: p.verticalCurvature, brakeUtil: p.brakeUtil, throttleUtil: p.throttleUtil,wingFraction:p.wingFraction };
 }
 
 function segmentGeometry(a: PathPoint, b: PathPoint): SegmentGeometry {
   return {
     curvature: a.curvatureEnvelope,
+    wingFraction:a.wingFraction,
     grade: a.grade, bank: (a.bankRad + b.bankRad) / 2,
     verticalCurvature: Math.min(a.verticalCurvature, b.verticalCurvature),
     brakeUtil: Math.min(a.brakeUtil, b.brakeUtil), throttleUtil: Math.min(a.throttleUtil, b.throttleUtil),
@@ -483,12 +600,14 @@ interface SegmentForceEnvelope {
 const G=9.80665;
 type Interval=readonly [number,number];
 function intervalProduct(a:Interval,b:Interval):Interval{
-  const values=[a[0]*b[0],a[0]*b[1],a[1]*b[0],a[1]*b[1]];
-  return [Math.min(...values),Math.max(...values)];
+  const p=a[0]*b[0],q=a[0]*b[1],r=a[1]*b[0],s=a[1]*b[1];
+  return [Math.min(p,q,r,s),Math.max(p,q,r,s)];
 }
 function trigInterval(low:number,high:number,cosine:boolean):Interval{
+  if(low===0&&high===0)return cosine?[1,1]:[0,0];
   const f=cosine?Math.cos:Math.sin;
-  let minimum=Math.min(f(low),f(high)),maximum=Math.max(f(low),f(high));
+  const a=f(low),b=f(high);
+  let minimum=Math.min(a,b),maximum=Math.max(a,b);
   const origin=cosine?0:Math.PI/2;
   for(let k=Math.ceil((low-origin)/Math.PI);origin+k*Math.PI<=high;k++){
     const value=k%2===0?1:-1;minimum=Math.min(minimum,value);maximum=Math.max(maximum,value);
@@ -526,7 +645,7 @@ function boundedForceState(v2:number,p:SegmentGeometry,car:VehicleProfile,mu:num
   // A zero-bank force evaluation encodes the lower normal-load / upper lateral-
   // demand envelope in the existing axle solver. This is a constraint calculation,
   // never the rendered/exported trajectory or its vertical-curvature telemetry.
-  const boundedGeometry:SegmentGeometry={brakeUtil:p.brakeUtil,throttleUtil:p.throttleUtil,
+  const boundedGeometry:SegmentGeometry={brakeUtil:p.brakeUtil,throttleUtil:p.throttleUtil,wingFraction:p.wingFraction,
     grade:0,bank:0,curvature:lateral/squaredSpeed,
     verticalCurvature:e.normalSpeedMinimum+(vertical?p.verticalCurvature:0)+(e.normalMinimum-G)/squaredSpeed};
   const f=forceState(squaredSpeed,boundedGeometry,car,mu,true,mode);
@@ -538,21 +657,112 @@ function boundedForceState(v2:number,p:SegmentGeometry,car:VehicleProfile,mu:num
 }
 
 function lateralSpeedLimit(p: SegmentGeometry, car: VehicleProfile, mu: number, vertical: boolean, envelope?:SegmentForceEnvelope): number {
+  const lift=liftPerSpeedSquared(car,p.wingFraction);
+  const cosGrade=Math.cos(p.grade), sinBank=Math.sin(p.bank), cosBank=Math.cos(p.bank);
+  const k=cosGrade**2*p.curvature;
+  const normal0=envelope?.normalMinimum??G*cosGrade*cosBank;
+  const normal1=(envelope?.normalSpeedMinimum??k*sinBank)+(vertical?p.verticalCurvature:0);
+  const lateral0=envelope?.lateralMinimum??-G*cosGrade*sinBank;
+  const lateral1=envelope?.lateralSpeedMinimum??k*cosBank;
+  function feasible(v2:number) {
+    const aero=v2*lift;
+    const normal=Math.max(0,normal0+v2*normal1+aero);
+    const lateral=Math.abs(lateral0+v2*lateral1);
+    const demand=envelope?Math.max(lateral,Math.abs(envelope.lateralMaximum+v2*envelope.lateralSpeedMaximum)):lateral;
+    return demand<=lateralCapacity(car,mu,normal,aero);
+  }
   let lo = 0, hi = (car.maxSpeedKph / 3.6) ** 2;
-  const upper = boundedForceState(hi, p, car, mu, vertical, 'lateral',envelope);
-  if (Math.abs(upper.lateral) <= upper.lateralLimit) return Math.sqrt(hi);
+  if (feasible(hi)) return Math.sqrt(hi);
   for (let k = 0; k < 35; k++) {
-    const mid = (lo + hi) / 2, f = boundedForceState(mid, p, car, mu, vertical, 'lateral',envelope);
-    if (Math.abs(f.lateral) <= f.lateralLimit) lo = mid;
+    const mid = (lo + hi) / 2;
+    if (feasible(mid)) lo = mid;
     else hi = mid;
   }
   return Math.sqrt(lo);
+}
+
+/** Largest feasible squared speed. The known endpoint bounds the solution
+ * before a second force query is necessary. A safeguarded secant step is
+ * especially effective on power-limited straights. At sharp grip transitions
+ * fall back to bisection and always return the feasible side. */
+function reachableEnergy(previous: number, cap: number, distance: number, limit: (v2: number) => number,
+    legacy: boolean) {
+  const twiceDistance = 2 * distance;
+  const fixed = legacy ? Infinity : limit(previous);
+  const residual = (e: number) => e - previous - twiceDistance *
+    (Math.min(fixed, limit(legacy ? (e + previous) * .5 : e)) + 1e-8);
+  let hi = Math.min(cap, previous + twiceDistance * (fixed + 1e-8));
+  if (hi <= 0) return 0;
+  let err = residual(hi);
+  if (err <= 1e-11) return hi;
+  let lo = 0;
+  if (!legacy) {
+    // A secant initialized by the slope of the energy term. A sharp
+    // curvature peak can change which axle limits the available force.
+    let next = Math.max(0, hi - err);
+    let x = hi, y = err;
+    for (let k = 0; k < 6; k++) {
+      const delta = residual(next);
+      if (delta <= 0) {
+        lo = next;
+        if (delta >= -1e-6) return lo;
+      } else {
+        hi = next;
+        err = delta;
+      }
+      if (hi - lo < 1e-6) return lo;
+      const candidate = next - delta * ((next - x) / (delta - y));
+      x = next; y = delta;
+      if (!(candidate > lo && candidate < hi)) {
+        if (err <= 1e-8 && hi - lo > 1e-6) next = hi - 1e-6;
+        else break;
+      } else next = candidate;
+    }
+  }
+  for (let k = 0; k < 28; k++) {
+    const mid = (lo + hi) * .5;
+    if (residual(mid) <= 0) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** At high lateral load on a slope, tightening the allowed pedal input
+ * can leave almost no overlap between acceleration and braking bounds.
+ * Repeated forward and backward sweeps then approach one another very
+ * slowly. Solve just that pair for a compatible entry energy. The exit
+ * uses the same reachability calculation as the main loop. A final full
+ * sweep still checks both neighbours and the wraparound segment.
+ */
+function compatibleEntry(upper:number, exitCap:number, ds:number,
+  drive:(energy:number)=>number, brake:(energy:number)=>number) {
+  const compatible=(entry:number)=>{
+    const exit=reachableEnergy(entry,exitCap,ds,drive,false);
+    return exit>0 && entry-exit<=2*ds*(Math.min(brake(exit),brake(entry))+1e-8);
+  };
+  if(compatible(upper))return upper;
+  let step=Math.max(upper*1e-5,1e-6),lo=upper-step,hi=upper;
+  while(lo>0&&!compatible(lo)){
+    hi=lo;
+    step*=2;
+    lo=upper-step;
+  }
+  // If the local problem could not be bracketed, keep shrinking with
+  // the ordinary sweeps. Never declare a lap solved on this basis.
+  if(lo<=0)return upper;
+  for(let k=0;k<30 && hi-lo>1e-8;k++){
+    const mid=(lo+hi)*.5;
+    if(compatible(mid))lo=mid;
+    else hi=mid;
+  }
+  return lo;
 }
 
 function solveSpeeds(points: PathPoint[], car: VehicleProfile, mu: number, options: SimulationOptions) {
   const n = points.length, vertical = options.includeVerticalCurvature ?? false;
   const legacy=options.curvatureMode==='legacy-fitted';
   const geometries = points.map((p, i) => segmentGeometry(p, points[(i + 1) % n]));
+  if(legacy)for(const segment of geometries)segment.legacyTraction=true;
   const envelopes=points.map((p,i)=>legacy?undefined:segmentForceEnvelope(p,points[(i+1)%n]));
   const speeds = points.map(p => lateralSpeedLimit(localGeometry(p), car, mu, vertical));
   // Enforce each segment's conservative curvature envelope at both endpoints too.
@@ -561,47 +771,109 @@ function solveSpeeds(points: PathPoint[], car: VehicleProfile, mu: number, optio
     speeds[i] = Math.min(speeds[i], cap);
     speeds[(i + 1) % n] = Math.min(speeds[(i + 1) % n], cap);
   }
-  let iterations = 0, converged = false;
+  // Most segments keep the same endpoints after the first acceleration
+  // and braking passes. A segment is fixed only after a pass did not
+  // change its cap. If either neighbour moves, re-evaluate both limits.
+  // Coasting gives a cheap one-sided test. If a segment is already
+  // losing energy faster than the worst passive losses, its positive
+  // propulsion bound cannot reduce the next speed. On the backward pass
+  // gravity alone bounds the minimum available deceleration.
+  const drag=.5*AIR_DENSITY*car.dragCoefficientAreaM2/car.massKg;
+  const lift=liftPerSpeedSquared(car);
+  let repetitions=0;
+  let caps:ReturnType<typeof pedalEnvelope>|undefined;
+  const forwards=new Float64Array(2*n).fill(NaN);
+  const backwards=new Float64Array(2*n).fill(NaN);
+  let iterations = 0, converged = false, rampCount = 0, stableSweeps = 0;
+  function driveLimit(i:number,e:number){
+    const f=boundedForceState(e,geometries[i],car,mu,vertical,'accel',envelopes[i]);
+    return f.maxAccel-(caps&&caps.gas[i]<1?Math.max(0,f.propulsion-caps.gas[i]*f.engineAccel):0);
+  }
+  function brakeLimit(i:number,e:number){
+    const f=boundedForceState(e,geometries[i],car,mu,vertical,'brake',envelopes[i]);
+    return f.maxDecel-(caps&&caps.brake[i]<1?Math.max(0,f.braking-caps.brake[i]*car.maxBrakeDecelMps2):0);
+  }
   const tolerance = options.toleranceMps ?? .00005;
   for (let pass = 0; pass < (options.maxIterations ?? 90); pass++) {
     let maximumChange = 0;
     // These bounds include the last-to-first edge on every pass: there is no standing start.
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n, vi2 = speeds[i] ** 2, old = speeds[j], ds = points[i].ds;
-      const startLimit=legacy?Infinity:boundedForceState(vi2,geometries[i],car,mu,vertical,'accel',envelopes[i]).maxAccel;
-      // A segment has constant net acceleration. Its contact-force demand and
-      // axle normal loads are affine in v²; checking both endpoints preserves
-      // the convex friction-circle envelope throughout the segment. Average-v²
-      // limits can otherwise overdraw an axle at the segment entrance.
-      const feasible = (vj2: number) => (vj2 - vi2) / (2 * ds) <= Math.min(startLimit,boundedForceState(legacy?(vi2 + vj2) / 2:vj2, geometries[i], car, mu, vertical, 'accel',envelopes[i]).maxAccel) + 1e-8;
-      if (!feasible(old ** 2)) {
-        let lo = 0, hi = old ** 2;
-        for (let k = 0; k < 28; k++) { const mid = (lo + hi) / 2; if (feasible(mid)) lo = mid; else hi = mid; }
-        speeds[j] = Math.sqrt(lo);
-        maximumChange = Math.max(maximumChange, old - speeds[j]);
+      if(forwards[2*i]===vi2 && forwards[2*i+1]===old)continue;
+      // Use both endpoint speeds. An average alone can miss an axle
+      // constraint during corner entry.
+      forwards[2*i]=vi2;
+      forwards[2*i+1]=old;
+      if(!legacy&&old<speeds[i]){
+        const p=geometries[i],e=envelopes[i];
+        const verticalRate=vertical?Math.abs(p.verticalCurvature):0;
+        const slope=e?.gravityMaximum??0;
+        // If the lower normal envelope is negative, the rolling spread
+        // can exceed the upper normal load. Leave those cases to the solver.
+        const normal=e?.normalMinimum??G;
+        const rate=e?.normalSpeedMinimum??0;
+        const upper=G+vi2*(lift+Math.abs(e?.normalSpeedMaximum??0)+verticalRate);
+        const losses=vi2*drag+car.rollingResistanceCoefficient*upper+slope;
+        if(normal>vi2*(Math.abs(rate)+verticalRate) && old*old<vi2-2*ds*losses-1e-8)continue;
       }
+      speeds[j] = Math.sqrt(reachableEnergy(vi2,old**2,ds,e=>driveLimit(i,e),legacy));
+      maximumChange = Math.max(maximumChange, old - speeds[j]);
     }
     for (let i = n - 1; i >= 0; i--) {
       const j = (i + 1) % n, vj2 = speeds[j] ** 2, old = speeds[i], ds = points[i].ds;
-      const endLimit=legacy?Infinity:boundedForceState(vj2,geometries[i],car,mu,vertical,'brake',envelopes[i]).maxDecel;
-      const feasible = (vi2: number) => (vi2 - vj2) / (2 * ds) <= Math.min(endLimit,boundedForceState(legacy?(vi2 + vj2) / 2:vi2, geometries[i], car, mu, vertical, 'brake',envelopes[i]).maxDecel) + 1e-8;
-      if (!feasible(old ** 2)) {
-        let lo = 0, hi = old ** 2;
-        for (let k = 0; k < 28; k++) { const mid = (lo + hi) / 2; if (feasible(mid)) lo = mid; else hi = mid; }
-        speeds[i] = Math.sqrt(lo);
-        maximumChange = Math.max(maximumChange, old - speeds[i]);
+      if(backwards[2*i]===vj2 && backwards[2*i+1]===old)continue;
+      backwards[2*i]=vj2;
+      backwards[2*i+1]=old;
+      if(!legacy&&old*old<vj2+2*ds*(envelopes[i]?.gravityMinimum??0)-1e-8)continue;
+      let upper=reachableEnergy(vj2,old**2,ds,e=>brakeLimit(i,e),legacy);
+      if(!legacy&&stableSweeps>=4&&upper<old**2-1e-7&&forwards[2*i+1]>speeds[j]+1e-8){
+        upper=compatibleEntry(upper,vj2,ds,e=>driveLimit(i,e),e=>brakeLimit(i,e));
       }
+      speeds[i]=Math.sqrt(upper);
+      maximumChange = Math.max(maximumChange, old - speeds[i]);
     }
     iterations = pass + 1;
-    if (maximumChange < tolerance) { converged = true; break; }
+    stableSweeps++;
+    if (maximumChange < tolerance) {
+      stableSweeps=0;
+      // Approximately 0.22 s from zero to full commanded brake effort.
+      // This is an assumed actuator scale, not measured pedal pressure.
+      if (!legacy && rampCount++ < 3 && rampBrakeOnsets(points, speeds, 4.5 * car.maxBrakeDecelMps2) > 1e-9) continue;
+      if (!legacy && repetitions++ < 3) {
+        caps=pedalEnvelope(points,geometries,speeds,car,vertical,(i,drive,brake)=>{
+          // A lower ceiling can affect a previously fixed segment. Its
+          // neighbours are invalidated automatically if an endpoint moves.
+          if(drive)forwards[2*i]=NaN;
+          if(brake)backwards[2*i]=NaN;
+        },caps?.coasting);
+        if(caps.tightened){rampCount=0;continue;}
+      }
+      converged = true; break;
+    }
   }
   return { speeds, geometries, iterations, converged };
 }
 
 const vehicleLineFits = new WeakMap<TrackDefinition, Map<string, VehicleLineFit>>();
 
+// Immutable road samples are shared only inside the engine. Public callers
+// of buildTrackGeometry still receive their own objects. Keep enough grids
+// for a paired direction comparison at production and validation spacing.
+const solverRoads = new WeakMap<TrackDefinition,Map<string,OrientedTrackGeometry>>();
+function solverRoad(track:TrackDefinition, direction:TravelDirection, options:SimulationOptions) {
+  const key=[direction,options.spacingM??1,options.includeElevation!==false,options.includeBanking!==false].join('/');
+  let roads=solverRoads.get(track);
+  if (!roads) solverRoads.set(track,roads=new Map());
+  const cached=roads.get(key);
+  if (cached) return cached;
+  const geometry=buildTrackGeometry(track,direction,options);
+  if (roads.size>=4) roads.delete(roads.keys().next().value!);
+  roads.set(key,geometry);
+  return geometry;
+}
+
 function fitCache(track: TrackDefinition, vehicle: VehicleProfile, direction: TravelDirection, mu: number, options: SimulationOptions) {
-  const { id: _id, name: _name, description: _description, assumptions: _assumptions, steeringRatio: _ratio, ...dynamics } = vehicle;
+  const { id: _id, name: _name, description: _description, assumptions: _assumptions, steeringRatio: _ratio, understeerDegPerG: _gradient, ...dynamics } = vehicle;
   const key = JSON.stringify([direction, dynamics, mu, options.marginM ?? .25, options.includeElevation !== false, options.includeBanking !== false, options.includeVerticalCurvature ?? false,options.curvatureMode??'trajectory']);
   let cache = vehicleLineFits.get(track);
   if (!cache) { cache = new Map(); vehicleLineFits.set(track, cache); }
@@ -660,22 +932,12 @@ function fitVehicleLine(track: TrackDefinition, vehicle: VehicleProfile, directi
 /** The live solver and offline replay decoder share all telemetry arithmetic. */
 type SolvedPoint = Pick<PathPoint, 'index' | 'trackSM' | 'canonicalSM' | 'progress' | 'x' | 'y' | 'elevationM' |
   'offset' | 'curvature' | 'grade' | 'bankRad' | 'ds' | 'cornerId'>;
-/** Derive both pedal values from the same net wheel demand for a full
- * sample or a plotted channel. Keep the arithmetic order bit-identical. */
-export function pedalState(speed:number,nextSpeed:number,ds:number,vehicle:VehicleProfile,
-    f:Pick<ForceState,'resistance'|'gravity'|'engineAccel'>) {
-  const accel = (nextSpeed * nextSpeed - speed * speed) / (2 * ds);
-  const tireAccel = accel + f.resistance + f.gravity;
-  const throttlePct = tireAccel > 0 ? clamp(tireAccel / Math.max(1e-9, f.engineAccel) * 100, 0, 100) : 0;
-  const brakePct = tireAccel < 0 ? clamp(-tireAccel / vehicle.maxBrakeDecelMps2 * 100, 0, 100) : 0;
-  return {accel,tireAccel,throttlePct,brakePct};
-}
 export function solvedSample(p: SolvedPoint, vehicle: VehicleProfile, mu: number, steeringModel: SteeringModel, f: ForceState,
     speed: number, nextSpeed: number, timeS: number, sM: number): LapSample {
   const {accel,tireAccel,throttlePct,brakePct}=pedalState(speed,nextSpeed,p.ds,vehicle,f);
   const friction = vehicleFrictionSnapshot(tireAccel, f, vehicle, mu);
   const gripUsage = friction.utilization;
-  const { roadWheelDeg, steeringWheelDeg } = estimateSteering(p.curvature, steeringModel);
+  const { roadWheelDeg, steeringWheelDeg } = estimateSteering(p.curvature, steeringModel, speed, p.grade, p.bankRad);
   const segmentTimeS = 2 * p.ds / Math.max(.2, speed + nextSpeed);
   return {
     index: p.index, trackSM: p.trackSM, canonicalSM: p.canonicalSM, progress: p.progress, sM,
@@ -694,10 +956,13 @@ export function simulateLap(track: TrackDefinition, vehicle: VehicleProfile, set
   validateVehicle(vehicle);
   const steeringModel = resolveSteeringParameters(vehicle);
   const mu = vehicle.frictionCoefficient * clamp(setup.gripScale ?? 1, .75, 1.15);
-  const vehicleLineFit = fitVehicleLine(track, vehicle, setup.direction, mu, options, onProgress);
-  const geometry = buildTrackGeometry(track, setup.direction, options);
+  if(setup.spline&&(setup.spline.trackId!==track.id||setup.spline.direction!==setup.direction))throw new Error('The racing spline belongs to another layout or direction.');
+  const vehicleLineFit = setup.spline ? undefined : fitVehicleLine(track, vehicle, setup.direction, mu, options, onProgress);
+  const geometry = solverRoad(track, setup.direction, options);
   onProgress?.(11);
-  const { points, clearance, pathCurve } = buildPath(geometry, vehicle, setup, options, vehicleLineFit);
+  const reference=setup.spline&&geometry.samples.length!==Math.ceil(track.lengthM)?solverRoad(track,setup.direction,{spacingM:1}):geometry;
+  const { points, clearance, pathCurve } = buildPath(geometry, vehicle, setup, options, vehicleLineFit,reference,
+    ()=>solverRoad(track,setup.direction,{spacingM:.5}));
   onProgress?.(12);
   const solution = solveSpeeds(points, vehicle, mu, options), n = points.length;
   onProgress?.(13);
@@ -726,13 +991,13 @@ export function simulateLap(track: TrackDefinition, vehicle: VehicleProfile, set
     },
     assumptions: [
       'Deterministic quasi-static point-mass model; times and pedal traces are estimates, not real or in-game telemetry.',
-      'Dry constant tire friction; no traffic, thermal effects, gearshift interruptions, tire load sensitivity, left/right load transfer or transient suspension response.',
+      'Dry tyres share a combined grip limit. Effective friction falls as downforce builds. The estimates omit traffic, temperatures, individual shifts, side-to-side load transfer and suspension transients.',
       hasAxleParameters(vehicle) ? 'Quasi-static front/rear normal loads include CG height, wheelbase, static weight distribution and aero balance. Driven-axle combined grip limits propulsion; braking and AWD use ideal available-grip allocation. Drag acts through the CG.' : 'Legacy vehicle profile: aggregate driven-grip traction, without front/rear axle-load parameters.',
-      vehicleLineFit ? 'Vehicle-aware line initialization scores ten bounded apex/curvature/path-length choices with the periodic lap solver on a 4 m grid. Manual line and pedal edits apply afterward. This limited search is not a globally optimized racing line.' : 'The line is a bounded continuous family of entry/apex/exit choices; it is not a globally optimized racing line.',
+      setup.spline ? 'A periodic racing spline sets the line through linked turns and straights. Controls adjust that path. The current vehicle and surface determine speed and pedal traces in a separate full-lap solve.' : vehicleLineFit ? 'Vehicle-aware line initialization scores ten bounded apex/curvature/path-length choices with the periodic lap solver on a 4 m grid. Manual line and pedal edits apply afterward. This limited search is not a globally optimized racing line.' : 'The line is a bounded continuous family of entry/apex/exit choices; it is not a globally optimized racing line.',
       options.curvatureMode==='legacy-fitted'?'Legacy benchmark: the point-mass-1.3.1 path and 16 m fitted curvature are retained for historical comparison only.':'One periodic C2 trajectory drives map, 3D camera and dynamics. Curvature is differentiated from that trajectory and each segment uses its continuous curvature extrema. Smooth corridor saturation avoids fine-grid clipping kinks; default stations are about 1 m apart.',
       'Throttle and brake percentages reconstruct required wheel force; they do not reproduce a particular game’s pedal calibration.',
-      'Controls switch instantaneously in this point-mass model; brief pedal pulses are idealized optimization artifacts, not recommended driving instructions.',
-      `Steering is a no-slip bicycle-model estimate: atan(wheelbase × fitted curvature), using ${steeringModel.wheelbaseM.toFixed(2)} m and ${steeringModel.steeringRatio}:1. Positive means left. Tire slip, understeer/oversteer, compliance and steering lock are not modeled.`,
+      'The solver limits brake build-up and models progressive throttle, lift and brake release. Grip changes can still force faster corrections. Pedal readings are simulated.',
+      `Steering uses a ${steeringModel.wheelbaseM.toFixed(2)} m wheelbase, ${steeringModel.steeringRatio}:1 ratio and ${(steeringModel.understeerDegPerG??0).toFixed(2)}°/g understeer. Positive means left. Transient yaw, steering lock and compliance are omitted.`,
       ...(steeringModel.usesFallback ? ['The vehicle omits a steering parameter; the explicit generic legacy fallback is 2.70 m wheelbase and 14:1 ratio for missing fields.'] : []),
       options.includeVerticalCurvature ? 'Vertical-curvature loading is enabled and depends strongly on elevation fidelity.' : 'Road grade and supplied banking are modeled; crest/dip compression is omitted without surveyed elevation.',
       ...track.modelNotes, ...vehicle.assumptions,
@@ -747,11 +1012,14 @@ export function simulateLap(track: TrackDefinition, vehicle: VehicleProfile, set
     const end = geometry.corners[(i + 1) % geometry.corners.length].startM / track.lengthM;
     const startFrame = sampleLapAtProgress(result, start), endFrame = sampleLapAtProgress(result, end);
     const exitFrame = sampleLapAtProgress(result, corner.endM / track.lengthM);
-    const speedsInCorner = samples.filter(p => contains(p.trackSM, corner.startM, corner.endM, track.lengthM)).map(p => p.speedKph);
+    let minimumSpeedKph=Math.min(startFrame.speedKph,exitFrame.speedKph);
+    eachCornerStation(samples,corner.startM,corner.endM,track.lengthM,index=>{
+      minimumSpeedKph=Math.min(minimumSpeedKph,samples[index].speedKph);
+    });
     return {
       id: corner.id, label: corner.label, physicalCornerId: corner.id, startProgress: start, endProgress: end,
       timeS: geometry.corners.length === 1 ? timeS : wrap(endFrame.timeS - startFrame.timeS, timeS),
-      minimumSpeedKph: Math.min(startFrame.speedKph, exitFrame.speedKph, ...speedsInCorner),
+      minimumSpeedKph,
       entrySpeedKph: startFrame.speedKph, exitSpeedKph: exitFrame.speedKph,
     };
   });
@@ -815,13 +1083,15 @@ function interpolateFrame(lap: LapResult, index: number, parameter: number, play
   const interpolate = (key: keyof LapSample) => lerp(a[key] as number, b[key] as number, t);
   const curvature1pm = lap.curvatureMethod==='trajectory'?trajectoryCurvatureAt(curve,index,t):interpolate('curvature1pm');
   const steeringModel = lap.steeringModel ?? resolveSteeringParameters({});
+  const gradeRad=Math.atan2(point.z.first,Math.hypot(point.x.first,point.y.first));
+  const bankRad=interpolate('bankRad');
   return {
     ...a, progress, trackSM: progress * length,
     canonicalSM: lap.direction === 'forward' ? progress * length : wrap(1 - progress, 1) * length,
     sM, x: point.x.value, y: point.y.value, elevationM: point.z.value,
     lineOffsetM: interpolate('lineOffsetM'), curvature1pm,
-    gradeRad: Math.atan2(point.z.first, Math.hypot(point.x.first, point.y.first)), bankRad: interpolate('bankRad'),
-    ...estimateSteering(curvature1pm, steeringModel),
+    gradeRad, bankRad,
+    ...estimateSteering(curvature1pm, steeringModel, speed, gradeRad, bankRad),
     speedMps: speed, speedKph: speed * 3.6, timeS: wrap(a.timeS + elapsed, lap.lapTimeS),
     // Segment forces are constant in the integration; preserve them instead of inventing pedal ramps.
     throttlePct: a.throttlePct, brakePct: a.brakePct,

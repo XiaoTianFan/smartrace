@@ -1,10 +1,10 @@
 # SmartRace parameter and friction-circle reference
 
-This guide describes the controls implemented by model `point-mass-1.4.1`. The app calculates a continuous racing line (赛车走线), a feasible speed profile, and estimated lap and section times. The settings describe this model; the built-in vehicle profiles are illustrative classes, not measured GRID vehicle calibrations. Track geometry, layout eras, and elevation limitations are documented in the [circuit research record](circuits/RESEARCH.md).
+This guide describes the controls implemented by model `point-mass-2.0.0`. The app calculates a continuous racing line (赛车走线), a feasible speed profile, and estimated lap and section times. The three [dry qualifying representatives](pace/README.md) combine published dimensions and limits with inferred effective forces. Track geometry, layout eras, and elevation limitations are documented in the [circuit research record](circuits/RESEARCH.md).
 
 ## Optimized starting setups
 
-Registered track/default-car/direction combinations use offline lap-time searches as their canonical baselines when a compatible validated record is available. A fresh study initializes separate baseline and candidate copies of the searched setup. The expanded registry has 17 layouts, three default cars, and two directions: 102 combinations. The Global values and local Section adjustments therefore differ by combination. The numeric defaults listed in the six-control table below are the original static **reference parameters**, retained for the search report and the explicit **Original parameters** action. See [the optimization pipeline and results](optimization/README.md) for the method, numerical validation, and case results.
+Registered track/default-car/direction combinations use offline lap-time searches as their canonical baselines when a compatible validated record is available. A fresh study initializes separate baseline and candidate copies of the searched setup. The expanded registry has 17 layouts, three default cars, and two directions: 102 combinations. Each has its own periodic control polygon and adjustments. The values listed in the table below describe the static **reference parameters**, retained for the search report and the explicit **Original parameters** action. See [the optimization pipeline and results](optimization/README.md) for the method, numerical validation, and case results.
 
 A compiled setup is eligible only when its model version, physical track fingerprint, vehicle fingerprint, direction, and validation checks match the active study. Custom vehicle values or imported elevation can make a stock search inapplicable. Restoring a local session, shared study, named preset or imported setup preserves the candidate experiments but refreshes both eligible baselines from the current catalog. This normalization runs on every restore, including after catalog updates. **Apply optimized** in the Model drawer explicitly adopts the compatible result as the active candidate when one is available. Search results describe the selected source geometry and model, not measured game or real-world performance.
 
@@ -24,18 +24,37 @@ Study exports retain the vehicle configuration and both directions' setup pairs,
 
 The Section editing scope refers to a corner and its associated approach/exit behavior. Authored timing sectors (计时分段), shown at sector lines, are a separate division of the lap.
 
-## The six line and effort controls
+## The thirteen controls for line, effort and pedal timing
 
-All sliders change in one percentage-point steps. Percentages are normalized model inputs; their denominators differ as described below.
+On a searched line, the geometry controls request **changes** to a smooth spatial curve. Its neutral settings are 92% entry, apex and exit width, zero shifts, zero biases and full effort. A displayed 92% therefore need not equal a measured lateral position of 92%. The percentage controls move in steps of one percentage point. Pedal timing uses whole metres and hundredths of a second. The actual edge gap appears in the Track position graph in the Model drawer.
+
+The independent **Original parameters** action drops the spatial guide and restores the single set of static targets below.
 
 | Control | Range; original reference | Meaning and effect |
 |---|---|---|
 | **Apex shift** — 弯心偏移 | −35% to +35%; **+5%** | Shifts the requested apex target along the authored corner interval. +10% requests a target later by one tenth of that interval's length, before internal limits and fitting. Later contact can open the exit but demand a tighter entry; earlier contact can favor entry momentum while constraining the exit. The benefit depends on the following straight or turn. |
 | **Entry width** — 入弯外侧宽度利用 | 0–100%; **82%** | Sets the entry target's distance toward the outside edge as a fraction of the usable outside half-width, measured from the road centerline. A larger value opens the approach; a smaller value can preserve positioning through connected turns. |
 | **Exit width** — 出弯外侧宽度利用 | 0–100%; **82%** | Sets how much usable outside half-width the exit target uses. More width can unwind curvature and support acceleration. Holding a tighter exit may improve entry to the next corner. |
+| **Turn-in shift** — 入弯点偏移 | −30% to +30%, **0%** | Moves the approach target along the road as a fraction of the corner length. Positive means later. |
+| **Apex width** — 弯心宽度 | 0–100%, **78%** | Aims the center of the vehicle towards the inside of the turn. |
+| **Exit shift** — 出弯点偏移 | −30% to +30%, **0%** | Moves the exit target along the road. Positive leaves more length to unwind. |
+| **Straight bias** — 直道偏移 | −100% to +100%, **0%** | Positive requests left on the following straight, negative requests right. A squared sine smoothly brings the adjustment to zero at each end. Linked turns and gaps of 35 m or less have no independent straight. |
 | **Inside bias** — 内侧偏置 | −40% to +40%; **0%** | Moves the geometric targets toward the inside when positive and outward when negative. It changes entry, apex, and exit targets with different strengths; it is not a steering command or a uniform percentage of road width. A shorter, tighter path can lose more speed than it saves in distance. |
 | **Braking effort** — 制动力利用率 | 55–100%; **100%** | Scales the available wheel-braking force in the associated approach. Lower values usually require an earlier or longer braking phase. The speed solver chooses the braking location needed to meet the subsequent speed constraints. This setting is not a direct braking-point coordinate or a fraction of vehicle speed. |
 | **Throttle commitment** — 驱动力利用率 | 55–100%; **100%** | Scales usable propulsion in the associated exit and following connection, subject to engine, driven-axle grip, and speed limits. Lower values generally reduce acceleration and can propagate a time loss down the next straight. A 100% setting permits all available propulsion; it does not require a 100% telemetry pedal reading throughout the lap. |
+| **Lift early** — 提前收油 | 0–100 m, **0 m** | Stop adding drive this far before a sustained braking application. A 25 m coast at 300 km/h lasts about 0.30 s. The solver recalculates speed after the change. |
+| **Brake release** — 松刹车时间 | 0.10–1.00 s, **0.25 s** | Time for a full-scale release. A longer release can move braking earlier. A partial input takes proportionally less time to unwind. |
+| **Throttle pickup** — 油门建立时间 | 0.10–1.50 s, **0.28 s** | Time for a full-scale increase on exit, subject to the driven tyres’ available grip. A longer ramp can change the entire following straight. |
+
+The first speed solve supplies the braking landmarks. **Lift early** looks for at least 0.24 s of braking above 1% with a peak of at least 12%. It measures the coast along the path. The [pedal solver](../src/model/pedalEnvelope.ts) updates the effort limits around the whole lap, including across the finish line.
+
+### Adjust a position directly
+
+On an editable searched line, open **Inspect track use** or **Compare by distance** in the model panel. Pick a point on the track-position strip and expand **Adjust line**. Choose an edge, the centre, a measured lane when available, or a signed offset. Positive metres point left in the current direction. Targets leave half the car width plus 0.38 m at the edge.
+
+The **Blend distance** is the available length on **each side** of the chosen point. Its initial value is about two seconds of travel, rounded to 10 m and clamped to 60–220 m. The editable range is 50–320 m. The car must still approach the target smoothly and follow the road. Read **Actual offset** to see how close the solved path gets. The preview shows the new line, speed and lap change. **Apply tested line** stores the changed guide in the candidate and leaves the baseline alone. **Undo line edit** can step back through up to eight consecutive changes while the panel stays open and the candidate still matches. It is possible to scrub, edit another point and repeat.
+
+An **Arc** changes the shape of one bend on a stock setup. A named driver trial instead changes a set of section controls. **Try fastest line** loads a separately checked solution when available. A gain in minimum speed can cost time elsewhere, so all three are full-lap trials. [The research notes](pace/README.md) explain the checks and assumptions.
 
 ### What the geometric percentages mean precisely
 
@@ -45,11 +64,11 @@ With `q = +1` for a left corner and `−1` for a right corner, the normalized la
 
 ```text
 entry = clamp(q × (−entryWidth + 0.5 × lineBias), −0.97, +0.97)
-apex  = clamp(q × ( 0.78       + 0.4 × lineBias), −0.97, +0.97)
+apex  = clamp(q × ( apexWidth  + 0.4 × lineBias), −0.97, +0.97)
 exit  = clamp(q × (−exitWidth  + 0.5 × lineBias), −0.97, +0.97)
 ```
 
-The longitudinal apex target adds `apexShift` and the vehicle-fit apex offset to the authored reference. Their combined shift is limited to ±35% of the corner interval, and the resulting target stays between 12% and 88% of that interval. These are soft targets for a smooth, road-constrained curve. Adjacent targets closer than 4 m are merged as a compromise, so the fitted line need not pass through every requested point exactly.
+The longitudinal apex target adds `apexShift` and the vehicle-fit apex offset to the authored reference. Their combined shift is limited to ±35% of the corner interval, and the resulting target stays between 12% and 88% of that interval. Entry and exit targets retain at least 9% of the interval on either side of the apex. These are soft targets for a smooth, road-constrained curve. Adjacent targets closer than 4 m are merged as a compromise, so the fitted line need not pass through every requested point exactly.
 
 Braking effort is assigned according to the next authored corner reference apex; throttle commitment follows the preceding one. Thus an edit can affect the straight connected to the corner, not only the region enclosed by its start and end markers. Changing only these two effort controls changes speed and timing on the existing path.
 
@@ -92,7 +111,8 @@ Before grip and effort restrictions, the propulsion force is `min(drive-force li
 
 | Field | Unit; accepted range | Effect in the model |
 |---|---|---|
-| **Tyre friction** — 轮胎摩擦系数 | μ; 0.4–2.5 | Constant tyre-road friction coefficient. Ideal force capacity is `μ × normal load`, shared by turning and longitudinal force. Increasing it can improve cornering, braking, and traction, subject to other active limits. |
+| **Tyre friction** — 轮胎摩擦系数 | μ; 0.4–2.5 | Reference tyre-road friction coefficient. The effective value accounts for aerodynamic load. Ideal force capacity is `μ_eff × normal load`, shared by turning and longitudinal force. Increasing it can improve cornering, braking, and traction, subject to other active limits. |
+| **Tyre load sensitivity** — 轮胎负荷敏感度 | ratio, 0–0.5 | With sensitivity `s`, the model uses `μ_eff = μ / (1 + s × downforce / (mass × g))`. Two car weights of downforce add twice the configured sensitivity to the denominator. |
 | **Brake-force limit** — 制动力上限 | m/s²; 2–60 | Maximum wheel-braking force divided by whole-car mass. Actual braking may be grip-limited below this value. Drag and gravity also affect net deceleration, so this setting is not the final measured deceleration or pedal percentage. One standard g is 9.80665 m/s². |
 | **Rolling resistance** — 滚动阻力系数 | Crr; 0.003–0.05 | Rolling resistance equals Crr times normal load, including modeled downforce. It opposes travel, reduces propulsion performance, and increases coasting deceleration. |
 
@@ -102,15 +122,17 @@ Before grip and effort restrictions, the propulsion force is `min(drive-force li
 |---|---|---|
 | **Drag area** — 阻力面积 | CdA, m²; 0.1–3 | Effective drag coefficient times reference area. Drag is `0.5 × air density × CdA × speed²`; increasing it reduces high-speed acceleration and top speed while contributing aerodynamic deceleration. |
 | **Downforce area** — 下压力面积 | ClA, m²; 0–10 | Positive downward aerodynamic load is `0.5 × air density × ClA × speed²`. It increases normal load and potential grip, especially at high speed. Drag area is independent: the app does not automatically add the drag penalty of a real wing change. |
+| **Straight drag reduction** — 直道减阻 | ratio, 0–0.6 | Fraction of closed-wing CdA removed during full deployment. |
+| **Straight downforce loss** — 直道下压力损失 | ratio, 0–0.7 | Fraction of closed-wing ClA removed in the same windows. Set both values to zero for fixed aero. |
 | **Front aero fraction** — 前轴下压力比例 | ratio; 0.15–0.85 | Fraction of aerodynamic downforce assigned to the front axle. It changes which axle has spare combined grip. At zero downforce area it has no effect. It does not directly prescribe a transient understeer or oversteer response. |
 
-The current default **Formula · Aero** profile uses 720 kg, 1.90 m width, 3.10 m wheelbase, 0.30 m CG height, 45% static front weight, 12:1 steering, RWD, 330 kW, 12,500 N drive force, 310 km/h limiter, 98% driven-axle utilization, μ 1.48, 38 m/s² brake-force limit, Crr 0.016, CdA 1.05 m², ClA 3.00 m², and 45% front aerodynamic load.
+Formula uses 805 kg, 2.00 m width, a 3.60 m wheelbase and 630 kW at the wheels. In a full [straight-mode window](../src/data/straight-zones.json), drag area drops from 1.68 to 1.1592 m² and downforce area from 6.8 to 4.76 m². Opening takes 15 m and closing takes 20 m. These windows are fixed to each layout and direction. Changing your brake point does not change the window. GT and Cup have fixed wings by default.
 
 ### Why a car change can change the racing line
 
-Vehicle width changes the available corridor. Physical performance settings change how the solver scores a bounded family of candidate paths. The current fit evaluates ten initial shapes on a coarser grid using estimated full-lap time, then builds the final continuous trajectory at nominal 1 m sampling. Manual line controls modify that fitted family. Steering ratio is excluded from this physical fitting step.
+Each stock vehicle has a separate minimum-time search. A change in width changes the available corridor, and all physical changes trigger a fresh speed calculation. If you keep an edited spatial guide while changing the car, the app constrains the guide to the new width and leaves its principal shape in place. A browser edit never triggers the offline optimizer.
 
-Two different cars can select the same family; changing a parameter does not guarantee a visibly different line. The calculation finds a useful candidate within its search family, not a proof of the globally fastest physically possible trajectory.
+A generic line without a guide uses the smaller family of fitted paths. Steering ratio affects the displayed steering angle only. None of these searches proves a global optimum.
 
 ## Trajectory consistency
 
@@ -126,7 +148,7 @@ Click the turn title to switch between the technique detail and the live circle.
 
 The circle's horizontal axis is **left/right tyre force**, with left plotted left. Its vertical axis is **drive/brake**, with drive upward and braking downward. In stored data, lateral is positive left and longitudinal is positive drive. The dot's distance from the center is combined utilization: the inner guide is 50% and the outer guide is 100% of that circle's instantaneous ideal capacity.
 
-For each selected circle, the normalized coordinates are `Fx / (μFz)` and `Fy / (μFz)`; utilization is their vector magnitude. Total uses total force and total normal load. Front and Rear each use that axle's force and load, including longitudinal load transfer and aerodynamic balance. Braking and AWD propulsion use ideal available-grip allocation; FWD or RWD propulsion uses its driven axle.
+For each selected circle, the normalized coordinates are `Fx / (μ_eff Fz)` and `Fy / (μ_eff Fz)`. Utilization is their vector magnitude. Total uses total force and total normal load. Front and Rear each use that axle's force and load, including longitudinal load transfer and aerodynamic balance. Braking and AWD propulsion use ideal available-grip allocation; FWD or RWD propulsion uses its driven axle.
 
 **A Total dot inside the rim can coexist with a saturated axle.** A rear-drive car can exhaust rear traction while its front tyres retain spare capacity. The front/rear percentages remain visible for this reason. The model's overall grip diagnostic is the larger of the two axle utilizations, not the magnitude of the Total dot. Percentages are not clipped in the underlying data; a value above 100% indicates demand beyond that ideal capacity rather than extra available grip.
 
@@ -142,7 +164,7 @@ The short trail shows recent demand. Stored force snapshots are held within the 
 
 Compare the complete corner, its next connection, and the lap delta. A slower minimum speed can accompany a better exit and lower lap time; a locally quicker exit can compromise the next entry. Set a baseline, change one parameter, and inspect the speed, pedal, steering, and friction histories together. This makes the source of a predicted gain easier to identify.
 
-The model uses quasi-static axle loading (准静态轴荷), constant tyre friction, ideal force allocation, and a kinematic steering estimate. It does not calculate tyre slip angle, slip ratio, drift, tyre temperature/wear, left/right load transfer, transient suspension response, or a calibrated engine/gearing map. A friction-circle trace describes the current model's force demand, not a measured drift state. Real combined-slip tyre behavior is nonlinear and is not fully represented by an ideal circle [4]. Road geometry, elevation provenance, and vehicle calibration therefore govern how closely estimated times transfer to a particular game or real car.
+The model uses quasi-static axle loading (准静态轴荷), aerodynamic load sensitivity, ideal force allocation, and a kinematic steering estimate. It does not calculate tyre slip angle, slip ratio, drift, tyre temperature/wear, left/right load transfer, transient suspension response, or a calibrated engine/gearing map. A friction-circle trace describes the current model's force demand, not a measured drift state. Real combined-slip tyre behavior is nonlinear and is not fully represented by an ideal circle [4]. Road geometry, elevation provenance, and vehicle calibration therefore govern how closely estimated times transfer to a particular game or real car.
 
 ## Sources and implementation references
 

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://smartrace.xiaotianfanx.com/schema/optimized-setups.v1.schema.json",
   "title": "SmartRace optimized setup catalog v1",
-  "description": "Validated per-track, per-vehicle, per-direction line setups with same-model benchmark stages and preserved historical v6 reference. Input fingerprints identify exact immutable simulation inputs; changed inputs require regeneration.",
+  "description": "Validated track, car and direction combinations with same-model comparisons and optional prior-release benchmarks. Input fingerprints identify the road and vehicle.",
   "type": "object",
   "properties": {
     "format": {
@@ -61,7 +61,10 @@
             "$ref": "https://smartrace.xiaotianfanx.com/schema/study.v1.schema.json#/$defs/lineSetup"
           },
           "legacyReferenceTimeS": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "exclusiveMinimum": 0
           },
           "referenceTimeS": {
@@ -242,6 +245,170 @@
                   "global",
                   "joint",
                   "fine"
+                ],
+                "additionalProperties": false
+              },
+              "spatial": {
+                "type": "object",
+                "properties": {
+                  "authoringId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "knots": {
+                    "type": "integer",
+                    "minimum": 8,
+                    "maximum": 4096
+                  },
+                  "stepM": {
+                    "type": "number",
+                    "minimum": 2,
+                    "maximum": 15
+                  },
+                  "collocation": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "paddingM": {
+                    "type": "number",
+                    "minimum": 0.25,
+                    "maximum": 1
+                  },
+                  "warmIterations": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "warmTimeS": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "exclusiveMinimum": 0
+                  },
+                  "contenders": {
+                    "type": "array",
+                    "minItems": 5,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "regularization": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "iterations": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "evaluations": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "collocationTimeS": {
+                          "type": "number",
+                          "exclusiveMinimum": 0
+                        },
+                        "timeS": {
+                          "type": [
+                            "number",
+                            "null"
+                          ],
+                          "exclusiveMinimum": 0
+                        },
+                        "sideWeight": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 1
+                        }
+                      },
+                      "required": [
+                        "regularization",
+                        "iterations",
+                        "evaluations",
+                        "collocationTimeS",
+                        "timeS",
+                        "sideWeight"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "penaltyS": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "source": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "guidance": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "inferred",
+                          "observed"
+                        ]
+                      },
+                      "laps": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "lengthM": {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      "windows": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "laps",
+                      "lengthM",
+                      "windows"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "fastest": {
+                    "type": "object",
+                    "properties": {
+                      "setup": {
+                        "$ref": "https://smartrace.xiaotianfanx.com/schema/study.v1.schema.json#/$defs/lineSetup"
+                      },
+                      "lapTimeS": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "validationTimeS": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "minimumClearanceM": {
+                        "type": "number",
+                        "minimum": 0.25
+                      }
+                    },
+                    "required": [
+                      "setup",
+                      "lapTimeS",
+                      "validationTimeS",
+                      "minimumClearanceM"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "authoringId",
+                  "knots",
+                  "stepM",
+                  "collocation",
+                  "paddingM",
+                  "warmIterations",
+                  "warmTimeS",
+                  "contenders",
+                  "penaltyS",
+                  "source",
+                  "guidance"
                 ],
                 "additionalProperties": false
               }

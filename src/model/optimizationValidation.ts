@@ -1,4 +1,5 @@
 import {buildTrackGeometry,effectiveParameters} from './engine';
+import {localBank} from './crossfall';
 import {PeriodicPath} from './periodicCurve';
 import type {LapResult,SimulationOptions,TrackDefinition,VehicleProfile} from './schema';
 import {trajectoryCurvatureAt,trajectoryCurvatureBounds} from './trajectoryGeometry';
@@ -40,11 +41,13 @@ export function auditTrajectory(track:TrackDefinition,vehicle:VehicleProfile,lap
       minimumForwardProgressRatio=Math.min(minimumForwardProgressRatio,(p.x.first*r.x.first+p.y.first*r.y.first)/Math.max(1e-12,tangent*roadTangent));
       const fraction=Math.max(0,Math.min(1,path.length(i,t)/a.segmentLengthM));
       const v2=a.speedMps*a.speedMps+(b.speedMps*b.speedMps-a.speedMps*a.speedMps)*fraction;
-      const curvature=trajectoryCurvatureAt(path,i,t),grade=Math.atan2(p.z.first,tangent),bank=ra.bankRad+(rb.bankRad-ra.bankRad)*t;
+      const curvature=trajectoryCurvatureAt(path,i,t),grade=Math.atan2(p.z.first,tangent);
+      const rate=(ra.crossfallRate1pm??0)*(1-t)+(rb.crossfallRate1pm??0)*t;
+      const bank=localBank(ra.bankRad+(rb.bankRad-ra.bankRad)*t,offset,rate);
       const horizontalSecond=(p.x.first*p.x.second+p.y.first*p.y.second)/Math.max(1e-12,tangent);
       const verticalCurvature=(tangent*p.z.second-p.z.first*horizontalSecond)/Math.max(1e-12,(tangent*tangent+p.z.first*p.z.first)**1.5);
       maximumCurvatureEnvelopeLeak1pm=Math.max(maximumCurvatureEnvelopeLeak1pm,Math.abs(curvature)-Math.abs(bounds.envelope));
-      const force=vehicleForceState(v2,{curvature,grade,bank,verticalCurvature,brakeUtil:brake,throttleUtil:throttle},vehicle,mu,options.includeVerticalCurvature??false);
+      const force=vehicleForceState(v2,{curvature,grade,bank,verticalCurvature,brakeUtil:brake,throttleUtil:throttle,wingFraction:ra.wingFraction},vehicle,mu,options.includeVerticalCurvature??false);
       const tire=a.longitudinalAccelMps2+force.resistance+force.gravity;
       const friction=vehicleFrictionSnapshot(tire,force,vehicle,mu);
       maximumGripUsage=Math.max(maximumGripUsage,friction.utilization);

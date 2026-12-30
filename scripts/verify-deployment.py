@@ -31,7 +31,7 @@ def verify_download(file):
     assert b'smart'+b'play' not in payload.lower(),path+' uses a retired format'
     if 'schema' in file.parts:assert json.loads(payload)['title'].startswith('SmartRace ')
 downloads=[p for folder in ('schema','circuits','optimization')
-           for p in Path('public',folder).glob('*') if p.suffix in ('.json','.csv')]
+           for p in Path('public',folder).glob('*') if p.suffix in ('.json','.csv','.pdf')]
 with ThreadPoolExecutor(max_workers=4) as pool:
     list(pool.map(verify_download,downloads))
 print(json.dumps({'matchedDownloads':len(downloads)}),flush=True)

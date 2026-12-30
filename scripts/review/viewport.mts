@@ -12,6 +12,7 @@ import {tracks} from '../../src/data/index.ts';
 import {vehicleProfiles,sampleLapAtProgress} from '../../src/model/index.ts';
 import {optimizationRecordFor} from '../../src/lib/optimizedDefaults.ts';
 import {getStockLap} from '../../src/lib/replayLaps.ts';
+import {hasDeployment,wingStatus} from '../../src/lib/wingStatus.ts';
 import {lineSamples} from '../../src/model/lineSeries.ts';
 
 test('mounted driving view loads, seeks, changes camera, repaints and replaces the car and circuit',async()=>{
@@ -47,7 +48,14 @@ test('mounted driving view loads, seeks, changes camera, repaints and replaces t
     assert.equal(view().props['data-camera'],cameraMode);
     assert.equal(view().props['data-progress'],frame.progress.toFixed(6));
     const meters=component!.root.findAllByProps({role:'meter'});
-    assert.deepEqual(meters.map(m=>m.props['aria-valuenow']),[Math.round(frame.brakePct),Math.round(frame.throttlePct)]);
+    const expected:Record<string,number>={Brake:Math.round(frame.brakePct),Throttle:Math.round(frame.throttlePct)};
+    if(hasDeployment(lap,vehicle)){
+      const open=wingStatus(lap,vehicle,frame.trackSM,track.lengthM);
+      expected['Rear wing deployment']=Math.round(open*100);
+      assert.equal(view().findByProps({className:'drive-wing'}).props['data-open'],open>.5);
+    }
+    assert.equal(meters.length,Object.keys(expected).length);
+    assert.deepEqual(Object.fromEntries(meters.map(m=>[m.props['aria-label'],m.props['aria-valuenow']])),expected);
     const reading=(className:string)=>view().findByProps({className}).children;
     assert.equal(reading('map-speed')[0],frame.speedKph.toFixed(0));
     const steer=frame.steeringWheelDeg;
@@ -67,6 +75,10 @@ test('mounted driving view loads, seeks, changes camera, repaints and replaces t
   const laps=new Map();
   try{
     const a=await draw('cota-gp','aeroFormula',680,'driver');
+    const wing=()=>view().findByProps({'aria-label':'Rear wing deployment'}).props['aria-valuenow'];
+    assert.equal(wing(),0);
+    await draw('cota-gp','aeroFormula',3400,'driver');
+    assert.equal(wing(),100);
     assert.notEqual(await draw('cota-gp','aeroFormula',680,'driver',false,69),a);
     assert.equal(await draw('cota-gp','aeroFormula',680,'driver'),a);
     await draw('cota-gp','aeroFormula','full-lock','driver');
@@ -148,12 +160,14 @@ test('mounted driving view loads, seeks, changes camera, repaints and replaces t
       assert.equal(reads.filter(path=>path.endsWith('.glb')).length,2);
     }
     await draw('cota-gp','touringRWD',681,'driver');
+    assert.equal(view().findAllByProps({'aria-label':'Rear wing deployment'}).length,0);
     await draw('cota-gp','touringRWD','full-lock','driver');
     await draw('cota-gp','touringRWD',681,'onboard');
     assert.equal(reads.filter(path=>path.endsWith('.glb')).length,3);
     await draw('yas-marina-gp','touringRWD',4415,'driver');
     assert.equal(reads.filter(path=>path.endsWith('.glb')).length,4);
     await draw('yas-marina-gp','momentumFWD',4415,'orbit');
+    assert.equal(view().findAllByProps({'aria-label':'Rear wing deployment'}).length,0);
     await draw('yas-marina-gp','momentumFWD','full-lock','driver');
     await draw('yas-marina-gp','momentumFWD',4415,'onboard');
     assert.equal(reads.filter(path=>path.endsWith('.glb')).length,5);
