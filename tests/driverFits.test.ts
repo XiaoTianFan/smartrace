@@ -61,9 +61,29 @@ test('all driver setups are bounded stock-car edits with independent half-metre 
         return trial.lapTimeS;
       });
       assert.ok(Math.abs(fine-fit.seconds)<.00051&&optimizationResolutionIsStable(fine,dense));
+      for(const zone of fit.turns){
+        assert.ok(zone.before-zone.observed>=14.9);
+        assert.ok(Math.abs(zone.after-zone.observed)<Math.abs(zone.before-zone.observed)*.68);
+        assert.ok(zone.delay<=1.2&&zone.seconds>0);
+        assert.ok(track.corners.some(c=>c.id===zone.turn));
+        assert.deepEqual(zone.setup,{...standard,corners:{...standard.corners,[zone.turn]:zone.change}});
+        for(const k of Object.keys(zone.change) as (keyof LineParameters)[]){
+          const v=zone.setup.global[k]+zone.change[k]!;
+          const {min,max,step}=parameterRanges[k];
+          assert.ok(v>=min-1e-8&&v<=max+1e-8&&Math.abs(v/step-Math.round(v/step))<1e-7);
+        }
+        const [normal,check]=[1,.5].map(spacingM=>{
+          const lap=simulateLap(track,car,zone.setup,{spacingM});
+          assert.ok(optimizationLapIsFeasible(lap));
+          const audit=auditTrajectory(track,car,lap,{spacingM});
+          assert.ok(audit.passed&&audit.minimumClearanceM>=.25);
+          return lap.lapTimeS;
+        });
+        assert.ok(Math.abs(normal-zone.seconds)<.00051&&optimizationResolutionIsStable(normal,check));
+      }
     }
   }
-  assert.equal(count,10);
+  assert.equal(count,29);
 });
 
 test('coast, slower throttle and brake release affect pace on the same line, and small apex edits retain the dense margin',()=>{
@@ -242,4 +262,72 @@ test('guide comparisons choose by calendar order and never fit a later lap on it
   assert.equal(fitForReference(guides,2026,'VER'),undefined);
   assert.equal(fitForReference([],2025),undefined);
   assert.equal(fitForReference(guides),undefined);
+});
+
+test('Albert Park T9 brakes on the default line and the editable Norris trial closes over three quarters of the speed gap',async()=>{
+  const ap=tracks.find(t=>t.id==='albert-park-gp')!;
+  const standard=optimizationRecordFor(ap,car,'forward')!.setup;
+  const fit=matchedFits(standard).find(r=>r.driver==='NOR'&&r.year===2025)!;
+  const zone=fit.turns.find(r=>r.turn==='T9')!;
+  assert.equal(zone.observed,254);
+  // Whole-window minima for the current approved line and single-zone
+  // fit, rounded like the replay (see season26/braking-trials.csv).
+  assert.equal(zone.before,269.8);
+  assert.equal(zone.after,257.3);
+  assert.ok(Math.abs(zone.after-zone.observed)<.25*Math.abs(zone.before-zone.observed));
+  const link=readReplayLink(tracks,{search:'?view=map&car=aeroFormula&track=albert-park-gp&panel=pace&year=2025&turn=T9&at=3331',hash:''})!;
+  assert.equal(link.paceSection,'T9');
+  assert.equal(link.paceTarget?.year,2025);
+  const adjusted=structuredClone(standard);
+  adjusted.corners.T1={throttleRiseS:.25};
+  const prior=simulateLap(ap,car,adjusted);
+  const applied:LineSetup[]=[];
+  const props:ProfileProps={lap:prior,stock:standard,vehicle:car,length:ap.lengthM,year:'2023–25',
+    paceSection:link.paceSection,paceTarget:link.paceTarget,progress:link.progress,eraChanged:false,
+    onApplyDriver:s=>applied.push(s),onSeek:()=>{}};
+  Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
+  let ui:ReactTestRenderer|undefined;
+  const render=async(override:Partial<ProfileProps>={})=>act(async()=>{
+    const chart=createElement(QualifyingProfile,{...props,...override});
+    if(ui)ui.update(chart);else ui=create(chart);
+  });
+  const button=()=>ui!.root.findByProps({className:'braking-trial'}).findByType('button');
+  try{
+    await render();
+    assert.match(button().children.join(''),/Try T9 braking zone/);
+    const replay=()=>ui!.root.findByProps({'aria-label':'Replay section'});
+    const jump=()=>ui!.root.findByProps({'aria-label':'Inspect T9 braking zone'});
+    await act(async()=>replay().props.onChange({target:{value:''}}));
+    assert.equal(jump().props['aria-pressed'],false);
+    assert.equal(ui!.root.findAllByProps({className:'braking-trial'}).length,0);
+    await act(async()=>jump().props.onClick());
+    assert.equal(replay().props.value,'T9');
+    assert.equal(jump().props['aria-pressed'],true);
+    assert.equal(applied.length,0);
+    assert.ok(ui!.root.findAllByType('button').some(x=>x.children.join('').startsWith('Try NOR 2025 fit')));
+    await render({pending:true});
+    assert.equal(button().props.disabled,true);
+    await act(async()=>button().props.onClick());
+    assert.equal(applied.length,0);
+    await render();
+    await act(async()=>button().props.onClick());
+    assert.ok(lineSetupsMatch(applied[0],zone.setup));
+    const active=simulateLap(ap,car,applied[0]);
+    const at=(s:{trackSM:number})=>s.trackSM>3230&&s.trackSM<3474;
+    for(const [lap,minimum] of [[prior,zone.before],[active,zone.after]] as const){
+      const segment=lap.samples.filter(at);
+      assert.ok(segment.some(p=>p.brakePct>1));
+      assert.ok(Math.abs(Math.min(...segment.map(p=>p.speedKph))-minimum)<.5);
+    }
+    await render({lap:active});
+    assert.equal(button().children.join(''),'Restore previous candidate');
+    await act(async()=>button().props.onClick());
+    assert.ok(lineSetupsMatch(adjusted,applied[1]));
+    await render();
+    const year=ui!.root.findByProps({'aria-label':'Qualifying lap'});
+    await act(async()=>year.props.onChange({target:{value:'2024'}}));
+    assert.equal(ui!.root.findAllByProps({className:'braking-trial'}).length,0);
+    await render({stock:undefined});
+    assert.equal(ui!.root.findAllByProps({className:'driver-trial'}).length,0);
+  }finally{await act(async()=>ui?.unmount());}
 });

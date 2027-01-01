@@ -13,7 +13,7 @@ export function horizon(scene:T.Scene) {
   const uniforms = {
     sky: {value: null as T.Texture | null}, tint: {value: new T.Color()},
     gain: {value: 1}, sunAxis: {value: new T.Vector3()}, twilight: {value: 0},
-    skyOffset: {value:new T.Vector2()}, cloudCover: {value:0},
+    skyOffset: {value:new T.Vector2()}, cloudCover: {value:0}, floodlit: {value:0},
   };
   const reflection:SkyFrame={sky:null,frame:new T.Vector4(),sun:uniforms.sunAxis.value};
   const material = new T.ShaderMaterial({
@@ -35,6 +35,7 @@ export function horizon(scene:T.Scene) {
       uniform float twilight;
       uniform vec2 skyOffset;
       uniform float cloudCover;
+      uniform float floodlit;
       ${forwardLight}
       void main() {
         vec3 dir = normalize(ray);
@@ -49,7 +50,7 @@ export function horizon(scene:T.Scene) {
         dx.x -= floor(dx.x + 0.5);
         dy.x -= floor(dy.x + 0.5);
         vec3 light = textureGrad(sky, uv, dx, dy).rgb * gain;
-        light = mix(light, vec3(.84,.92,1.0)*(.38+.62*light.g), cloudCover);
+        light = mix(light, vec3(.84,.92,1.0)*(.38+.62*light.g), cloudCover*(1.-floodlit));
         float angleCos = dot(dir, sunAxis);
         float mu = max(0.0, angleCos);
         vec3 solar = mix(vec3(1.0,.958,.878), vec3(1.,.59,.24), twilight);
@@ -68,17 +69,18 @@ export function horizon(scene:T.Scene) {
   return {
     reflection,
     set(sky:T.Texture, fog:T.Color, sunlight:T.Vector3, evening:boolean,
-        style:{sky:number;clouds:number;azimuth:number;elevation:number}) {
+        style:{sky:number;clouds:number;azimuth:number;elevation:number;floodlit?:boolean}) {
       sky.wrapS = T.RepeatWrapping;
       uniforms.sky.value = sky;
       uniforms.tint.value.copy(fog);
       uniforms.sunAxis.value.copy(sunlight).normalize();
       uniforms.gain.value = style.sky;
-      uniforms.skyOffset.value.set((34-style.azimuth)/360,((evening?2:44)-style.elevation)/180);
+      uniforms.skyOffset.value.set((34-style.azimuth)/360,style.floodlit?0:((evening?2:44)-style.elevation)/180);
+      uniforms.floodlit.value = Number(!!style.floodlit);
       uniforms.cloudCover.value = style.clouds;
       uniforms.twilight.value = Number(evening);
       reflection.sky=sky;
-      reflection.frame.set(uniforms.skyOffset.value.x,uniforms.skyOffset.value.y,style.sky,evening?-1:style.clouds);
+      reflection.frame.set(uniforms.skyOffset.value.x,uniforms.skyOffset.value.y,style.sky,style.floodlit?-2:evening?-1:style.clouds);
     },
     dispose() {reflection.sky=null;obj.removeFromParent();obj.geometry.dispose();material.dispose()},
   };

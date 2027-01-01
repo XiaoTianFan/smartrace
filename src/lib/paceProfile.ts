@@ -38,27 +38,35 @@ function geometricTurn(line:readonly LineSample[], length:number){
   });
 }
 
-/** Uniform centreline bins allow a shorter racing line and a longer one
- * to be compared at the same physical station. The last bin wraps to zero. */
+/** Use the same 20 equally spaced midpoints per centreline bin as the
+ * qualifying feeds and lap reports. The first window spans the lap seam.
+ * The chart supplies its bin count, independent of the replay resolution. */
 export function paceProfile(lap:LapResult,car:VehicleProfile,length:number,key:Channel|'wheel',count:number):number[]{
   const line=lineSamples(lap),n=line.length;
-  const turning=key==='turning'?geometricTurn(line,length):undefined;
   const counter=key==='gear'?new RevCounter(car):undefined;
-  const gears=counter?Array.from({length:count},()=>[] as number[]):undefined;
-  const samples=new Uint16Array(count),sums=new Float64Array(count);
-  for(let i=0;i<n;i++){
-    const p=line[i],bin=Math.round(i*count/n)%count;
-    if(counter&&gears){gears[bin].push(counter.sample(p).gear);continue;}
-    sums[bin]+=key==='speed'?p.speedKph:key==='throttle'?p.throttlePct:
-      key==='braking'?(p.brakePct>1?100:0):
-      key==='wing'?(wingStatus(lap,car,p.progress*length,length)>.5?100:0):key==='wheel'?p.steeringWheelDeg:turning![i];
-    samples[bin]++;
+  const values=key==='turning'?geometricTurn(line,length):new Float64Array(n);
+  // Convert the switches to occupancy before interpolation. Interpolating
+  // brake pressure and thresholding afterwards would move each transition.
+  if(key!=='turning')for(let i=0;i<n;i++){
+    const p=line[i];
+    values[i]=key==='speed'?p.speedKph:key==='throttle'?p.throttlePct:
+      key==='braking'?(p.brakePct>1?100:0):key==='wheel'?p.steeringWheelDeg:
+      key==='wing'?(wingStatus(lap,car,p.progress*length,length)>.5?100:0):counter!.sample(p).gear;
   }
-  if(gears)return gears.map(g=>{
-    g.sort((a,b)=>a-b);
-    return Math.round((g[Math.floor(g.length/2)]+g[Math.floor((g.length-1)/2)])*.5);
+  const gears=counter?new Float64Array(20):undefined;
+  return Array.from({length:count},(_,i)=>{
+    let sum=0;
+    for(let j=0;j<20;j++){
+      const u=(20*i+j-9.5)*n/(20*count);
+      const low=Math.floor(u),a=(low+n)%n,b=(a+1)%n;
+      const value=values[a]+(values[b]-values[a])*(u-low);
+      if(gears)gears[j]=value;
+      else sum+=value;
+    }
+    if(!gears)return sum/20;
+    gears.sort();
+    return Math.round((gears[9]+gears[10])/2);
   });
-  return Array.from(sums,(v,i)=>v/samples[i]);
 }
 
 /** Treat the repeated start marker on a whole lap as the same point. Keep

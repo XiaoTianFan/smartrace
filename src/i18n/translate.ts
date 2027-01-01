@@ -1,17 +1,11 @@
-import { commonZh } from './common.zh';
-import { contentZh } from './content.zh';
-import { dialogZh } from './dialogs.zh';
-import { viewZh } from './views.zh';
-import { guideZh } from './guides.zh';
-import { noteZh } from './notes.zh';
-import { sourceZh } from './sources.zh';
-
+import {chineseMessages} from './messages';
+export {chineseMessages};
 import type { Language } from './preferences';
 export type { Language } from './preferences';
 export type TranslationVariables = Record<string, string | number>;
 export type Translator = (source: string | null | undefined, variables?: TranslationVariables) => string;
 export { LANGUAGE_STORAGE_KEY, readLanguagePreference, resolveLanguage } from './preferences';
-export const chineseMessages: Readonly<Record<string, string>> = { ...commonZh, ...contentZh, ...guideZh, ...noteZh, ...sourceZh, ...dialogZh, ...viewZh };
+
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const templates = Object.entries(chineseMessages).filter(([key]) => /\{\w+\}/.test(key) && key.replace(/\{\w+\}/g, '').replace(/[^\p{L}]/gu, '').length >= 3).map(([source, translation]) => {

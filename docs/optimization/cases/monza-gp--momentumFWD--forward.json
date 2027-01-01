@@ -1,0 +1,508 @@
+{
+  "record": {
+    "id": "monza-gp/momentumFWD/forward",
+    "trackId": "monza-gp",
+    "vehicleId": "momentumFWD",
+    "direction": "forward",
+    "trackFingerprint": "content-d63859836742fbf3",
+    "vehicleFingerprint": "content-a4de4728aea6befd",
+    "setup": {
+      "direction": "forward",
+      "global": {
+        "apexShift": 0,
+        "entryWidth": 0.92,
+        "exitWidth": 0.92,
+        "apexWidth": 0.92,
+        "turnInShift": 0,
+        "exitShift": 0,
+        "straightBias": 0,
+        "lineBias": 0,
+        "brakeUtilization": 1,
+        "throttleUtilization": 1,
+        "liftDistanceM": 0,
+        "throttleRiseS": 0.28,
+        "brakeReleaseS": 0.25
+      },
+      "corners": {},
+      "spline": {
+        "trackId": "monza-gp",
+        "direction": "forward",
+        "knots": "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"
+      }
+    },
+    "globalSetup": {
+      "direction": "forward",
+      "global": {
+        "apexShift": -0.05,
+        "entryWidth": 0.84,
+        "exitWidth": 0.74,
+        "apexWidth": 0.77,
+        "turnInShift": -0.08,
+        "exitShift": -0.07,
+        "straightBias": 0,
+        "lineBias": -0.1,
+        "brakeUtilization": 1,
+        "throttleUtilization": 1,
+        "liftDistanceM": 0,
+        "throttleRiseS": 0.28,
+        "brakeReleaseS": 0.25
+      },
+      "corners": {}
+    },
+    "legacyReferenceTimeS": null,
+    "referenceTimeS": 140.6838148170106,
+    "globalTimeS": 139.4810081859392,
+    "optimizedTimeS": 131.75867274869782,
+    "validation": {
+      "passed": true,
+      "spacingM": 0.5,
+      "referenceTimeS": 140.52703224775988,
+      "globalTimeS": 139.23359432995525,
+      "optimizedTimeS": 131.64363047541048,
+      "retainedGainS": 8.883401772349401,
+      "resolutionDifferenceS": 0.11504227328734373,
+      "minimumClearanceM": 0.2522342654656169,
+      "maximumGripUsage": 0.9999272598267807,
+      "maximumForceViolation": 0,
+      "converged": true,
+      "continuous": {
+        "minimumClearanceM": 0.2512321559984747,
+        "maximumGripUsage": 0.9999998591486602,
+        "maximumForceViolationMps2": 1.0000440919810671e-8,
+        "maximumCurvatureEnvelopeLeak1pm": 0,
+        "minimumForwardProgressRatio": 0.908496772273683,
+        "sampleCount": 57930,
+        "passed": true
+      }
+    },
+    "search": {
+      "spatial": {
+        "authoringId": "18e96433356b23d3453d5fe28097ccfcbbcdce64009013445a60cddc562c6d9e",
+        "knots": 1026,
+        "stepM": 5.646198830409356,
+        "collocation": 2052,
+        "paddingM": 0.325,
+        "warmIterations": 40000,
+        "warmTimeS": 134.34265728532665,
+        "guidance": {
+          "kind": "observed",
+          "laps": 1,
+          "windows": 64,
+          "lengthM": 5740
+        },
+        "contenders": [
+          {
+            "sideWeight": 0,
+            "regularization": 1,
+            "iterations": 30,
+            "evaluations": 31,
+            "collocationTimeS": 131.44544786371208,
+            "timeS": 131.7631678507105
+          },
+          {
+            "sideWeight": 0,
+            "regularization": 0.35,
+            "iterations": 17,
+            "evaluations": 18,
+            "collocationTimeS": 131.44192683162854,
+            "timeS": 131.76597166279527
+          },
+          {
+            "sideWeight": 0,
+            "regularization": 2.8,
+            "iterations": 20,
+            "evaluations": 21,
+            "collocationTimeS": 131.45461512758664,
+            "timeS": 131.76295215412765
+          },
+          {
+            "sideWeight": 0.009,
+            "regularization": 1,
+            "iterations": 20,
+            "evaluations": 21,
+            "collocationTimeS": 131.4571200281244,
+            "timeS": 131.77513141968322
+          },
+          {
+            "sideWeight": 0.045,
+            "regularization": 1,
+            "iterations": 19,
+            "evaluations": 20,
+            "collocationTimeS": 131.47717123503736,
+            "timeS": 131.79579543211298
+          }
+        ],
+        "penaltyS": 0.11204079836335183,
+        "source": "refinement-47"
+      },
+      "algorithmVersion": "quintic-collocation-2.1",
+      "requestedBudgets": {
+        "global": 8,
+        "joint": 6,
+        "fine": 48
+      },
+      "evaluations": 69,
+      "globalEvaluations": 8,
+      "jointEvaluations": 6,
+      "fineEvaluations": 48,
+      "validationEvaluations": 7,
+      "rejected": 0,
+      "elapsedMs": 188663,
+      "stopReason": "scheduled-search-complete"
+    }
+  },
+  "result": {
+    "algorithmVersion": "quintic-collocation-2.1",
+    "trackId": "monza-gp",
+    "vehicleId": "momentumFWD",
+    "direction": "forward",
+    "reference": {
+      "setup": {
+        "direction": "forward",
+        "global": {
+          "apexShift": 0.05,
+          "entryWidth": 0.82,
+          "exitWidth": 0.82,
+          "apexWidth": 0.78,
+          "turnInShift": 0,
+          "exitShift": 0,
+          "straightBias": 0,
+          "lineBias": 0,
+          "brakeUtilization": 1,
+          "throttleUtilization": 1,
+          "liftDistanceM": 0,
+          "throttleRiseS": 0.28,
+          "brakeReleaseS": 0.25
+        },
+        "corners": {}
+      },
+      "lapTimeS": 140.6838148170106,
+      "pathLengthM": 5763.681159635597,
+      "meanSpeedKph": 147.488552266492,
+      "diagnostics": {
+        "converged": true,
+        "iterations": 34,
+        "maximumConstraintViolationMps2": 0,
+        "maximumGripUsage": 0.9999273169311943,
+        "minimumBoundaryClearanceM": 0.4318695990403689
+      }
+    },
+    "global": {
+      "setup": {
+        "direction": "forward",
+        "global": {
+          "apexShift": -0.05,
+          "entryWidth": 0.84,
+          "exitWidth": 0.74,
+          "apexWidth": 0.77,
+          "turnInShift": -0.08,
+          "exitShift": -0.07,
+          "straightBias": 0,
+          "lineBias": -0.1,
+          "brakeUtilization": 1,
+          "throttleUtilization": 1,
+          "liftDistanceM": 0,
+          "throttleRiseS": 0.28,
+          "brakeReleaseS": 0.25
+        },
+        "corners": {}
+      },
+      "lapTimeS": 139.4810081859392,
+      "pathLengthM": 5765.166060173897,
+      "meanSpeedKph": 148.79873673524435,
+      "diagnostics": {
+        "converged": true,
+        "iterations": 18,
+        "maximumConstraintViolationMps2": 0,
+        "maximumGripUsage": 0.9998835963965582,
+        "minimumBoundaryClearanceM": 0.42977500783092704
+      }
+    },
+    "optimized": {
+      "setup": {
+        "direction": "forward",
+        "global": {
+          "apexShift": 0,
+          "entryWidth": 0.92,
+          "exitWidth": 0.92,
+          "apexWidth": 0.92,
+          "turnInShift": 0,
+          "exitShift": 0,
+          "straightBias": 0,
+          "lineBias": 0,
+          "brakeUtilization": 1,
+          "throttleUtilization": 1,
+          "liftDistanceM": 0,
+          "throttleRiseS": 0.28,
+          "brakeReleaseS": 0.25
+        },
+        "corners": {},
+        "spline": {
+          "trackId": "monza-gp",
+          "direction": "forward",
+          "knots": "wAD9hWn9xNL9oTr+Gp7+d/z+nln/3Lj/+BgA7XYAhM8Agx8BAGcB2KoBAe8BsjICcXMCzrACsusC4yQD8lwDRZQDz8kDefoDgSQE8ksEdHgEzqwEu+EEegwFiyoFDUEF3VEF5loFWV4FTGIFYWoFtXcFyYkF3pwF/60FBMAF7dUFMu0FAAUGUCIG5kUGgWcGuX8G944GspsGI60GlcYG9+MGEf4GlBEH1R4HRCQHsx8HNBMHYgQHOvgGyPAGw+0Gn+0Gl+4GQu8G7+4GlO0GiesGNekG9OYGJOUGQeMGrN4G4dQGI8gGUL4G9LoGyL8G4dAGXO8GZREH4CMHcBgHevEGg8AGyZcGsn4GcHEGuWgGeV8GD1IGCj8GASoGsRgGawwGYwIGUPgF4+0FUOMFmtgFt80Ft8IFzLcFOqwFQp0FzogFvnEFDl4FCVAFbkUFBDsFnC0F7hoFcgUFD/MEoeYE8N0EYtYEZc8EJMkEn8ME4L8E2cAEKMkETtcEzOUEa+8Eh/MEtvUEBvoENgIFCA4FdBwFICwFxDsFbUoFrlcFgGMFCW4FfHcFBIAFuocFM48Fj5YFc5wFyJ0FW5kFcJMFaZEFBpQF+ZcFfpsFVJ0FvJ4FfpoFvoUFN1MF0fcE/VgEfGsDmtsBba3/N6f8n9n54Q35dBn6Y+b83ZL+3eABYDsFAbsGGK0GokkFW3gCeXX/QUb92Lr7eKr6sDr6oYP6OMH6OPb6Fwr7ygb7uu/6s876W6z6rZD65n76i3X653D6T2/69276TXD6OXr6qZH6Eb36CAH7RV37/sz7Hkf8BsD8nCv9sH/9Ur79WPP9HSb+blX+2H/+far+yt3+EB3/wWP/Q6z/ZfT/LDsA734AubwAO+wAlf8AFusA56cAqC4AKHr/J5P+z5P96pr8FL776gX7TXH6i/75/675voD5GGr512D54l/5dGL5PmH5iVz5gFr5hFn531X5RlL5+VH5YVP5vlP5f1L5h1H511D5G0/5LE759FD50lX5E1f5ulH5QEv59k35iVz5wG354Hb5s3P5R2b5nlX5Dkr57En5NVX5Ul/5z1v5R0/5yUv50Vv58nL5bnz5IXL5m2L5xmH5j3L50IP554b5j3359nf5EoX58qD5l7f547n5Aqz5FaP5Y6/56cf55df5z9b5Scz56sf5yNT5De/5xQj6XRT6fg767wH65P/53A76RSf6ATz6Bkb6E0j6WE36K2P6JJL6M9v6HTv7Wqn7yBj8JYH8QOH87TX9AXn9Cqv9zNL9hvP9gwv+7hn+wiD+DST+3yj+aTH+zjn+8Tz+Szr+mTT+Sy3+/SP+0Bf+ywf+iPL9H9b9mbD914H9IU39rBb96N78o6P8Mmb8DS78rAL8f+P7icn767D7KJn7Zn/7WGH710L7Fin7ahT7MQL74fD6vOD6+tP6Dc36U8r6y8b6PMH627r6arD61J/6X5D6GYj6DoL68Hf6Sm367mX6xmP6iGD6BWX6MI36GRv79Qn86BH+wj0B+TMExYMFDv0EaR0D6UcB0DAA/B7+U837rHn6Ker6ozX9YTkA6J4C5E8EPFUFgr4FjoQFPksFL0UFZFoFqXYFpowFlJcFNJkFs5YFD5YF0pkFKZ0FGJwF4ZcFSpIF1IoFd4EF4HcFqm8FIGkFjWMFTV4FkFoFHFsFvl8FUmMFP2EFZFoFvlEFCUcFPTcFbCIFlw4FdgIFTgEFaw0FXygFeE4FL3cFfZgFfKcFyYgFuDwFSsAEVxQEEkEDYDgCo+sAP5n/Anb+XX391pn8sc37cyL7D6P6Rlv6ykb61ET6oyz6IAf6Dwn6Q0T6Spn67PD6Zlv7dAD8T+b8bw7+AYX/7iYBULcCRQ4ElhYF58QF5xYG4gkGsNkFlqgFKIEFKmYFR1UFI1AF3VkFqW0FY38F1IcFv4kFxIsFVpEFeJgFl5wF/psF4ZoFlJ4FoqcFrrIFs7wFIcMFcsQFTMIFeMEFJcQF98kFss0FgdQFPtgF0eUFvcsFhGQFel8Ebc0CXcUAbIn+VJD8JSj7gVb6sF36oor7ZYX9WKX/Ep4BF1QDZqcEiYsFIgEGmgkGW6cFd1EF3wYFsd8EEtYE1eEEgfUEGQsF7iAFMjYFREoFSF8FR3kF6JgFergFttEFk+MFs/EFOQAGUhEGGiMGgzAGiDYGozcGKTgGFjoGHD0Gg0AGvkMGaEYGEUgGckgGwkgGY0wGKFUGC2AG8WgGgW8GVnQGaHYG5HYGCHoGTIEGw4gGWIwGw40GppIGg5wGi6UG+6YG454GKZIGNIoG944GnZ4GlqsGLKgGspUG84MGEIEGVI0Gp58GfK8GVLgGFbgGhq0GGZYGPW4GEzQGLecFaoYFqBIFcpQEKhkEyKgD30UDVPICH6wCQ2sCrCkCPekBn68B530BmU4B8hsBi+YAhbMARYUALVgA7ygAWvr/08//mKb/qnn/Xkj/lhT/Md3+N57+tlf+HQ/+asX9fHX9ICD9ic78FIf8e0j8ARD8Et37BbD7roj7j2b7h0n7UzL76yH7txf7lBH7hA770w/7CBb7lB37xCD76h37iBn7Xxj7sBv7BiT7NjD7dTn76Dn7NzX7NTP7vjX79Tn7+T37ykH7okX7fEn7S037LlH7NVX7FFj7vVb7KVD7pEj7yEX7Tkj7RE37iFL7wVf72Vz7dWH7J2X7e2f78mf7C2b7QmH7IFn7RE37iD37ICr72BP7yPz6LOX64Mz6q7P6ypn6IoL6nG/6IWX6ImH6qWj6RpT6xfz6S5n7Mr785V3+H2QAL54CDZUES4cF1wMFbUEDgQsBAOn+xAj9v5n7sKX6Ok76eZX6+Jf6M5f6PYH6WXj6oX76G5j6k7j6a8T6OK/69Yj6JXH6YHj6MIv6+ZD65ZP6Iar6LOf6MED7djD80OD9dxgAQncCP3QECpwFhsgF8xgFttsD/FcCjLgAURX/IIj9XCz8qBL7mEH637n5Hnn5EX758sL52BX62HH6QMz6Dir7vJD7xAP81oP8CBT91rj9UXH+njH/2Of//YUA+wMBZmABVaEBPs8Bn+0BLv0BCwMCHgYCDgkC/wsCyxECGSACQDkCy1gCgXgCy5YCTbUCnNQCJfQCLBUDsDoDpmQDwI0D/LADcc4Do+gDbwAEKxUETCYE3jMETz4EREYEf0wE+1EERVcE4loEdFkE3lIEVEwEdUoEakwEJk8ERFEE3VIELVQEMFUE21UEW1cEv1wEkmcEHXQEw3wEuX8EQH0EGHUElWkEe2AE3VwEtlwEF10EEF0EqVwEz1sEcloEIVkE01gE31kEQlwE7l8E22QEC2sEcXIEAXsErIQEZ48EE5sEdqcETbUETccEaN8EFfoEbA8FZhoFrB0F0yAF7SgFDTUF+UEFGU4FSlkFf2MFjGwFTnQFonoFZ38FhoIF5YMFaoMFRYIF2oMFMIoFo5AFTI8F+IUFe3wFwHcF9HUFInUFdHcFY38FNIoFB5IFH5QFw5AFrocFUHoFJG4FTWcFr2QFMmMFoGEFH2AF7l4FEl4Fq10FM18F7WUFJHMFpIIFx44FlpYFw5wFAaMFnakFaq8FfrEFZrIFnrQFM7IFFZsFcGAFP/4EDXMExL4DddoC6NQBpI4ALDT/K+79ed380xD81Xz7LA37E7P6NGP6Xhf6X9P51pz5WXP53lz5YGX5wID585X5sKn5j975o036pvP6wrn7Vo/8THj9a3T+4HL/elcATA4BlpkBKQ8CF4sC6CIDpMkDaFgEXLwEwQUFZk8FNJ4FTusFEDwG9JEGPd0GwQoHwA8HpO4GHLUG33QGiDoGWAYGo8kFjnUFjQQFOHUEe9EDFicDxIkCswQCCJkB0EoBwSIBzh0BXCgB/yoBjBUBWuYAY6kA5WgApyEATdD/6X3/xTf/rAP/PN/+yMT+l6v+3Yn+8Vj+Yhj+ic397H/90TX9gfH86K/8umr8JyD81dX7r5H7QVP7khX7kdT6K5D6kUv6IQn6esf5BYb5pkv5qyH54wf5Ofb4cOj4E+D4yd34Sd74w934Ed74Euj4nQX5fjr5b4L5RNb5AjH6H4/6He36kUf7jJz7jO37eED8FJz8"
+        }
+      },
+      "lapTimeS": 131.75867274869782,
+      "pathLengthM": 5759.916325525142,
+      "meanSpeedKph": 157.37634828364986,
+      "diagnostics": {
+        "converged": true,
+        "iterations": 7,
+        "maximumConstraintViolationMps2": 0,
+        "maximumGripUsage": 0.9998549572495561,
+        "minimumBoundaryClearanceM": 0.2525362367862283
+      }
+    },
+    "spatial": {
+      "authoringId": "18e96433356b23d3453d5fe28097ccfcbbcdce64009013445a60cddc562c6d9e",
+      "knots": 1026,
+      "stepM": 5.646198830409356,
+      "collocation": 2052,
+      "paddingM": 0.325,
+      "warmIterations": 40000,
+      "warmTimeS": 134.34265728532665,
+      "guidance": {
+        "kind": "observed",
+        "laps": 1,
+        "windows": 64,
+        "lengthM": 5740
+      },
+      "contenders": [
+        {
+          "sideWeight": 0,
+          "regularization": 1,
+          "iterations": 30,
+          "evaluations": 31,
+          "collocationTimeS": 131.44544786371208,
+          "timeS": 131.7631678507105
+        },
+        {
+          "sideWeight": 0,
+          "regularization": 0.35,
+          "iterations": 17,
+          "evaluations": 18,
+          "collocationTimeS": 131.44192683162854,
+          "timeS": 131.76597166279527
+        },
+        {
+          "sideWeight": 0,
+          "regularization": 2.8,
+          "iterations": 20,
+          "evaluations": 21,
+          "collocationTimeS": 131.45461512758664,
+          "timeS": 131.76295215412765
+        },
+        {
+          "sideWeight": 0.009,
+          "regularization": 1,
+          "iterations": 20,
+          "evaluations": 21,
+          "collocationTimeS": 131.4571200281244,
+          "timeS": 131.77513141968322
+        },
+        {
+          "sideWeight": 0.045,
+          "regularization": 1,
+          "iterations": 19,
+          "evaluations": 20,
+          "collocationTimeS": 131.47717123503736,
+          "timeS": 131.79579543211298
+        }
+      ],
+      "penaltyS": 0.11204079836335183,
+      "source": "refinement-47"
+    },
+    "history": [
+      {
+        "stage": "global",
+        "spacingM": 1,
+        "evaluations": 12,
+        "bestLapTimeS": 139.4810081859392,
+        "improvementS": 1.202806631071411
+      },
+      {
+        "stage": "joint",
+        "spacingM": 1,
+        "evaluations": 18,
+        "bestLapTimeS": 131.79579543211298,
+        "improvementS": 8.888019384897632
+      },
+      {
+        "stage": "fine",
+        "spacingM": 1,
+        "evaluations": 27,
+        "bestLapTimeS": 131.79579543211298,
+        "improvementS": 8.888019384897632
+      },
+      {
+        "stage": "fine",
+        "spacingM": 1,
+        "evaluations": 35,
+        "bestLapTimeS": 131.79445049918908,
+        "improvementS": 8.889364317821531
+      },
+      {
+        "stage": "fine",
+        "spacingM": 1,
+        "evaluations": 43,
+        "bestLapTimeS": 131.79332388171161,
+        "improvementS": 8.890490935298999
+      },
+      {
+        "stage": "fine",
+        "spacingM": 1,
+        "evaluations": 51,
+        "bestLapTimeS": 131.7893577515503,
+        "improvementS": 8.894457065460301
+      },
+      {
+        "stage": "fine",
+        "spacingM": 1,
+        "evaluations": 59,
+        "bestLapTimeS": 131.76507905407848,
+        "improvementS": 8.91873576293213
+      },
+      {
+        "stage": "fine",
+        "spacingM": 1,
+        "evaluations": 67,
+        "bestLapTimeS": 131.75867274869782,
+        "improvementS": 8.925142068312795
+      },
+      {
+        "stage": "validation",
+        "spacingM": 0.5,
+        "evaluations": 69,
+        "bestLapTimeS": 131.75867274869782,
+        "improvementS": 8.925142068312795
+      }
+    ],
+    "settings": {
+      "globalBudget": 8,
+      "jointBudget": 6,
+      "fineBudget": 48,
+      "validationSpacingM": 0.5,
+      "coarseSpacingM": 1,
+      "fineSpacingM": 1,
+      "shortlistSize": 8,
+      "sequenceOffset": 0,
+      "simulation": {}
+    },
+    "validation": {
+      "spacingM": 0.5,
+      "reference": {
+        "setup": {
+          "direction": "forward",
+          "global": {
+            "apexShift": 0.05,
+            "entryWidth": 0.82,
+            "exitWidth": 0.82,
+            "apexWidth": 0.78,
+            "turnInShift": 0,
+            "exitShift": 0,
+            "straightBias": 0,
+            "lineBias": 0,
+            "brakeUtilization": 1,
+            "throttleUtilization": 1,
+            "liftDistanceM": 0,
+            "throttleRiseS": 0.28,
+            "brakeReleaseS": 0.25
+          },
+          "corners": {}
+        },
+        "lapTimeS": 140.52703224775988,
+        "pathLengthM": 5763.714368692164,
+        "meanSpeedKph": 147.65395237771097,
+        "diagnostics": {
+          "converged": true,
+          "iterations": 34,
+          "maximumConstraintViolationMps2": 0,
+          "maximumGripUsage": 0.999953237956743,
+          "minimumBoundaryClearanceM": 0.4318845734008565
+        }
+      },
+      "global": {
+        "setup": {
+          "direction": "forward",
+          "global": {
+            "apexShift": -0.05,
+            "entryWidth": 0.84,
+            "exitWidth": 0.74,
+            "apexWidth": 0.77,
+            "turnInShift": -0.08,
+            "exitShift": -0.07,
+            "straightBias": 0,
+            "lineBias": -0.1,
+            "brakeUtilization": 1,
+            "throttleUtilization": 1,
+            "liftDistanceM": 0,
+            "throttleRiseS": 0.28,
+            "brakeReleaseS": 0.25
+          },
+          "corners": {}
+        },
+        "lapTimeS": 139.23359432995525,
+        "pathLengthM": 5765.2112880811355,
+        "meanSpeedKph": 149.06431696295604,
+        "diagnostics": {
+          "converged": true,
+          "iterations": 18,
+          "maximumConstraintViolationMps2": 0,
+          "maximumGripUsage": 0.9999404213957874,
+          "minimumBoundaryClearanceM": 0.4297931077327941
+        }
+      },
+      "optimized": {
+        "setup": {
+          "direction": "forward",
+          "global": {
+            "apexShift": 0,
+            "entryWidth": 0.92,
+            "exitWidth": 0.92,
+            "apexWidth": 0.92,
+            "turnInShift": 0,
+            "exitShift": 0,
+            "straightBias": 0,
+            "lineBias": 0,
+            "brakeUtilization": 1,
+            "throttleUtilization": 1,
+            "liftDistanceM": 0,
+            "throttleRiseS": 0.28,
+            "brakeReleaseS": 0.25
+          },
+          "corners": {},
+          "spline": {
+            "trackId": "monza-gp",
+            "direction": "forward",
+            "knots": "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"
+          }
+        },
+        "lapTimeS": 131.64363047541048,
+        "pathLengthM": 5759.916329932194,
+        "meanSpeedKph": 157.51387828542974,
+        "diagnostics": {
+          "converged": true,
+          "iterations": 7,
+          "maximumConstraintViolationMps2": 0,
+          "maximumGripUsage": 0.9999272598267807,
+          "minimumBoundaryClearanceM": 0.2522342654656169
+        }
+      },
+      "retainedGainS": 8.883401772349401
+    },
+    "statistics": {
+      "evaluations": 69,
+      "byStage": {
+        "global": 8,
+        "joint": 6,
+        "fine": 48,
+        "validation": 7
+      },
+      "rejected": 0,
+      "cacheHits": 0,
+      "elapsedMs": 188663,
+      "stopReason": "scheduled-search-complete"
+    }
+  }
+}

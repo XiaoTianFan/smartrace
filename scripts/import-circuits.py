@@ -17,13 +17,9 @@ from pyproj import Transformer
 from scipy.interpolate import CubicSpline, PchipInterpolator
 from scipy.ndimage import gaussian_filter1d
 
+from circuit_downloads import SOURCE, IDS, circuit_downloads
+
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / 'data-sources/circuits'
-IDS = {
-    'redBullRingGp': 'red-bull-ring-gp', 'spaFrancorchampsGp': 'spa-francorchamps-gp',
-    'silverstoneGp': 'silverstone-gp', 'yasMarinaGp': 'yas-marina-gp',
-    'yasMarinaGp2009': 'yas-marina-gp-2009',
-}
 
 
 def arc(points):
@@ -269,22 +265,7 @@ def main():
     report_path = ROOT / 'docs/circuits/import-report.json'
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(reports, ensure_ascii=False, indent=2) + '\n')
-    public = ROOT / 'public/circuits'
-    public.mkdir(parents=True, exist_ok=True)
-    all_tracks = read(ROOT / 'src/data/tracks.json') + output
-    (public / 'tracks.json').write_text(json.dumps(all_tracks, ensure_ascii=False, separators=(',', ':')) + '\n')
-    manifests = []
-    for file in sorted(args.source.glob('*/manifest.json')):
-        manifest = read(file)
-        item = {'trackId': IDS.get(manifest['id'], manifest['id']), 'manifest': manifest}
-        if manifest.get('elevationInput'):
-            elevation_source = read(file.parent / manifest['elevationInput']['file'])
-            elevation_source.pop('localTilePath', None)
-            item['elevationSource'] = elevation_source
-        manifests.append(item)
-    (public / 'source-manifests.json').write_text(json.dumps({'format': 'smartrace-circuit-sources', 'schemaVersion': 1,
-        'attributionUrl': '/NOTICE.txt', 'licenseNotes': 'Independent source datasets retain their stated licenses. The Brands Hatch, Jarama and Mont-Tremblant OSM-derived databases are offered under ODbL 1.0. F1DB Indianapolis geometry is CC-BY 4.0. Bacinger geometry is MIT. See each manifest and NOTICE.',
-        'circuits': manifests}, ensure_ascii=False, separators=(',', ':')) + '\n')
+    circuit_downloads(args.source, output)
 
 
 if __name__ == '__main__':

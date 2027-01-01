@@ -1,4 +1,7 @@
+import {turnName} from '../lib/turnName';
 import {lineSamples} from '../model/lineSeries';
+import {circuitFit,hitMapTurn,mapLabelOffsets} from '../lib/mapLabels';
+import {mapPath,OVERVIEW_SCALE,pavementEdges,pavementPath,sectionPath} from '../lib/mapPath';
 import {viewGeometry} from '../lib/viewGeometry';
 import {mapChanges,mapPose} from '../lib/cameraSettings';
 import { useI18n } from '../i18n';
@@ -8,8 +11,8 @@ import { buildDistanceBoards } from '../lib/distanceBoards';
 import { buildTimingSectors, timingSectorMarkers } from '../lib/sectors';
 import { computeRacingApexes } from '../lib/racingApex';
 import {
-  applyTwoPointerGesture, cameraView, clipTrackToViewport, closestPointOnTrack, followPanStep,
-  pointInRect, screenToWorld, selectTrackLens, transformCameraAt, viewportRect, worldToScreen,
+  applyTwoPointerGesture, cameraView, closestPointOnTrack, indexTrackLens, followPanStep,
+  pointInRect, screenToWorld, transformCameraAt, viewportRect, worldToScreen,
   type CameraPose, type Point2, type TrackLens,
 } from '../lib/trackLens';
 import { Icon } from './Icons';
@@ -21,26 +24,27 @@ interface Props {
   onSelect: (id: string) => void; onSeek: (progress: number) => void;
   onLensChange: (lens: TrackLens) => void;
 }
-const pathOf = (points: readonly Point2[], close = false) => points.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(2)} ${(-p.y).toFixed(2)}`).join(' ') + (close ? 'Z' : '');
 const radiansToDegrees = 180 / Math.PI;
 const zero = () => ({ x: 0, y: 0 });
 
 export function TrackViewport({ track, candidate, baseline, candidateFrame, baselineFrame, selectedId, showBaseline, playing, onBaselineVisibility, onSelect, onSeek, onLensChange }: Props) {
   const {t} = useI18n();
   const host = useRef<HTMLDivElement>(null), svgRef = useRef<SVGSVGElement>(null);
-  const [size, setSize] = useState({ width: 900, height: 580 });
+  // On phones the first scene fills the viewport width. Match the CSS
+  // breakpoints until ResizeObserver supplies the actual content box.
+  const [size, setSize] = useState(() => {
+    const width = typeof window === 'undefined' ? 0 : window.innerWidth;
+    return width > 0 && width <= 700
+      ? { width, height: width <= 430 ? 340 : 390 }
+      : { width: 900, height: 580 };
+  });
   const [lineMode, setLineMode] = useState<'inputs' | 'line'>('inputs');
   const bounds = useMemo(() => {
     const xs = track.centerline.map(p => p.x), ys = track.centerline.map(p => p.y);
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
     return { x: (minX + maxX) / 2, y: (minY + maxY) / 2, width: maxX - minX, height: maxY - minY };
   }, [track]);
-  const fit = useMemo(() => {
-    const width = Math.max(100, size.width - 68), height = Math.max(100, size.height - 88);
-    const northUp = Math.min(width / bounds.width, height / bounds.height);
-    const quarterTurn = Math.min(width / bounds.height, height / bounds.width);
-    return { pixelsPerMeter: Math.max(northUp, quarterTurn), rotationRad: quarterTurn > northUp ? Math.PI / 2 : 0 };
-  }, [bounds, size]);
+  const fit = useMemo(() => circuitFit(bounds, size.width, size.height), [bounds, size]);
   const [camera, setCamera] = useState<CameraPose>(() => ({ x: bounds.x, y: bounds.y, zoom: 1, rotationRad: fit.rotationRad }));
   const cameraRef = useRef(camera);
   const geometryRef = useRef({ size, fit, bounds });
@@ -55,7 +59,7 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
     };
   },[preferences]);
   const pointers = useRef(new Map<number, Point2>());
-  const drag = useRef({ origin: zero(), moved: false });
+  const drag = useRef({ origin: zero(), moved: false, turn:-1 });
   const lastInteraction = useRef(-Infinity);
   const follow = useRef({ velocity: zero(), locked: false, at: 0, previousCar: null as Point2 | null, wasPlaying: false });
   const wheelAction = useRef<(event: WheelEvent) => void>(() => {});
@@ -94,6 +98,7 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
     return () => el.removeEventListener('wheel', handler);
   }, []);
   const trajectory=lineSamples(candidate);
+  const lensForView=useMemo(()=>indexTrackLens(trajectory),[trajectory]);
   useLayoutEffect(() => {
     if (trackId.current !== track.id) {
       preferences.flush();
@@ -103,18 +108,18 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
       const saved=mapPose(track.id);
       if(saved){
         const previous=cameraView(saved,size.width,size.height,fit.pixelsPerMeter);
-        if(clipTrackToViewport(trajectory,previous).length){
+        if(!lensForView(previous)(candidateFrame).empty){
           autoFit.current=false;
           commitCamera(saved);
         }
       }
     }
     if (autoFit.current) commitCamera({ x: bounds.x, y: bounds.y, zoom: 1, rotationRad: fit.rotationRad });
-  }, [bounds, fit, size, track.id, commitCamera, preferences, trajectory]);
+  }, [bounds, fit, size, track.id, commitCamera, preferences, lensForView]);
 
   const view = useMemo(() => cameraView(camera, size.width, size.height, fit.pixelsPerMeter), [camera, size, fit.pixelsPerMeter]);
-  const visibleArcs = useMemo(() => clipTrackToViewport(trajectory, view), [candidate, view]);
-  const lens = useMemo(() => selectTrackLens(visibleArcs, view, candidateFrame), [visibleArcs, view, candidateFrame]);
+  const readLens = useMemo(() => lensForView(view), [lensForView, view]);
+  const lens = useMemo(() => readLens(candidateFrame), [readLens, candidateFrame]);
   useEffect(() => {
     const previous = lastLens.current;
     if (!previous || Math.abs(lens.startProgress - previous.startProgress) > 1e-7 || Math.abs(lens.endProgress - previous.endProgress) > 1e-7 || lens.empty !== previous.empty || lens.fullLap !== previous.fullLap || lens.carVisible !== previous.carVisible) {
@@ -152,12 +157,16 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
   }, [candidateFrame, playing, currentView, commitCamera]);
 
   const roadGeometry = useMemo(() => viewGeometry(track, candidate.direction), [track, candidate.direction]);
-  const roadPath = useMemo(() => pathOf(roadGeometry.samples, true), [roadGeometry]);
+  const overview = view.pixelsPerMeter <= OVERVIEW_SCALE;
+  const edges = useMemo(() => pavementEdges(roadGeometry.samples), [roadGeometry]);
+  const roadPath = useMemo(() => pavementPath(edges, overview), [edges, overview]);
   const distanceBoards = useMemo(() => buildDistanceBoards(track, roadGeometry), [track, roadGeometry]);
   const sectorMarkers = useMemo(() => timingSectorMarkers(buildTimingSectors(track, candidate), roadGeometry), [track, candidate, roadGeometry]);
-  const candidatePath = useMemo(() => pathOf(trajectory, true), [candidate]);
-  const baselinePath = useMemo(() => baseline===candidate?null:pathOf(lineSamples(baseline), true), [baseline, candidate===baseline]);
+  const candidatePath = useMemo(() => lineMode === 'line' ? mapPath(trajectory, overview, true) : '', [trajectory, overview, lineMode]);
+  const baselinePath = useMemo(() => !showBaseline || baseline === candidate
+    ? null : mapPath(lineSamples(baseline), overview, true), [showBaseline, baseline, candidate === baseline, overview]);
   const phasePaths = useMemo(() => {
+    if (lineMode !== 'inputs') return [];
     const segments: { phase: string; points: Point2[] }[] = [];
     trajectory.forEach((point, index) => {
       const phase = point.brakePct > 3 ? 'brake' : point.throttlePct > 5 ? 'throttle' : 'coast';
@@ -166,16 +175,22 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
       else { if (last) last.points.push(point); segments.push({ phase, points: [point] }); }
       if (index === trajectory.length - 1) segments.at(-1)!.points.push(trajectory[0]);
     });
-    return segments.map(segment => ({ phase: segment.phase, d: pathOf(segment.points) }));
-  }, [candidate]);
-  const meanWidth = useMemo(()=>track.centerline.reduce((sum, p) => sum + p.widthLeftM + p.widthRightM, 0) / track.centerline.length,[track]);
+    return segments.map(segment => ({ phase: segment.phase, d: mapPath(segment.points, overview) }));
+  }, [trajectory, overview, lineMode]);
   const selected = candidate.sections.find(section => section.physicalCornerId === selectedId);
-  const selectionPath = useMemo(() => selected ? pathOf(selected.endProgress >= selected.startProgress
-    ? trajectory.filter(p => p.progress >= selected.startProgress && p.progress <= selected.endProgress)
-    : [...trajectory.filter(p => p.progress >= selected.startProgress), ...trajectory.filter(p => p.progress <= selected.endProgress)]) : '', [candidate, selected]);
+  const selectionPath = useMemo(() => selected
+    ? sectionPath(edges, selected.startProgress, selected.endProgress, overview)
+    : '', [edges, selected, overview]);
   const cornerMarkers = useMemo(() => computeRacingApexes(track, candidate).map(point => ({
     corner: candidate.corners.find(corner => corner.physicalId === point.cornerId)!, point,
   })), [candidate, track]);
+
+  const labelOffsets = useMemo(() => mapLabelOffsets([
+    ...cornerMarkers.map(({point})=>({point})),
+    ...sectorMarkers.map(({center,left})=>({point:center,toward:left,sector:true})),
+  ], track.centerline, cameraView({x:bounds.x,y:bounds.y,rotationRad:camera.rotationRad,zoom:camera.zoom},
+    size.width, size.height, fit.pixelsPerMeter), camera.zoom<=1),
+  [track,cornerMarkers,sectorMarkers,bounds,fit,size,camera.zoom,camera.rotationRad]);
 
   function localPoint(clientX: number, clientY: number): Point2 {
     const rect = svgRef.current!.getBoundingClientRect(), dimensions = geometryRef.current.size;
@@ -198,7 +213,10 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
     e.currentTarget.focus({ preventScroll: true }); e.currentTarget.setPointerCapture(e.pointerId);
     const point = localPoint(e.clientX, e.clientY);
     pointers.current.set(e.pointerId, point); markInteraction(false);
-    if (pointers.current.size === 1) drag.current = { origin: point, moved: false };
+    if (pointers.current.size === 1) {
+      const turn=hitMapTurn(point,cornerMarkers.map(m=>worldToScreen(m.point,view)),labelOffsets);
+      drag.current = { origin: point, moved: false, turn };
+    }
     else drag.current.moved = true;
   }
   function pointerMove(e: React.PointerEvent<SVGSVGElement>) {
@@ -225,8 +243,15 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
     pointers.current.delete(e.pointerId); lastInteraction.current = performance.now();
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
     if (!single || drag.current.moved) return;
+    const released=localPoint(e.clientX,e.clientY);
+    if(Math.hypot(released.x-drag.current.origin.x,released.y-drag.current.origin.y)>4)return;
+    const hit=cornerMarkers[drag.current.turn];
+    if(hit){
+      selectMarker(hit.corner.physicalId,hit.point.progress);
+      return;
+    }
     const activeView = currentView();
-    const nearest = closestPointOnTrack(trajectory, screenToWorld(localPoint(e.clientX, e.clientY), activeView));
+    const nearest = closestPointOnTrack(trajectory, screenToWorld(released, activeView));
     if (!nearest || nearest.distance * activeView.pixelsPerMeter > 26) return;
     onSeek(nearest.progress);
   }
@@ -249,9 +274,7 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
       <path d="M-8 -4H5L9 0L5 4H-8Z" strokeWidth={1} /><path d="M2 -3V3" strokeWidth={1} />
     </g>;
   }
-  const start = trajectory[0], next = trajectory[1];
-  const startPosition = worldToScreen(start, view), startAngle = view.rotationRad - Math.atan2(next.y - start.y, next.x - start.x);
-  const projectedCenter = worldToScreen(bounds, view);
+  const left = worldToScreen(edges.left[0], view), right = worldToScreen(edges.right[0], view);
   const wheel = candidateFrame.steeringWheelDeg;
   const steeringDirection = Math.abs(wheel) < .5 ? '·' : t(wheel > 0 ? 'L' : 'R');
   return <div className="track-viewport" ref={host}>
@@ -260,13 +283,13 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
       <button type="button" className="icon-button" onClick={() => zoomAt(1 / 1.35)} aria-label={t("Zoom out")}><Icon name="minus" /></button>
       <button type="button" className="icon-button" onClick={() => zoomAt(1.35)} aria-label={t("Zoom in")}><Icon name="plus" /></button>
     </div>
-    <svg ref={svgRef} className="track-svg" viewBox={`0 0 ${size.width} ${size.height}`} role="img" tabIndex={0} style={{ touchAction: 'none' }}
+    <svg ref={svgRef} className="track-svg" viewBox={`0 0 ${size.width} ${size.height}`} role="group" tabIndex={0} style={{ touchAction: 'none' }}
       aria-label={t('{track}, {direction} study. Drag to pan; pinch to zoom and rotate; tap the racing line to seek. Keyboard: brackets rotate, plus or minus zoom, zero fits the circuit.',{track:t(track.name),direction:t(candidate.direction)})}
       onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp} onPointerCancel={cancelPointer} onLostPointerCapture={cancelPointer} onKeyDown={keyboard}>
       <g transform={`translate(${size.width / 2} ${size.height / 2}) rotate(${camera.rotationRad * radiansToDegrees}) scale(${view.pixelsPerMeter}) translate(${-camera.x} ${camera.y})`}>
-        <path d={roadPath} className="road-outline" strokeWidth={meanWidth + 3} />
-        <path d={roadPath} className="road-surface" strokeWidth={meanWidth} />
-        {selectionPath && <path d={selectionPath} className="selected-road" strokeWidth={meanWidth * 1.7} />}
+        <path d={roadPath} className="road-outline" strokeWidth={3} />
+        <path d={roadPath} className="road-surface" fillRule="nonzero" />
+        {selectionPath && <path d={selectionPath} className="selected-road" />}
         {showBaseline && baselinePath && <path d={baselinePath} className="baseline-line" vectorEffect="non-scaling-stroke" />}
         {lineMode === 'line' ? <path d={candidatePath} className="candidate-line" vectorEffect="non-scaling-stroke" /> : phasePaths.map((segment, index) => <path key={index} d={segment.d} className={`candidate-line phase-${segment.phase}`} vectorEffect="non-scaling-stroke" />)}
       </g>
@@ -274,16 +297,17 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
         const p = sampleLapAtProgress(candidate, progress), position = worldToScreen(p, view), angle = (view.rotationRad - p.headingRad) * radiansToDegrees;
         return <path key={progress} d="M-6 -4L0 0L-6 4" transform={`translate(${position.x} ${position.y}) rotate(${angle})`} className="direction-arrow" strokeWidth={1.4} />;
       })}
-      <g transform={`translate(${startPosition.x} ${startPosition.y}) rotate(${startAngle * radiansToDegrees})`}><path d={`M0 ${-meanWidth * view.pixelsPerMeter * .7}V${meanWidth * view.pixelsPerMeter * .7}`} className="start-line" vectorEffect="non-scaling-stroke" /></g>
-      {sectorMarkers.map(marker => {
+      <line x1={left.x} y1={left.y} x2={right.x} y2={right.y} className="start-line" />
+      {sectorMarkers.map((marker,i) => {
         const left = worldToScreen(marker.left, view), right = worldToScreen(marker.right, view), center = worldToScreen(marker.center, view);
-        const dx = left.x - center.x, dy = left.y - center.y, magnitude = Math.hypot(dx, dy) || 1;
-        const label = { x: left.x + dx / magnitude * 14, y: left.y + dy / magnitude * 14 };
+        const offset = labelOffsets[cornerMarkers.length+i];
+        const label = { x:center.x+offset.x, y:center.y+offset.y };
         if (center.x < -30 || center.x > size.width + 30 || center.y < -30 || center.y > size.height + 30) return null;
         return <g key={marker.id} className="map-sector-marker" data-sector={marker.id}>
           <title>{t('{sector} entry · {quality}',{sector:t(marker.label),quality:t(marker.quality === 'estimated' ? 'study timing sector' : 'sourced timing sector')})}</title>
           <line x1={left.x} y1={left.y} x2={right.x} y2={right.y} className="map-sector-line" />
-          <text x={label.x} y={label.y} textAnchor="middle" dominantBaseline="central" className="map-sector-label">{t(marker.label)}</text>
+          <line x1={center.x} y1={center.y} x2={label.x} y2={label.y} className="corner-leader" />
+          <text x={label.x} y={label.y} textAnchor="middle" dominantBaseline="central" className="map-sector-label">{size.width<=620?marker.id:t(marker.label)}</text>
         </g>;
       })}
       {camera.zoom >= 2 && view.pixelsPerMeter >= .65 && distanceBoards.map(board => {
@@ -292,26 +316,26 @@ export function TrackViewport({ track, candidate, baseline, candidateFrame, base
         const dx = anchor.x - roadPoint.x, dy = anchor.y - roadPoint.y, magnitude = Math.hypot(dx, dy) || 1;
         const label = { x: anchor.x + dx / magnitude * 12, y: anchor.y + dy / magnitude * 12 };
         if (label.x < -20 || label.x > size.width + 20 || label.y < -12 || label.y > size.height + 12) return null;
-        return <g key={board.id} className="map-distance-board" data-distance={board.distanceM} data-corner={board.cornerId}>
-          <title>{t('{distance} m before {corner} turn-in · {provenance}',{distance:board.distanceM,corner:board.cornerId,provenance:t(board.provenance === 'modeled' ? 'modeled reference placement' : 'sourced track marker')})}</title>
+        return <g key={board.id} className="map-distance-board" data-distance={board.distanceM} data-corner={board.cornerId} data-placement={board.placement} data-tone={board.tone}>
+          <title>{board.placement
+            ? t('{corner} · {distance} m board · {source}',{distance:board.distanceM,corner:board.cornerId,source:t(board.placement === 'film' ? 'estimated from onboard footage' : 'estimated study marker')})
+            : t('{distance} m before {corner} turn-in · {provenance}',{distance:board.distanceM,corner:board.cornerId,provenance:t(board.provenance === 'modeled' ? 'modeled reference placement' : 'sourced track marker')})}</title>
           <line x1={anchor.x} y1={anchor.y} x2={label.x} y2={label.y} />
           <rect x={label.x - 15} y={label.y - 8} width={30} height={16} />
           <text x={label.x} y={label.y} textAnchor="middle" dominantBaseline="central">{board.distanceM}</text>
         </g>;
       })}
-      {cornerMarkers.map(({ corner, point }) => {
+      {cornerMarkers.map(({ corner, point }, i) => {
         const anchor = worldToScreen(point, view);
-        const dx = anchor.x - projectedCenter.x, dy = anchor.y - projectedCenter.y, length = Math.hypot(dx, dy) || 1;
-        const label = { x: anchor.x + dx / length * 21, y: anchor.y + dy / length * 21 };
+        const label = { x:anchor.x+labelOffsets[i].x, y:anchor.y+labelOffsets[i].y };
         const active = selectedId === corner.physicalId;
-        const hitLeft = Math.min(anchor.x - 6, label.x - 14) - 2, hitRight = Math.max(anchor.x + 6, label.x + 14) + 2;
-        const hitTop = Math.min(anchor.y - 6, label.y - 12) - 2, hitBottom = Math.max(anchor.y + 6, label.y + 12) + 2;
-        return <g key={corner.physicalId} role="button" tabIndex={0} className={`corner-label ${active ? 'active' : ''}`} aria-label={t('Select {corner}, calculated racing apex',{corner:t(corner.label)})} data-apex-progress={point.progress.toFixed(9)} data-corner={corner.physicalId}
-          onPointerDown={e => e.stopPropagation()} onClick={() => selectMarker(corner.physicalId, point.progress)}
+        return <g key={corner.physicalId} role="button" aria-pressed={active} tabIndex={0} className={`corner-label ${active ? 'active' : ''}`} aria-label={t('Select {corner}, calculated racing apex',{corner:turnName(corner.physicalId,corner.label,t)})} data-apex-progress={point.progress.toFixed(9)} data-corner={corner.physicalId}
+          onClick={e => { if(e.detail===0) selectMarker(corner.physicalId, point.progress); }}
           onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); selectMarker(corner.physicalId, point.progress); } }}>
-          <title>{t('{corner} · calculated racing apex · closest inside-edge approach',{corner:t(corner.label)})}</title>
-          <rect className="corner-hit-target" x={hitLeft} y={hitTop} width={hitRight - hitLeft} height={hitBottom - hitTop} aria-hidden="true" style={{ fill: 'transparent', stroke: 'none', pointerEvents: 'all' }} />
-          <line x1={anchor.x} y1={anchor.y} x2={label.x} y2={label.y} className="corner-leader" />
+          <title>{t('{corner} · calculated racing apex · closest inside-edge approach',{corner:turnName(corner.physicalId,corner.label,t)})}</title>
+          <rect className="corner-hit-target" x={label.x-14} y={label.y-12} width={28} height={24} aria-hidden="true" style={{ fill: 'transparent', stroke: 'none', pointerEvents: 'all' }} />
+          <line x1={anchor.x} y1={anchor.y} x2={label.x} y2={label.y} className="corner-leader" pointerEvents="none" />
+          <circle cx={anchor.x} cy={anchor.y} r={6} fill="transparent" aria-hidden="true" />
           <circle cx={anchor.x} cy={anchor.y} r={active ? 4.5 : 3} className={`apex-marker ${active ? 'active' : ''}`} strokeWidth={1.4} />
           {active && <rect x={label.x - 13} y={label.y - 12} width={26} height={24} strokeWidth={1} />}
           <text x={label.x} y={label.y} fontSize={12} textAnchor="middle" dominantBaseline="central">{corner.physicalId.replace(/^T/, '').padStart(2, '0')}</text>

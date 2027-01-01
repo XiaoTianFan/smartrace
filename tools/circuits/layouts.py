@@ -27,7 +27,21 @@ class Layout:
     exit_skip:tuple=()
     palm:bool=False
 
+# Lazy imports allow regional sculptors to use Station and the road helpers.
+def region(track):
+    if track in ('albert-park-gp','miami-gp','montreal-gp','mexico-city-gp','interlagos-gp','las-vegas-gp'):
+        import americas26
+        return americas26
+    if track in ('shanghai-gp','suzuka-gp','bahrain-gp','jeddah-gp','baku-gp','singapore-gp','lusail-gp'):
+        import asia26
+        return asia26
+    if track in ('monaco-gp','barcelona-gp','hungaroring-gp','zandvoort-gp','monza-gp','madrid-gp','imola-gp'):
+        import europe26
+        return europe26
+
 def data(track,length):
+    author=region(track)
+    if author:return author.data(track,length)
     t=track.split('-gp')[0];u=lambda f:round(length*f,2)
     if track.startswith('indy-'):
         sport='sport' in track;classic=track in ['indy-f1-2000','indy-gp-historic']

@@ -1,6 +1,8 @@
 # Vehicle calibration and racing lines
 
-[Inspect Yas Marina Turn 6](https://smartrace.xiaotianfanx.com/?view=driver&track=yas-marina-gp&car=aeroFormula&at=2395&panel=pace&turn=T6&year=2024&channel=wheel) · [Illustrated study (PDF)](../../public/optimization/SmartRace-Physics-and-Racing-Lines.pdf) · [Search method](../optimization/README.md) · [102 results](../optimization/benchmark-summary.md) · [Source list](sources.json) · [Reproduce the study](#reproduction)
+[Inspect Yas Marina Turn 6](https://smartrace.xiaotianfanx.com/?view=driver&track=yas-marina-gp&car=aeroFormula&at=2395&panel=pace&turn=T6&year=2024&channel=wheel) · [Illustrated study (PDF)](../../public/optimization/SmartRace-Physics-and-Racing-Lines.pdf) · [Search method](../optimization/README.md) · [Current setup results](../optimization/benchmark-summary.md) · [Source list](sources.json) · [Reproduce the study](#reproduction)
+
+**Looking for the new circuits?** The [Grand Prix study](season26/README.md) covers 20 additional layouts with 120 new setups. [Compare times](season26/results.md) or [browse the 3D reconstructions](../circuit-index.md). The original 17-layout study below describes the physics and core line search shared by both releases.
 
 A dry qualifying lap is the reference here. The Formula default represents a low-fuel 2023–25 ground-effect car, GT represents a front-engine GT3 under balance-of-performance rules, and Cup represents a fifth-generation front-drive Clio Cup. All three use running mass with driver and power at the wheels. The controls allow other combinations.
 
@@ -374,11 +376,13 @@ This is a dry, quasi-static, two-axle point-mass model. It omits traffic, tow, t
 
 ## Reproduction
 
-To replay the published results from the checked-in inputs, follow [the optimization commands](../optimization/README.md#authoring-and-deployment). They require no external timing service. To repeat the evidence study, use a worktree with the full commit history through `e31305b`. The scripts write generated tables, charts and app data into that worktree.
+To replay the published results from the checked-in inputs, follow [the optimization commands](../optimization/README.md#authoring-and-deployment). They require no external timing service. For current results, use the [calendar instructions](season26/README.md#reproducing-the-release). To repeat this original 17-layout study, use a worktree at [the corresponding release](https://github.com/XiaoTianFan/smartrace/tree/9bfcbd23f0546f6d5036b6e2219a2f0c0d91abac) with full history through `e31305b`. Its programs write complete tables for that release and would remove newer data from a combined checkout.
 
 I used Linux, Node 24, Python 3.12, the [pinned packages](../../tools/pace/requirements.txt), Poppler's `pdftotext` and `pdftoppm`, GNU sed and patch. The [driver script](../../scripts/pace-evidence.sh) sets single-threaded BLAS for the nonlinear solves. Allow several gigabytes for intermediate results. All stages refer to paths relative to the repository root.
 
 ```sh
+git worktree add --detach ../smartrace-physics2 9bfcbd23f0546f6d5036b6e2219a2f0c0d91abac
+cd ../smartrace-physics2
 npm ci
 python3 -m venv .venv
 . .venv/bin/activate

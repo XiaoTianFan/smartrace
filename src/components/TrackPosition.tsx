@@ -1,10 +1,11 @@
+import {LinkArrow} from './Icons';
 import lanes from '../data/camera-lanes.json';
 import {StudySection,StraightTrial} from './SectionStudy';
 import {CornerTrial,useCornerTrials} from './CornerTrial';
 import {useLinePlacement} from './LinePlacement';
 import {useId, useMemo, useState} from 'react';
 import {useI18n} from '../i18n';
-import {initialCursor,roadPosition,availableOnboards,clipStamp,studyWindow} from '../lib/roadPosition';
+import {initialCursor,roadPosition,availableOnboards,clipStamp,studyWindow,chartStation,chartSeek} from '../lib/roadPosition';
 import type {LapResult} from '../model/schema';
 import {lineSamples} from '../model/lineSeries';
 import type {ProfileProps} from './QualifyingProfile';
@@ -32,9 +33,10 @@ export function TrackPosition({lap,carWidth,start,span,count,cursor,move,eraChan
   const {t,locale}=useI18n();
   const clip=useId();
   const clips=availableOnboards(lap);
-  const choices=clips.filter(q=>(q.role==='newRules')===!!eraChanged&&(!fieldYear||q.year===fieldYear));
+  const modern=eraChanged??(clips.length>0&&clips.every(q=>q.year===2026));
+  const choices=clips.filter(q=>(q.year===2026)===modern&&(!fieldYear||q.year===fieldYear));
   const [selection,setSelection]=useState<{era:boolean;year:number;field?:number}>();
-  const year=driverYear??(selection?.era===!!eraChanged&&selection.field===fieldYear?selection.year:choices.at(-1)?.year);
+  const year=driverYear??(selection?.era===!!eraChanged&&selection.field===fieldYear?selection.year:(choices.find(q=>q.role==='guide')??choices.at(-1))?.year);
   const road=useMemo(()=>roadPosition(lap,year),[lap,year]);
   const {controls,target,line}=useLinePlacement({lap,progress:cursor/count,road,vehicle,pending,apply:onApplyDriver});
   const panel=useMemo(()=>{
@@ -54,13 +56,13 @@ export function TrackPosition({lap,carWidth,start,span,count,cursor,move,eraChan
     const body=poly(samples.map(s=>s.offset+carWidth/2))+' '+poly(samples.map(s=>s.offset-carWidth/2),true);
     const zero=y(0);
     const bands=[];
+    const half=road.clip&&lap.vehicleId!=='aeroFormula'?1:carWidth/2;
     for(const [a,b,side] of road.preference?.zones??[]){
       for(const lap of [-1,0,1]){
         const pa=limit(x(lap+a/road.length)),pb=limit(x(lap+b/road.length));
         if(pa>=pb)continue;
         const section=road.at((a+b)/(2*road.length));
         const fraction=Math.abs(side)===2?.60:.18;
-        const half=road.clip?1:carWidth/2;
         const from=side>0?0:side<0?y(-(section.right-half)*fraction):y((section.left-half)*.45);
         const to=side>0?y((section.left-half)*fraction):side<0?height:y(-(section.right-half)*.45);
         bands.push({x:pa,y:from,width:pb-pa,height:to-from});
@@ -79,12 +81,12 @@ export function TrackPosition({lap,carWidth,start,span,count,cursor,move,eraChan
       return line[(k%line.length+line.length)%line.length].lineOffsetM;
     }));
     return {x,y,zero,top,bottom,lane,body,bands,marks,tested,usage:road.usage(start,span,count,carWidth)};
-  },[road,lap.trackId,carWidth,start,span,count,line]);
+  },[road,lap.trackId,lap.vehicleId,carWidth,start,span,count,line]);
   if(!panel||!road)return null;
   const {x,y,zero,top,bottom,lane,body,bands,marks,tested}=panel;
   const current=road.at(cursor/count);
   const px=x(cursor/count);
-  const station=((cursor%count)+count)%count;
+  const station=chartStation(cursor,start,count);
   const observed=road.preference?.kind==='observed';
   const marker=current.side===undefined?(road.clip?'No sample':'Open choice'):
     current.side===2?'Left edge':current.side===-2?'Right edge':
@@ -121,7 +123,7 @@ export function TrackPosition({lap,carWidth,start,span,count,cursor,move,eraChan
         </svg>
         <input type="range" aria-label={t('Track position distance')} min={start} max={start+span}
           step="1" value={cursor} onChange={e=>move(Number(e.target.value))}
-          aria-valuetext={Math.round((cursor===count?count:station)*road.length/count).toLocaleString(locale)+' m'}/>
+          aria-valuetext={Math.round(station*road.length/count).toLocaleString(locale)+' m'}/>
       </div>
     </div>
     <div className="pace-readings">
@@ -136,31 +138,31 @@ export function TrackPosition({lap,carWidth,start,span,count,cursor,move,eraChan
     {controls}
     <p>{t('Lime shows the car’s width. Clearances are measured across the road from the body to the asphalt edges.')}</p>
     {marks.length>0&&<p>{t('Hollow dots estimate the camera position from both edge lines. Mounting and camera roll affect the estimate.')}</p>}
-    {lap.vehicleId!=='aeroFormula'&&<p>{t('The blue reference comes from Formula qualifying. Braking distances and cornering speeds differ by class.')}</p>}
+    {observed&&lap.vehicleId!=='aeroFormula'&&<p>{t('The blue reference comes from Formula qualifying. Braking distances and cornering speeds differ by class.')}</p>}
     {road.clip?<div className="onboard-source">
       <div>
-        <a href={road.clip.url} target="_blank" rel="noreferrer">{t('Official F1 onboard')} ↗</a>
+        <a href={road.clip.url} target="_blank" rel="noreferrer">{t('Official F1 onboard')} <LinkArrow/></a>
         <span>{stamp??'–:––.–'}</span>
       </div>
       <p>{t(road.clip.role==='guide'?
         'Blue marks approximate lanes seen in this qualifying lap. It helped guide the search.':
-        'Blue marks approximate lanes seen in this qualifying lap. This video was reserved for comparison.')}</p>
+        'Blue marks approximate lanes seen in this qualifying lap. These lane labels were reserved for comparison.')}</p>
     </div>:<p>{observed?t('Blue marks broad lanes from {n} qualifying onboards. The car can deviate to find a faster path.',{n:road.preference.laps}):
       t('Blue shows predicted lanes based on the bends and a smooth path within the road limits. Unshaded stretches have no preference.')}</p>}
-    {eraChanged&&<p>{t('The 2026 sample only changes the comparison. The search used earlier seasons.')}</p>}
+    {modern&&lap.trackId==='madrid-gp'?<p>{t('Madrid opened in 2026. The line uses a 2026 onboard and the Formula car uses the earlier power and drag model.')}</p>:
+      eraChanged&&lap.trackId!=='sepang-gp'&&<p>{t('The 2026 sample only changes the comparison. The search used earlier seasons.')}</p>}
   </div>;
 }
 
 export function PositionProfile({lap,vehicle,length,progress,onSeek,paceSection,stock,pending,onApplyDriver}:ProfileProps){
   const {t,locale}=useI18n();
   const n=lineSamples(lap).length;
-  const index=(v:number)=>((v%n)+n)%n;
   const [cursor,move]=useState(()=>initialCursor(lap,length,n,progress,paceSection));
   const [focus,setFocus]=useState(paceSection??'');
   const options=useCornerTrials(onApplyDriver&&stock);
   const segment=studyWindow(lap,length,n,focus);
   const {start,span}=segment;
-  const station=(i:number)=>Math.round((i===n&&span===n?n:index(i))*length/n).toLocaleString(locale)+' m';
+  const station=(i:number)=>Math.round(chartStation(i,start,n)*length/n).toLocaleString(locale)+' m';
   return <div className="pace-profile">
     <div className="pace-options">
       <StudySection lap={lap} length={length} count={n} focus={focus} move={move} select={setFocus}
@@ -171,7 +173,7 @@ export function PositionProfile({lap,vehicle,length,progress,onSeek,paceSection,
     </div>
     <TrackPosition lap={lap} carWidth={vehicle.widthM} start={start} span={span} count={n} cursor={cursor} move={move}
       vehicle={vehicle} pending={pending} onApplyDriver={onApplyDriver}/>
-    <button className="pace-jump" type="button" disabled={pending} onClick={()=>onSeek(index(cursor)/n)}>
+    <button className="pace-jump" type="button" disabled={pending} onClick={()=>onSeek(chartSeek(cursor,start,n))}>
       {t('Jump to {distance} in replay',{distance:station(cursor)})}
     </button>
     <CornerTrial options={options} turn={focus} stock={stock} candidate={lap.setup} pending={pending} onApply={onApplyDriver}/>

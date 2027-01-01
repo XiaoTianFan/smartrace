@@ -10,12 +10,15 @@ const formula=vehicleProfiles.find(v=>v.id==='aeroFormula')!;
 for(const track of tracks){
   if(subset.length&&!subset.includes(track.id))continue;
   const {samples,corners}=buildTrackGeometry(track,'forward');
+  const rubber=(()=>{
+  if(process.env.DRAFT)return;
   const line=optimizedSetupFor(track,formula,'forward',catalog);
   if(!line.spline)throw new Error('Missing validated forward Formula line for '+track.id);
-  const rubber=simulateLap(track,formula,line).samples;
-  const stations=samples.map(p=>[p.x,p.y,p.elevationM,p.normalX,p.normalY,Math.tan(p.bankRad),p.widthLeftM,p.widthRightM,rubber[Math.floor(p.index*rubber.length/samples.length)].lineOffsetM]);
+  return simulateLap(track,formula,line).samples;
+  })();
+  const stations=samples.map(p=>[p.x,p.y,p.elevationM,p.normalX,p.normalY,Math.tan(p.bankRad),p.widthLeftM,p.widthRightM,rubber?rubber[Math.floor(p.index*rubber.length/samples.length)].lineOffsetM:0]);
   if(samples.some(p=>p.crossfallRate1pm))
     for(const [i,p] of samples.entries())stations[i].push(p.crossfallRate1pm??0);
   const turns=corners.map(c=>[c.physicalId,c.handedness==='left'?1:-1,c.startM,c.apexM,c.endM]);
-  writeFileSync('qa/guides/'+track.id+'.json', JSON.stringify({track:track.id,length:track.lengthM,stations,turns}));
+  writeFileSync('qa/guides/'+track.id+'.json', JSON.stringify({track:track.id,length:track.lengthM,gridBeforeFinishM:track.gridBeforeFinishM,stations,turns}));
 }

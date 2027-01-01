@@ -45,7 +45,11 @@ test('detailed cars retain driver visibility, steering motion and batched geomet
       });
       const cabin=depth.filter(o=>/^(Interior|Steering|Hand[LR]|Sleeve[LR]|UpperArm[LR])$/.test(o.parent!.name));
       assert.equal(cabin.length,8);
-      assert.equal(depth.length,13);
+      // Driver mode hides the rear skins but the Formula flap still casts
+      // its own moving shadow. Closed cars have a single fixed rear wing.
+      const outside=['Coachwork','front-left-wheel','front-right-wheel','rear-left-wheel','rear-right-wheel'];
+      if(vehicle.id==='aeroFormula')outside.push('RearFlap');
+      assert.deepEqual(depth.filter(m=>!cabin.includes(m)).map(m=>m.parent!.name).sort(),outside.sort());
       assert.ok(depth.every(m=>m.layers.mask===2&&m.castShadow&&m.name.startsWith('Shadow-')));
       const triangles=(parts:Mesh[])=>parts.reduce((n,o)=>n+o.geometry.index!.count/3,0);
       assert.ok(triangles(depth)-triangles(cabin)<12000);

@@ -51,8 +51,19 @@ export function expandCatalog(layouts: PackedLayout[]): TrackDefinition[] {
   });
 }
 
-export type RoadPage=Pick<PackedLayout,'id'|'centerline'|'elevationProfile'>;
-export type LayoutSummary=Omit<TrackDefinition,'centerline'|'elevationProfile'>;
+export type RoadPage=Pick<PackedLayout,'id'|'centerline'|'elevationProfile'> & Partial<PackedLayout>;
+export type LayoutSummary=Pick<TrackDefinition,'id'|'name'|'shortName'|'country'|'lengthM'|'canonicalDirection'> & {
+  corners:Pick<TrackDefinition['corners'][number],'id'|'label'>[];
+};
+
+/** The picker, saved sessions and shared links use just these fields.
+ * Load calibration, control intervals and source notes with the selected
+ * road, so the initial request stays small as the library grows. */
+export function layoutSummary(track:PackedLayout):LayoutSummary {
+  const {id,name,shortName,country,lengthM,canonicalDirection,corners}=track;
+  return {id,name,shortName,country,lengthM,canonicalDirection,
+    corners:corners.map(({id,label})=>({id,label}))};
+}
 
 /** Search, route parsing and preset validation need the corner list and
  * length immediately. Fail loudly if a caller starts a solve before the
@@ -71,12 +82,16 @@ export function prepareRoad(tracks:TrackDefinition[],id:string,road?:RoadPage){
   if(!target||!road||road.id!==id||!Object.getOwnPropertyDescriptor(target,'centerline')?.get)
     throw new Error('Unexpected circuit geometry for '+id);
   const [complete]=expandCatalog([{...target,...road}]);
+  if(complete.corners.length!==target.corners.length||complete.corners.some((c,i)=>
+      c.id!==target.corners[i].id||c.label!==target.corners[i].label||!Number.isFinite(c.apexU))||
+      complete.lengthM!==target.lengthM||!complete.quality||!Array.isArray(complete.sources))
+    throw new Error('Circuit data do not match the directory for '+id);
   if(complete.centerline.length<3||complete.centerline.some(p=>
     !Number.isFinite(p.x+p.y+p.elevationM+p.widthLeftM+p.widthRightM+p.bankDeg)))
     throw new Error('Invalid circuit geometry for '+id);
   return ()=>{
     Object.defineProperty(target,'centerline',{value:complete.centerline,
       enumerable:true,configurable:true,writable:true});
-    if(complete.elevationProfile)target.elevationProfile=complete.elevationProfile;
+    Object.assign(target,complete);
   };
 }

@@ -42,6 +42,10 @@ export default defineConfig(({ command }) => {
               return 'three-assets';
             }
             if (id.startsWith('\0smartrace-data/')) return id.split('/').pop();
+            // Both tables use a circuit ID as the source filename. Keep the
+            // lazy imports distinct even if their short digests sort differently.
+            const chart = id.match(/\/src\/data\/(qualifying-years|elapsed)\/([\w-]+)\.json$/);
+            if (chart) return 'chart-' + chart[1] + '-' + chart[2];
             if (id.endsWith('/src/lib/trackWire.ts')) return 'coordinates';
             if (id.endsWith('/src/lib/splineWire.ts')) return 'coordinates';
           },
@@ -50,6 +54,20 @@ export default defineConfig(({ command }) => {
     },
     define: { __DRIVE_FILES__: JSON.stringify(files) },
     plugins: [compactTracks(), compactStudies(), {
+      name: 'instrument-fonts',
+      apply: 'build',
+      transformIndexHtml(_, {bundle}) {
+        // Discover the six faces already used by the map and instruments
+        // before the first SVG layout. Reuse the CSS files' exact hashes.
+        return Object.keys(bundle ?? {})
+          .filter(file => /\/(?:barlow-condensed|ibm-plex-mono)-latin-\d+-normal-[\w-]+\.woff2$/.test(file))
+          .sort()
+          .map(file => ({
+            tag: 'link',
+            attrs: {rel:'preload', as:'font', type:'font/woff2', href:'/'+file, crossorigin:'', fetchpriority:'low'},
+          }));
+      },
+    }, {
       name: 'content-addressed-drive',
       apply: 'build',
       writeBundle(output) {

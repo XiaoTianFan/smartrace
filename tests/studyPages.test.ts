@@ -32,7 +32,9 @@ test('full-lap telemetry downloads only accompany a field with curves and keep t
   assert.deepEqual(new Set(signals.keys()),new Set(eligible));
   const combined:Record<string,Record<string,unknown>>={};
   for(const [layout,page] of signals){
-    assert.ok(page.curves[layout]&&page.stops[layout]);
+    const primary=fields[(layout+'/aeroFormula') as keyof typeof fields];
+    const reference=layout+('newGeneration' in primary&&primary.newGeneration?'-2026':'');
+    assert.ok(page.curves[reference]&&page.stops[reference],reference);
     for(const [k,items] of Object.entries(page)){
       assert.ok(Object.hasOwn(telemetryTables,k));
       Object.assign(combined[k]??={},items);

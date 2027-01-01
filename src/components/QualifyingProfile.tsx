@@ -1,14 +1,21 @@
+import earlierIds from '../data/elapsed-earlier.json';
+import elapsedIds from '../data/elapsed-index.json';
+import {ActivationLines} from './ActivationLines';
+import {ElapsedChart} from './ElapsedChart';
 import {StudySection,StraightTrial} from './SectionStudy';
 import {CornerTrial,useCornerTrials} from './CornerTrial';
 import {DriverTrial} from './DriverTrial';
 import {fitForReference,matchedFits} from '../lib/driverFits';
 import {driverChoices} from '../lib/driverSections';
-import {formatTime} from './Icons';
+import {LinkArrow,formatTime} from './Icons';
 import {visiblePath,wheelChoices} from '../lib/visibleSteering';
-import {clipStamp,initialCursor,studyWindow} from '../lib/roadPosition';
+import {chartSeek,chartStation,clipStamp,initialCursor,studyWindow} from '../lib/roadPosition';
 import {TrackPosition} from './TrackPosition';
 import {BrakingComparison,type QualifyingStop} from './BrakingComparison';
 import {lapBraking} from '../lib/paceStops';
+import {turnName} from '../lib/turnName';
+import {brakingLabel} from '../lib/venueMarkers';
+import {compareBrakes} from '../lib/brakeMatching';
 import {studyData} from '../lib/studyData';
 import {useMemo, useState} from 'react';
 import {useI18n} from '../i18n';
@@ -52,7 +59,7 @@ const height=102;
 export function QualifyingProfile({lap,vehicle,length,year,seasons,historical,progress,onSeek,eraChanged,paceSection,paceTarget,stock,pending,onApplyDriver,onWatch}:ProfileProps) {
   const {t,locale}=useI18n();
   const [selection,setChannel]=useState<string>(paceTarget?.channel??'speed');
-  const [localEra,setNextEra]=useState(!!data[lap.trackId+'-2026']&&paceTarget?.year===2026);
+  const [localEra,setNextEra]=useState(!!data[lap.trackId+'-2026']&&(!data[lap.trackId]||paceTarget?.year===2026));
   const nextEra=eraChanged??localEra;
   const sample=lap.trackId+(nextEra?'-2026':'');
   const pooled=data[sample];
@@ -70,6 +77,8 @@ export function QualifyingProfile({lap,vehicle,length,year,seasons,historical,pr
   const trial=nextEra?undefined:fitForReference(trials,targetYear,driver?.driver);
   const events=driver?.stops??session?.stops??stopTable[sample];
   const wheels=wheelChoices(lap,nextEra);
+  const clocks=elapsedIds.includes(lap.trackId)||earlierIds.includes(lap.trackId);
+  const delta=clocks&&selection==='delta';
   const wheel=selection==='wheel'?wheels.find(w=>w.year===driver?.year):undefined;
   const canTurn=!driver&&!!ref.turning;
   const canWing=!!ref.wing&&(!driver||!!driver.wing);
@@ -85,13 +94,18 @@ export function QualifyingProfile({lap,vehicle,length,year,seasons,historical,pr
   const [cursor,move]=useState(()=>initialCursor(lap,length,n,progress,paceSection));
   const [focus,setFocus]=useState(paceSection??'');
   const options=useCornerTrials(onApplyDriver&&stock);
-  const corner=lap.corners.find(c=>c.id===focus);
   const applications=useMemo(()=>lapBraking(lap,length),[lap,length]);
+  const matched=useMemo(()=>compareBrakes(lap.corners,length,events,applications),[lap.corners,length,events,applications]);
+  const stopTurn=brakingLabel(lap.trackId,length,focus,events,matched);
+  const corner=lap.corners.find(c=>c.id===stopTurn);
+  const comparison=corner&&matched.get(corner.id);
   const fieldStop=corner&&events?.[corner.id];
   const segment=studyWindow(lap,length,n,focus);
   const {start,span}=segment;
   const station=(i:number)=>Math.round(i*length/n).toLocaleString(locale)+' m';
-  const format=(v:number)=>traceReading(wheel?'wheel':channel,v)+(wheel?'°':channels[channel].units);
+  const units=wheel?'°':channels[channel].units;
+  const gapUnits=units==='%'?t(' pp'):units;
+  const format=(v:number,unit=units)=>traceReading(wheel?'wheel':channel,v)+unit;
   const candidate=useMemo(()=>paceProfile(lap,vehicle,length,wheel?'wheel':channel,n),[lap,vehicle,length,channel,n,wheel]);
   const axis=useMemo(()=>{
     const limit=Math.max(1,Math.ceil(Math.max(...upper,...median,...candidate)/10)*10);
@@ -112,34 +126,33 @@ export function QualifyingProfile({lap,vehicle,length,year,seasons,historical,pr
   const gaps=useMemo(()=>profileErrors(candidate,wheel?wheel.values.map(v=>v?.[0]??null):median,
     start,span,channel,driver?undefined:ref.peerGap?.[channel]),
     [candidate,wheel,median,start,span,channel,driver,ref]);
-  const formatGap=(v:number)=>{
-    const unit=wheel?'°':channel==='braking'||channel==='throttle'||channel==='wing'?t(' pp'):channels[channel].units;
-    return v.toFixed(channel==='turning'&&!wheel||channel==='gear'?2:1)+unit;
-  };
+  const formatGap=(v:number)=>v.toFixed(channel==='turning'&&!wheel||channel==='gear'?2:1)+gapUnits;
   const at=index(cursor);
   const visible=wheel?.values[at];
-  function watch(){
+  function watch(progress=chartSeek(cursor,start,n)){
     if(pending||!onWatch)return;
     const key=wheel?'wheel':channel;
     onWatch({lap,channel:key,title:wheel?'Visible wheel':channels[channel].name,
-      units:wheel?'°':channels[channel].units.trim(),model:candidate,
+      units:units.trim(),model:candidate,
       observed:wheel?wheel.values.map(p=>p?.[0]??null):median,
       source:driver?driver.driver+' '+driver.year:'Q3 '+fieldYears,
       target:{year:driver?.year??selectedYear??(nextEra?2026:undefined),
-        yearField:!!selectedYear||(!driver&&nextEra),channel:key}},at/n);
+        yearField:!!selectedYear||(!driver&&nextEra),channel:key}},progress);
   }
   const location=axis.x(cursor-start);
-  const displayedStation=station(cursor===n&&span===n?n:at);
+  const displayedStation=station(chartStation(cursor,start,n));
   return <div className="pace-profile">
     <div className="pace-options">
-      <select value={wheel?'wheel-'+wheel.year:channel} aria-label={t('Telemetry channel')} onChange={e=>{
+      <select value={delta?'delta':wheel?'wheel-'+wheel.year:channel} aria-label={t('Telemetry channel')} onChange={e=>{
         const key=e.target.value;
         if(key.startsWith('wheel-')){
           setYear(Number(key.slice(6)));
           setChannel('wheel');
         }else setChannel(key);
       }}>
-        {Object.entries(channels).filter(([id])=>offered(id)).map(([id,c])=>
+        <option value="speed">{t('Speed')}</option>
+        {clocks&&<option value="delta">{t('Time gap')}</option>}
+        {Object.entries(channels).filter(([id])=>id!=='speed'&&offered(id)).map(([id,c])=>
           <option key={id} value={id}>{t(c.name)}</option>)}
         {wheels.map(w=><option key={w.year} value={'wheel-'+w.year}>{t('Wheel')} · {w.driver} {w.year}</option>)}
       </select>
@@ -161,25 +174,30 @@ export function QualifyingProfile({lap,vehicle,length,year,seasons,historical,pr
         </option>)}
         {drivers.map(d=><option key={d.year} value={d.year}>{d.year} {d.driver} · {formatTime(d.seconds)}{trials.some(r=>r.year===d.year)?' · '+t('Setup'):''}</option>)}
       </select>:<span>Q3 · {t('{n} laps',{n:count})}</span>}
-      {eraChanged===undefined&&data[lap.trackId+'-2026']?
+      {eraChanged===undefined&&data[lap.trackId]&&data[lap.trackId+'-2026']?
         <select aria-label={t('Qualifying years')} value={nextEra?'2026':year} onChange={e=>setNextEra(e.target.value==='2026')}>
           <option>{year}</option><option value="2026">{t('2026 · new rules')}</option>
-        </select>:<span>{driver?t(driver.role==='guide'?'Search input':'Comparison only'):fieldYears}</span>}
+        </select>:<span>{driver?t(driver.landmarks?(driver.role==='guide'?'Lane guide':'Lane check'):
+          driver.role==='guide'?'Search input':'Comparison only'):fieldYears}</span>}
     </div>
     {session&&<div className="pace-season">
       <strong>Q3 {selectedYear} · {t('{n} laps',{n:count})}</strong>
       <span>{t('Median lap')} {formatTime(session.lapS[1])} · {t('Median peak')} {session.peakKph[1]} km/h</span>
       <span>{t('DRS openings per lap · median {n}',{n:session.activations})}</span>
       {session.separate&&<span>{t('This earlier field is shown separately. It contributes no laps to the main field.')}</span>}
-      {lap.trackId==='hockenheim-gp'&&<a href="https://www.formula1.com/en/latest/article/fia-tweaks-drs-zones-for-german-grand-prix.7e2pAsdZsj5rS18GPGUj5L" target="_blank" rel="noreferrer">{t('The pit straight lost its DRS zone in 2019.')} ↗</a>}
-      {lap.trackId==='portimao-gp'&&<a href="https://racingnews365.com/second-drs-zone-added-ahead-of-f1-portuguese-grand-prix" target="_blank" rel="noreferrer">{t('A second DRS zone opened in 2021.')} ↗</a>}
+      {lap.trackId==='hockenheim-gp'&&<a href="https://www.formula1.com/en/latest/article/fia-tweaks-drs-zones-for-german-grand-prix.7e2pAsdZsj5rS18GPGUj5L" target="_blank" rel="noreferrer">{t('The pit straight lost its DRS zone in 2019.')} <LinkArrow/></a>}
+      {lap.trackId==='portimao-gp'&&<a href="https://racingnews365.com/second-drs-zone-added-ahead-of-f1-portuguese-grand-prix" target="_blank" rel="noreferrer">{t('A second DRS zone opened in 2021.')} <LinkArrow/></a>}
       <span>{t('Only the reference on this chart changes. The car and the lap above stay the same.')}</span>
     </div>}
-    {trial&&stock&&onApplyDriver&&<DriverTrial fit={trial} fromEarlier={trial.year!==targetYear} candidate={lap.setup} stock={stock} pending={pending}
+    {trial&&stock&&onApplyDriver&&<DriverTrial fit={trial} focus={focus} fromEarlier={trial.year!==targetYear} candidate={lap.setup} stock={stock} pending={pending}
+      onInspect={id=>{setFocus(id);move(studyWindow(lap,length,n,id).centre);}}
       previous={previous?.fit===trial.fit?previous.setup:undefined}
       remember={setup=>remember({fit:trial.fit,setup})} onApply={onApplyDriver}/>}
     {!driver&&!session&&!!trials.length&&onApplyDriver&& !nextEra&&<p>{t('Choose a qualifying lap marked Setup to try its line and pedal settings.')}</p>}
     {nextEra&&eraChanged===undefined&&<p>{t('The reference changes to 2026. Your car keeps its current settings.')}</p>}
+    {delta?<ElapsedChart lap={lap} count={n} length={length} start={start} span={span} section={focus}
+      cursor={cursor} move={move} driver={driver?.driver} year={targetYear??(nextEra?2026:undefined)}
+      fieldYears={fieldYears} pending={pending} onWatch={onWatch}/>:<>
     <div className="pace-readings">
       <div><span>{t('Candidate')}</span><strong>{format(candidate[at])}</strong></div>
       {wheel?<>
@@ -187,7 +205,7 @@ export function QualifyingProfile({lap,vehicle,length,year,seasons,historical,pr
         <div><span>{t('Video time')}</span><strong>{visible?clipStamp(visible[1]):'—'}</strong></div>
       </>:driver?<>
         <div><span>{driver.driver} · {driver.year}</span><strong>{format(median[at])}</strong></div>
-        <div><span>{t('Difference')}</span><strong>{candidate[at]>median[at]&&Math.round(candidate[at]-median[at])!==0?'+':''}{format(candidate[at]-median[at])}</strong></div>
+        <div><span>{t('Difference')}</span><strong>{candidate[at]>median[at]&&Math.round(candidate[at]-median[at])!==0?'+':''}{format(candidate[at]-median[at],gapUnits)}</strong></div>
       </>:<>
         <div><span>{t('Field median')}</span><strong>{format(median[at])}</strong></div>
         <div><span>{t('Middle 50%')}</span><strong>{format(lower[at])} – {format(upper[at])}</strong></div>
@@ -213,7 +231,7 @@ export function QualifyingProfile({lap,vehicle,length,year,seasons,historical,pr
     </div>
     <div className="pace-scale">
       <span>{station(index(start))}</span><strong>{displayedStation}</strong>
-      <span>{station(span!==n?index(start+span):n)}</span>
+      <span>{station(chartStation(start+span,start,n))}</span>
     </div>
     {gaps&&<details className="pace-errors">
       <summary>{t('Mean gap')} <strong>{formatGap(gaps.mean)}</strong>
@@ -221,27 +239,36 @@ export function QualifyingProfile({lap,vehicle,length,year,seasons,historical,pr
       </summary>
       <p>{t('Average absolute difference across {n} plotted sections with readings.',{n:gaps.count})}
         {gaps.peer!==undefined&&' '+t('Each qualifying lap is compared with the median of all the other laps shown.')}
-        {!wheel&&(channel==='throttle'||channel==='braking'||channel==='wing')&&' '+t('Gaps are in percentage points.')}</p>
+        {units==='%'&&' '+t('Gaps are in percentage points.')}</p>
       {gaps.maximum>0&&<button type="button" disabled={pending} onClick={()=>move(gaps.where)}>
-        {t('Largest gap')} · {formatGap(gaps.maximum)} · {station(index(gaps.where))} ↗
+        {t('Largest gap')} · {formatGap(gaps.maximum)} · {station(chartStation(gaps.where,start,n))} <LinkArrow/>
       </button>}
     </details>}
     {wheel&&<p>{t('Blue estimates steering wheel rotation from this onboard video. Left is positive. Gaps mark hidden or uncertain readings, especially at high lock. Camera angle and timing affect the comparison.')}</p>}
-    {driver&&!wheel&&<p>{t('Blue shows this lap in sections of about 20 m. The onboard, controls and brake points use the same distance alignment.')}</p>}
+    {driver&&!wheel&&<p>{t(driver.landmarks?
+      'Speed and pedals use timing gates. Lane and wheel readings also use visual landmarks, so their positions may differ.':
+      'Blue shows this lap in sections of about 20 m. The onboard, controls and brake points use the same distance alignment.')}</p>}
+    </>}
     <TrackPosition fieldYear={selectedYear} driverYear={driver?.year} lap={lap} carWidth={vehicle.widthM} start={start} span={span} count={n}
       cursor={cursor} move={move} eraChanged={nextEra} vehicle={vehicle} pending={pending} onApplyDriver={onApplyDriver}/>
-    <button type="button" className="pace-jump" disabled={pending} onClick={()=>onSeek(at/n)}>
+    <button type="button" className="pace-jump" disabled={pending} onClick={()=>onSeek(chartSeek(cursor,start,n))}>
       {t('Jump to {distance} in replay',{distance:displayedStation})}
     </button>
-    {onWatch&&<button type="button" className="pace-jump pace-watch" disabled={pending} onClick={watch}>
+    {!delta&&onWatch&&<button type="button" className="pace-jump pace-watch" disabled={pending} onClick={()=>watch()}>
       {t('Follow this channel in 3D')}
     </button>}
+    {!wheel&&!delta&&(channel==='wing'||(lap.trackId==='madrid-gp'&&channel==='speed'))&&
+      <ActivationLines lap={lap} length={length} vehicle={vehicle} year={targetYear} driver={driver?.driver}
+        years={fieldYears} pending={pending} onSeek={onSeek} watch={onWatch?watch:undefined}/>}
     <CornerTrial options={options} turn={focus} stock={stock} candidate={lap.setup} pending={pending} onApply={onApplyDriver}/>
     <StraightTrial lap={lap} segment={segment} onApply={onApplyDriver} pending={pending}/>
-    {corner&&fieldStop&&<BrakingComparison pending={pending} driver={driver?.driver} field={fieldStop} name={corner.label} stop={applications.get(corner.id)}
+    {corner&&fieldStop&&stopTurn!==focus&&<p className="shared-brake-note">{t('The stop for this approach is listed under {turn}.',{turn:stopTurn})}</p>}
+    {corner&&fieldStop&&<BrakingComparison pending={pending} trackId={lap.trackId} turn={corner.id}
+      watch={lap.direction==='forward'&&!delta&&onWatch?watch:undefined} driver={driver?.driver} year={driver?.year??fieldYears} field={fieldStop} name={turnName(corner.id,corner.label,t)} stop={comparison?.stop}
+      nearby={comparison&&comparison.turn!==corner.id?comparison.turn:undefined}
       length={length} onSeek={onSeek}/>}
     {span===n&&events&&<p>{t('Choose a turn marked Brake for braking and exit times.')}</p>}
-    {!driver&&<p>{t('Drag across the chart to compare roughly 20 m sections. Shading shows the middle half of the qualifying sample.')}</p>}
+    {!driver&&!delta&&<p>{t('Drag across the chart to compare roughly 20 m sections. Shading shows the middle half of the qualifying sample.')}</p>}
     {channel==='braking'&&<p>{t('Brake on measures the share of each section spent braking. The broadcast records an on/off switch.')}</p>}
     {ref.turningCount!==undefined&&<p>{t('The 2018 and 2019 traces use timing markers to align speed and pedals. Their position data could not support a turning estimate.')}</p>}
     {channel==='turning'&&<p>{t('The field curve estimates turning from the broadcast map and a 3.6 m wheelbase. Positive means left. The feed has no measured steering angle.')}</p>}

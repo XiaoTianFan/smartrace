@@ -69,6 +69,11 @@ def curves(work, report, fetch, by_year=False):
                 wing=100*(values("open")>.5).mean(axis=1)))
             if "proxy" in trace.files:
                 groups[name][-1]["turning"]=values("proxy").mean(axis=1)
+    return summarize(groups, by_year)
+
+
+def summarize(groups, by_year=False):
+    """Quartiles and peer error with identical scales on all circuit packs."""
     grouped = {}
     for name, rows in sorted(groups.items()):
         assert len(rows) >= 4

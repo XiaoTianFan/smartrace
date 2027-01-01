@@ -45,12 +45,27 @@ def read(track):
             raise RuntimeError('Unable to read '+track['id'])
         raw=raster.ReadAsArray()
         assert raw.shape == (4,RES,RES)
-        if np.count_nonzero(raw[3]==0)>.02*RES*RES:
-            raise RuntimeError('Missing annual composite at '+track['id'])
-        np.save(path,raw)
+    # Only a small fraction of inland pixels may be unobserved. Large
+    # offshore voids must coincide with sea level in the independent DEM.
+    missing=raw[3]==0
+    water=0
+    coastal=track['id'] in {'bahrain-gp','jeddah-gp','monaco-gp','suzuka-gp','zandvoort-gp','albert-park-gp'}
+    if coastal and missing.any():
+        with np.load(DEST/(track['id']+'.npz')) as cell:
+            h=cell['height']
+        top=len(h)-1
+        j,i=np.rint((np.stack(np.where(missing))+.5)*top/RES).astype(int)
+        z=h[top-j,i]
+        sea=np.median(z)
+        water=int(np.count_nonzero(np.abs(z-sea)<.12))
+        if water<.98*len(z):
+            raise RuntimeError('Unexpected offshore mask at '+track['id'])
+    if np.count_nonzero(missing)-water>.02*RES*RES:
+        raise RuntimeError('Missing annual composite at '+track['id'])
+    if not path.exists():np.save(path,raw)
     digest=hashlib.sha256(raw.astype('<u2').tobytes()).hexdigest()
     print(track['id'],digest[:12],np.median(raw.reshape(4,-1),1),flush=True)
-    return dict(images=urls,shape=list(raw.shape),digest=digest)
+    return dict(images=urls,shape=list(raw.shape),digest=digest,**({'seaPixels':water} if water else {}))
 
 
 def main():
@@ -63,7 +78,8 @@ def main():
     parser.add_argument('layouts',nargs='*')
     parser.add_argument('--record',action='store_true')
     args=parser.parse_args()
-    tracks={t['id']:t for t in json.loads((ROOT/'src/data/tracks-grandprix.json').read_text())
+    tracks={t['id']:t for f in ('tracks-grandprix.json','tracks-season26.json')
+            for t in json.loads((ROOT/'src'/'data'/f).read_text())
             if t.get('georeference') and not t['id'].startswith('yas-marina')}
     previous=json.loads(CATALOG.read_text()) if CATALOG.exists() and not args.record else {}
     DEST.mkdir(exist_ok=True,parents=True)

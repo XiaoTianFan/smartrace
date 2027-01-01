@@ -125,18 +125,15 @@ def update(track):
 
 
 def refresh():
-    all_tracks = []
+    from circuit_downloads import circuit_downloads
     for filename in ("tracks.json", "tracks-grandprix.json"):
         path = ROOT / "src/data" / filename
         tracks = [update(t) for t in json.loads(path.read_bytes())]
-        all_tracks.extend(tracks)
         options = (
             dict(indent=2) if filename == "tracks.json" else dict(ensure_ascii=False, separators=(",", ":"))
         )
         path.write_text(json.dumps(tracks, **options) + "\n")
-    (ROOT / "public/circuits/tracks.json").write_text(
-        json.dumps(all_tracks, ensure_ascii=False, separators=(",", ":")) + "\n"
-    )
+    circuit_downloads()
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {onboardMount} from './onboard';
+import {bindRearFlap} from './rearFlap';
 import type { LapFrame, VehicleProfile } from '../model';
 
 /** Local forward −Z, right +X, up +Y for both the glTF and SVG renderers. */
@@ -18,7 +19,7 @@ export interface CarModel {
   onboard?: ReturnType<typeof import('./onboard').onboardMount>;
   /** Positive angles steer left; positive roll is forward distance / tire radius. */
   setPose(roadWheelRad: number, steeringWheelRad: number, wheelRotationRad: number, driverView: boolean, transfer?: boolean, onboard?:boolean): void;
-  updateInstruments?: (frame:LapFrame,playing?:boolean,motion?:boolean)=>void;
+  updateInstruments?: (frame:LapFrame,playing?:boolean,motion?:boolean,opening?:number)=>void;
   setReflections?: (texture:THREE.Texture|undefined,canonicalProgress:number,dome?:import('./horizon').SkyFrame)=>void;
   mirrors?: import('./mirrors').Mirrors;
   setPaint?: (paint:readonly string[],pattern?:import('./livery').Pattern,finish?:import('./surfaceFinish').Finish)=>void;
@@ -208,7 +209,13 @@ export function createCarModel(vehicle: VehicleProfile): CarModel {
       box(.035, .32, .48, side * .76, .96, rear + .39, paint);
     }
     box(1.52, .065, .34, 0, 1.02, rear + .40, pearl).rotation.x = -.10;
-    box(1.48, .035, .12, 0, 1.115, rear + .52, accent);
+    const hinge=new THREE.Group();
+    hinge.name='RearFlap';
+    hinge.position.set(0,1.146,rear+.573);
+    hinge.userData={axis:[1,0,0],travelRad:.54};
+    outsideOnly.add(hinge);
+    const upper=box(1.48,.020,.12,0,-.06*Math.sin(.54),-.06*Math.cos(.54),accent,hinge);
+    upper.rotation.x=-.54;
     box(.10, .07, .04, 0, .52, rear + .46, red);
     // Exposed double wishbones are geometric, deliberately not suspension physics.
     for (const frontAxle of [true, false]) for (const side of [-1, 1]) {
@@ -306,11 +313,13 @@ export function createCarModel(vehicle: VehicleProfile): CarModel {
   for (const side of [-1, 1]) box(.018, .018, .012, side * .073, .003, .025, accent, steeringWheel);
   beam(steeringCenter.clone().add(new THREE.Vector3(0, 0, -.02)), steeringCenter.clone().add(new THREE.Vector3(0, -.13, -.29)), .022, metal);
 
+  const flap=bindRearFlap(group);
   let disposed = false;
   return {
     group,
     onboard:onboardMount(formula?[0,1.27,.57,53,16,0,.12]:[0,1.131,.53,59,4.5,0,.083],vehicle.id),
-    updateInstruments(frame){
+    updateInstruments(frame,_playing,_motion,opening=0){
+      flap?.(opening);
       red.emissiveIntensity=.25+frame.brakePct*.032;
     },
     wheelRadiusM: radius,

@@ -1,4 +1,5 @@
 import {buildTrackGeometry,effectiveParameters} from './engine';
+import {inConditions} from './conditions';
 import {localBank} from './crossfall';
 import {PeriodicPath} from './periodicCurve';
 import type {LapResult,SimulationOptions,TrackDefinition,VehicleProfile} from './schema';
@@ -20,6 +21,7 @@ export interface TrajectoryAudit {
  * rather than trusting station-only clearance or the solver's average-force diagnostics.
  */
 export function auditTrajectory(track:TrackDefinition,vehicle:VehicleProfile,lap:LapResult,options:SimulationOptions={}):TrajectoryAudit{
+  vehicle=inConditions(vehicle,track.conditions);
   const n=lap.samples.length,margin=options.marginM??.25;
   const road=buildTrackGeometry(track,lap.direction,{...options,spacingM:track.lengthM/n*(1+1e-10)});
   if(road.samples.length!==n)throw new Error('Trajectory audit geometry must use the lap station grid.');

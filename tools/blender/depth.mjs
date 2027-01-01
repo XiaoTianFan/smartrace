@@ -16,12 +16,12 @@ for(const pivot of root.listNodes()){
   const role=pivot.getName();
   const cockpit=/^(Hand[LR]|Sleeve[LR]|UpperArm[LR]|Steering|Interior)$/.test(role);
   const fingers=role==='HandL'||role==='HandR';
-  if(!cockpit&&!/^(Coachwork|Exterior|HaloArch|Helmet|Seat|(front|rear)-(left|right)-wheel)$/.test(role))continue;
+  if(!cockpit&&!/^(Coachwork|Exterior|RearFlap|HaloArch|Helmet|Seat|(front|rear)-(left|right)-wheel)$/.test(role))continue;
   // 12 m / 1024 pixels at the closest shadow setting. Permit under
   // 1/3 of a texel on the fixed cabin. Keep the stricter limits on the
-  // moving wheel, arms and fingers.
+  // moving wheel, arms, fingers and narrow rear flap.
   const fixed=car==='aeroFormula'?.00333:.00375;
-  const tolerance=fingers?.002:role==='Interior'?fixed:cockpit?.003:.007;
+  const tolerance=(fingers||role==='RearFlap') ? .002 : role==='Interior' ? fixed : cockpit ? .003 : .007;
   const coords=[],indices=[],deltas=[],v=new Vector3();
   for(const node of pivot.listChildren()){
     if(!node.getMesh())continue;

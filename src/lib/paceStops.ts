@@ -12,10 +12,16 @@ export interface BrakingEvent {
 
 interface MatchedEvent extends BrakingEvent {drop:number}
 
+type BrakeLap={
+  samples:Pick<LapResult['samples'][number],'timeS'|'brakePct'|'throttlePct'|'speedKph'|'trackSM'>[];
+  corners:Pick<LapResult['corners'][number],'id'|'apexM'>[];
+  lapTimeS:number;
+};
+
 /** Use the same elapsed-time and event definition as tools/pace/stops.py.
  * Each pedal is active over its segment. Do not combine unrelated touches
  * or snap the stop to a corner apex. Search across the lap seam as well. */
-export function lapBraking(lap:LapResult,length:number) {
+export function lapBraking(lap:BrakeLap,length:number) {
   const p=lap.samples, n=p.length;
   const stops=new Map<string,MatchedEvent>();
   const at=(k:number)=>p[(k+n)%n];

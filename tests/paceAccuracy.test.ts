@@ -74,7 +74,10 @@ test('DRS uses actual pre-2026 switch data and the candidate deployment ramps',(
       assert.ok(ref.wing!.every(series=>series.length===ref.speed[0].length&&series.every(v=>v>=0&&v<=100)));
     }
   }
-  assert.equal(total,90);assert.equal(drivers,18);
+  assert.equal(total,289);
+  // The 19 additions with DRS-era racing each have a guide and a check.
+  // Madrid's sole reference is from 2026, after DRS was retired.
+  assert.equal(drivers,18+2*19);
   const t=tracks.find(t=>t.id==='yas-marina-gp')!;
   const car=vehicleProfiles.find(v=>v.id==='aeroFormula')!;
   const stock=optimizationRecordFor(t,car,'forward')!.setup;

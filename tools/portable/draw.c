@@ -89,7 +89,7 @@ static const Image *sky;
 static f32 *depth;
 static u32 *pixels;
 static int width,height;
-static f32 cx,cy;
+static f32 cx,cy,skyFill,toeSlope;
 // atan2 and latitude on an equirectangular sky, only for visible rays.
 // Polynomial approximation keeps the module import-free.
 INLINE f32 azimuth(f32 x,f32 z){
@@ -109,12 +109,26 @@ INLINE V panorama(V d,const Level *m){
 }
 INLINE f32 tone(f32 x){
     x=maxf(0,x);
-    return root(x*(1.36f*x+.147f)/(x*(1.38f*x+.55f)+.163f));
+    // The worker uses vertex lighting without the full radiance probe.
+    // Lift the shadow range on the same curve for sky, body and road.
+    // Keep zero black, leave white at unity and avoid a per-pixel pow().
+    f32 y=root(x*(1.36f*x+.147f)/(x*(1.38f*x+.55f)+.163f));
+    // Preserve shadow separation under floodlights, where skylight is low.
+    return root(y*(.78f+.22f*y))*sat(.30f+y*toeSlope);
 }
-INLINE V display(V c){return (V){tone(c.x),tone(c.y),tone(c.z)};}
+INLINE V display(V c){
+    V v={tone(c.x),tone(c.y),tone(c.z)};
+    // Approximate the cool skylight in the midtones without tinting
+    // the black and white points or the night lighting.
+    v.y+=.5f*skyFill*v.y*(1.f-v.y);
+    v.z+=skyFill*v.z*(1.f-v.z);
+    return v;
+}
 API(begin) void begin(int w,int h,f32 *z,u32 *out,const Light *view,const Image *skyMap){
     width=w;height=h;cx=w*.5f;cy=h*.5f;
     depth=z;pixels=out;light=view;sky=skyMap;
+    skyFill=.12f*sat((view->skyGain-.12f)*1.25f);
+    toeSlope=view->skyGain<.12f?10.f:19.f;
     for(int i=0;i<w*h;i++)z[i]=0;
 }
 API(background) void background(void){
@@ -207,7 +221,8 @@ static Shade illuminate(const Vertex *in){
         V n=(flags&FLAT)?(V){0,1,0}:unit(vector(mat->normal,in->normal));
         f32 diffuse=sat(dot(n,light->sun));
         f32 a=sat(.5f+.5f*n.y);
-        V fill=mix((V){.153f,.137f,.111f},light->ambient,a);
+        // Indirect bounce from the asphalt and painted floor.
+        V fill=mix((V){.091f,.123f,.169f},light->ambient,a);
         V lit=add(fill,scale(light->direct,diffuse));
         if(mat->rough<.72f || (flags&GLASS)){
             V view=unit(sub(light->eye,p));

@@ -7,10 +7,11 @@ import {roadContact,type Receiver} from './roadContact';
 import {disposeGroup} from './assets';
 import {
   BoxGeometry, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute,
-  Group, InstancedMesh, Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  DataTexture, Group, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   PlaneGeometry, RingGeometry, SRGBColorSpace, Vector3,
 } from 'three';
 import { type GeometrySample, type LapResult, type TrackDefinition } from '../model';
+import { transversePaint, activationBoards } from '../lib/activationMarks';
 import { buildDistanceBoards, geometryAtProgress, type DistanceBoard } from '../lib/distanceBoards';
 import { computeRacingApexes } from '../lib/racingApex';
 import { PEDAL_COLORS, poseAtFrame, racingPhase, surfacePoint } from './driveMath';
@@ -58,6 +59,54 @@ function atProgress(samples: GeometrySample[], progress: number): GeometrySample
   return geometryAtProgress(samples, progress);
 }
 
+/** One draw for all confirmed transverse paint. A physical 24 cm line is
+ * often less than one pixel deep in a driver's view. Leave transparent
+ * space either side so mip filtering can integrate its coverage instead
+ * of losing random pieces of the line as the viewpoint moves. */
+function addTransverseStripes(group: Group, track: TrackDefinition, points: GeometrySample[], direction: LapResult['direction'], textured: boolean) {
+  const stripes = transversePaint(track.id, direction);
+  if (!stripes.length) return;
+  const paint = batch(), uv: number[] = [];
+  const across = (p: GeometrySample, lane: number) => p.widthLeftM - .1 -
+    (p.widthLeftM + p.widthRightM - .2) * lane / 12;
+  const steps = textured ? 8 : 1, depth = textured ? 7.68 : .24;
+  for (const at of stripes) {
+    const point = (u: number) => atProgress(points, (at + (u - .5) * depth) / track.lengthM);
+    let a = point(0);
+    for (let i = 0; i < steps; i++) {
+      const u = i / steps, v = (i+1) / steps, b = point(v);
+      // Follow the banking and the crown instead of spanning the road
+      // with one plane. The end vertices stay inside the white lines.
+      for (let j = 0; j < 12; j++) {
+        ribbonQuad(paint, a, b, across(a, j), across(a, j + 1), across(b, j), across(b, j + 1), .009, '#e0e0d6');
+        if (textured) uv.push(u,.5, u,.5, v,.5, u,.5, v,.5, v,.5);
+      }
+      a = b;
+    }
+  }
+  if (!paint.positions.length) return;
+  const material = new MeshStandardMaterial({
+    vertexColors: true, roughness: .87, side: DoubleSide, ...roadPaint,
+  });
+  const mesh = addBatch(group, 'activation-stripes', paint, material);
+  if (textured) {
+    // 8 texels at 30 mm each. The green channel drives the mask in
+    // both WebGL and the CPU rasterizer. No asynchronous texture load.
+    const data = new Uint8Array(256 * 4);
+    data.fill(255, 124 * 4, 132 * 4);
+    const mask = new DataTexture(data, 256, 1);
+    mask.generateMipmaps = true;
+    mask.minFilter = LinearMipmapLinearFilter;
+    mask.magFilter = LinearFilter;
+    mask.needsUpdate = true;
+    mesh.geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+    material.alphaMap = mask;
+    material.alphaTest = .01;
+  }
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 1;
+}
+
 const numeralSegments: Record<string, string> = {
   '0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc',
   '5': 'afgcd', '6': 'afgecd', '7': 'abc', '8': 'abcdefg', '9': 'abfgcd',
@@ -71,7 +120,7 @@ const segmentRects: Record<string, [number, number, number, number]> = {
 /** Geometry numerals remain legible in both WebGL and the texture-free SVG fallback. */
 function makeDistanceBoard(marker: DistanceBoard): Group {
   const group = new Group(); group.name = `distance-board-${marker.id}`;
-  const face = new Mesh(new BoxGeometry(1.65, .94, .075), new MeshBasicMaterial({ color: '#e1e3d8' }));
+  const face = new Mesh(new BoxGeometry(1.65, .94, .075), new MeshBasicMaterial({ color: marker.tone === 'blue' ? '#004ba9' : marker.tone === 'dark' ? '#141827' : '#e1e3d8' }));
   face.name = `distance-board-face-${marker.id}`;
   const digits = batch(), text = String(Math.round(marker.distanceM));
   const glyphScale = Math.min(1, 1.4 / (text.length * .43));
@@ -80,7 +129,7 @@ function makeDistanceBoard(marker: DistanceBoard): Group {
     for (const segment of numeralSegments[character] ?? '') {
       const [x, y, width, height] = segmentRects[segment];
       quad(digits, new Vector3((x + dx - width / 2) * glyphScale, (y - height / 2) * glyphScale, .043), new Vector3((x + dx + width / 2) * glyphScale, (y - height / 2) * glyphScale, .043),
-        new Vector3((x + dx + width / 2) * glyphScale, (y + height / 2) * glyphScale, .043), new Vector3((x + dx - width / 2) * glyphScale, (y + height / 2) * glyphScale, .043), '#172026');
+        new Vector3((x + dx + width / 2) * glyphScale, (y + height / 2) * glyphScale, .043), new Vector3((x + dx - width / 2) * glyphScale, (y + height / 2) * glyphScale, .043), marker.tone ? '#ffffff' : '#172026');
     }
   });
   addBatch(group, `distance-board-numerals-${marker.id}`, digits, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }));
@@ -309,7 +358,16 @@ export function createTrackScene(track: TrackDefinition, lap: LapResult, venue?:
   updateLap(lap);
 
   const boards=buildDistanceBoards(track,geometry);
-  for(const marker of venue?placeBoards(group,track.id,boards):boards)group.add(makeDistanceBoard(marker));
+  addTransverseStripes(group,track,points,lap.direction,!!venue);
+  const extra=activationBoards(track,geometry);
+  if(venue) {
+    for(const marker of placeBoards(group,track.id,boards,extra))group.add(makeDistanceBoard(marker));
+  }else{
+    // SVG has separate distance labels. Keep the activation signs even
+    // when the venue has no confirmed transverse paint, as in Madrid.
+    placeBoards(group,track.id,[],extra);
+    for(const marker of boards)group.add(makeDistanceBoard(marker));
+  }
 
   group.userData.trackId = track.id;
   group.userData.direction = lap.direction;

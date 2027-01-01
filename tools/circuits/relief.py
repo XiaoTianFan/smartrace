@@ -21,6 +21,17 @@ def composite(c):
     # seasonal albedo estimate. De-emphasise the blue veil over woodland.
     path = ROOT/'qa'/'relief'/(c.name+'-annual.npy')
     red,green,blue,nir = np.load(path).astype(np.float32) * .0001
+    if c.region and np.any(nir==0):
+        from scipy.ndimage import distance_transform_edt
+        # Fill offshore areas only at verified coastal venues. At the sparse
+        # inland holes, continue adjacent annual reflectance without seams.
+        blank=nir==0
+        if c.name in {'bahrain-gp','jeddah-gp','monaco-gp','suzuka-gp','zandvoort-gp','albert-park-gp'}:
+            marine=(.018,.056,.083,.006)
+            for channel,value in zip([red,green,blue,nir],marine):channel[blank]=value
+        else:
+            i,j=distance_transform_edt(blank,return_distances=False,return_indices=True)
+            for channel in (red,green,blue,nir):channel[blank]=channel[i[blank],j[blank]]
     veg = smooth(((nir-red)/np.maximum(.01,nir+red)-.19)/.53)
     linear = np.dstack([(red-.006)*1.51, (green-.004)*(1.49+.39*veg),
                         (blue-.004)*(1.38-.33*veg)])

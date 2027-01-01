@@ -222,11 +222,12 @@ function cluster(){
   const texture=new T.CanvasTexture(canvas);
   texture.colorSpace=T.SRGBColorSpace;
   const previous=new T.Vector4(-1,-1,-1,-1);
-  let priorGear=-1,priorLevel=-1;
-  return (v:T.Vector4,shift:T.Vector2)=>{
+  let priorGear=-1,priorLevel=-1,priorWing=false;
+  return (v:T.Vector4,shift:T.Vector3)=>{
+    const wing=shift.z>.5;
     const level=Math.max(0,Math.round((shift.y-.68)*47.55));
-    if(previous.equals(v)&&priorGear===shift.x&&priorLevel===level)return texture;
-    priorGear=shift.x;priorLevel=level;
+    if(previous.equals(v)&&priorGear===shift.x&&priorLevel===level&&priorWing===wing)return texture;
+    priorGear=shift.x;priorLevel=level;priorWing=wing;
     previous.copy(v);
     ctx.fillStyle='#061218';ctx.fillRect(0,0,320,194);
     const label=(value:string,x:number,y:number,sz:number,ink='#f2fef3')=>{
@@ -241,7 +242,12 @@ function cluster(){
     label(Math.abs(v.y)+'°',171,109,23);
     label(v.y===0?'CTR':v.y>0?'LEFT':'RIGHT',103,109,18,'#afd2d6');
     ctx.fillStyle=level>13?'#ffb857':'#def877';
-    ctx.fillRect(211,19,105,101);label(String(shift.x),264,69,110,'#081219');
+    ctx.fillRect(211,19,105,wing?69:101);
+    label(String(shift.x),264,wing?54:69,wing?84:110,'#081219');
+    if(wing){
+      ctx.fillStyle='#50efff';ctx.fillRect(211,91,105,29);
+      label('DRS',264,106,27,'#081219');
+    }
     for(let row=0;row<2;row++){
       const y=142+row*32,n=row?v.w:v.z,color=row?'#56ffbf':'#ff5e36';
       label(row?'THR':'BRK',29,y+1,22,color);
@@ -254,7 +260,15 @@ function cluster(){
   };
 }
 
-export function makeRasterizer(canvas:HTMLCanvasElement,api:WebAssembly.Exports,worker?:Worker,wake?:()=>void){
+// Small paused views can afford additional edge samples. The canvas is
+// presented at its CSS size. Leave the playback budget unchanged.
+export function rasterScale(pixels:number,playing:boolean,smooth:boolean){
+  if(playing)return Math.min(1,Math.sqrt(315_000/pixels));
+  if(smooth&&pixels<576_000)return Math.min(2,Math.sqrt(576_000/pixels));
+  return Math.min(1,Math.sqrt(1_440_000/pixels));
+}
+
+export function makeRasterizer(canvas:HTMLCanvasElement,api:WebAssembly.Exports,worker?:Worker,wake?:()=>void,smooth=false){
   const layout=api as unknown as Raster;
   const commands=worker?new Commands(layout):undefined;
   const raster=commands?.api??layout,arena=new Arena(raster,commands);
@@ -269,8 +283,9 @@ export function makeRasterizer(canvas:HTMLCanvasElement,api:WebAssembly.Exports,
   const drawLCD=cluster();
   const rearW=280,rearH=80;
   const rear=arena.allocate(raster.imageBytes(rearW,rearH));
-  let target=empty,zTarget=empty,w=1,h=1,desired=1,generation=0;
+  let target=empty,zTarget=empty,w=1,h=1,generation=0;
   let readback:ImageData|undefined;
+  let onNext:(()=>void)|undefined,onDisplayed:(()=>void)|undefined;
   let busy=false,redraw=false,failed=false,submitted=0;
   function pending(){
     if(!busy||failed)return false;
@@ -283,14 +298,24 @@ export function makeRasterizer(canvas:HTMLCanvasElement,api:WebAssembly.Exports,
     readback.data.set(pixels);
     ctx.putImageData(readback,0,0);
     canvas.setAttribute?.('data-raster-ms',(performance.now()-submitted).toFixed(1));
+    const done=onDisplayed;
+    onDisplayed=undefined;
+    done?.();
   }
   if(worker){
+    const fail=()=>{
+      if(failed)return;
+      busy=false;failed=true;
+      onNext=onDisplayed=undefined;
+      wake?.();
+    };
     worker.onmessage=(event:MessageEvent<Presented>)=>{
+      if(failed)return;
       busy=false;
-      present(event.data);
+      try{present(event.data)}catch{fail();return}
       if(redraw){redraw=false;wake?.()}
     };
-    worker.onerror=()=>{failed=true;wake?.()};
+    worker.onerror=worker.onmessageerror=fail;
   }
   let rearReady=false;
   const opaque:Item[]=[],blended:Item[]=[];
@@ -456,15 +481,19 @@ export function makeRasterizer(canvas:HTMLCanvasElement,api:WebAssembly.Exports,
   }
   return {
     pending,
+    // A completed frame may still belong to the preceding track. Bind the
+    // callback only when the request is accepted for drawing.
+    onNextFrame(callback:()=>void){onNext=callback},
     setSize(width:number,height:number){
       w=Math.max(1,Math.round(width));h=Math.max(1,Math.round(height));
-      desired=Math.min(1,Math.sqrt(1_440_000/(w*h)));
     },
     render(scene:T.Scene,camera:T.Camera,playing?:boolean,mirrors?:Mirrors){
       if(failed)throw Error('Software worker failed');
       if(pending())return;
+      onDisplayed=onNext;
+      onNext=undefined;
       submitted=performance.now();
-      const factor=playing?Math.min(desired,Math.sqrt(315_000/(w*h))):desired;
+      const factor=rasterScale(w*h,!!playing,smooth);
       const width=Math.max(1,Math.round(w*factor)),height=Math.max(1,Math.round(h*factor));
       const bytes=width*height*4;
       if(target.size<bytes){
@@ -491,7 +520,8 @@ export function makeRasterizer(canvas:HTMLCanvasElement,api:WebAssembly.Exports,
     },
     memory:()=>commands?arena.peak:arena.buffer.byteLength,
     dispose(){
-      if(worker){worker.onmessage=null;worker.onerror=null;worker.terminate()}
+      onNext=onDisplayed=undefined;
+      if(worker){worker.onmessage=null;worker.onerror=null;worker.onmessageerror=null;worker.terminate()}
     }
   };
 }
@@ -506,8 +536,8 @@ export async function portableRenderer(canvas:HTMLCanvasElement,wake?:()=>void){
     try{
       worker=new Worker(new URL('./portable.worker.ts',import.meta.url),{type:'module'});
       worker.postMessage(result.module);
-      return makeRasterizer(canvas,result.instance.exports,worker,wake);
+      return makeRasterizer(canvas,result.instance.exports,worker,wake,true);
     }catch{worker?.terminate()}
   }
-  return makeRasterizer(canvas,result.instance.exports);
+  return makeRasterizer(canvas,result.instance.exports,undefined,undefined,true);
 }

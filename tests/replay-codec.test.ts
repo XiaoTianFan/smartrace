@@ -6,10 +6,10 @@ import { tracks } from '../src/data';
 import { vehicleProfiles } from '../src/model';
 import { optimizationRecordFor } from '../src/lib/optimizedDefaults';
 import { replayPath, replayStride, unpackReplay } from '../src/lib/replayFile';
-import { rawMagic, packedMagic, restoreColumns } from '../src/lib/replayCodec';
+import { rawMagic, legacyMagic, packedMagic, restoreColumns } from '../src/lib/replayCodec';
 import { encodeStockFile } from '../scripts/encode-stock';
 
-test('second differences carry across 32-bit words without changing any float bits', () => {
+test('both predictors carry across 32-bit words without changing any float bits', () => {
   const count = 317;
   const start = 16;
   const input = new ArrayBuffer(start + count * replayStride);
@@ -24,14 +24,18 @@ test('second differences carry across 32-bit words without changing any float bi
   const ids = new Uint8Array(input, start + values.byteLength);
   ids.fill(13);
   const saved = input.slice(0);
-  const packed = encodeStockFile(input);
-  assert.equal(new DataView(packed).getUint32(0),packedMagic);
-  assert.deepEqual(new Uint8Array(packed,start+values.byteLength),ids);
-  const out = restoreColumns(new Uint8Array(packed,start,values.byteLength));
-  assert.deepEqual(new BigUint64Array(out.buffer),values);
-  assert.deepEqual(input,saved);
+  for(const magic of [legacyMagic,packedMagic] as const){
+    const packed = encodeStockFile(input,magic);
+    assert.equal(new DataView(packed).getUint32(0),magic);
+    assert.deepEqual(new Uint8Array(packed,start+values.byteLength),ids);
+    const out = restoreColumns(new Uint8Array(packed,start,values.byteLength),magic);
+    assert.deepEqual(new BigUint64Array(out.buffer),values);
+    assert.deepEqual(input,saved);
+    assert.throws(()=>encodeStockFile(packed),/Invalid/);
+  }
   assert.throws(()=>restoreColumns(new Uint8Array(7)),/Truncated/);
-  assert.throws(()=>encodeStockFile(packed),/Invalid/);
+  assert.throws(()=>restoreColumns(new Uint8Array(8)),/Truncated/);
+  assert.throws(()=>restoreColumns(new Uint8Array(80),rawMagic),/Unknown/);
 });
 
 test('published stock files and the uncompressed worker payload hydrate identical studies', () => {
@@ -48,6 +52,8 @@ test('published stock files and the uncompressed worker payload hydrate identica
   h.setUint32(0,rawMagic);
   assert.deepEqual(encodeStockFile(original),encoded);
   assert.deepEqual(unpackReplay(encoded,track,vehicle,record),unpackReplay(original,track,vehicle,record));
+  const previous=encodeStockFile(original,legacyMagic);
+  assert.deepEqual(unpackReplay(previous,track,vehicle,record),unpackReplay(original,track,vehicle,record));
   h.setUint32(0,0);
   assert.throws(()=>unpackReplay(original,track,vehicle,record),/Unsupported/);
 });

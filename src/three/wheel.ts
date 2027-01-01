@@ -33,12 +33,12 @@ export function mountDisplay(lcd:T.Object3D,steering:T.Object3D,dash:T.Object3D|
   const counter=new RevCounter(vehicle);
   const color=new T.Color();
   let lastSpeed=-1,lastSteer=NaN,lastBrake=-1,lastGas=-1;
-  return (f:LapFrame)=>{
+  return (f:LapFrame,opening=0)=>{
     const speed=Math.round(f.speedKph),angle=Math.round(f.steeringWheelDeg);
     const gas=Math.round(f.throttlePct),brake=Math.round(f.brakePct);
     if(display){
       const {gear,rpm,box}=counter.sample(f);
-      display.shift.set(gear,rpm/box.redline);
+      display.shift.set(gear,rpm/box.redline,opening);
     }
     if(speed===lastSpeed&&angle===lastSteer&&brake===lastBrake&&gas===lastGas)return;
     if(brake!==lastBrake||gas!==lastGas){

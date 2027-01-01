@@ -1,7 +1,7 @@
 import catalogData from '../data/optimized-setups.json';
 import previousSetups from '../data/previous-setups.json';
 import {setupFingerprint} from '../model/optimizationCatalog';
-import {applyVehicleConfiguration,defaultLineSetup,parameterRanges} from '../model';
+import {applyVehicleConfiguration,defaultLineSetup,parameterRanges,vehicleProfiles} from '../model';
 import type {CircuitStudySession,LineParameters,LineSetup,TrackDefinition,TravelDirection,VehicleConfiguration,VehicleProfile} from '../model';
 import {OPTIMIZATION_CATALOG_FORMAT,OPTIMIZATION_MODEL_VERSION,trackOptimizationFingerprint,vehicleOptimizationFingerprint,type OptimizationCatalog,type OptimizationCatalogRecord} from '../model/optimizationCatalog';
 
@@ -97,14 +97,25 @@ export function migrateUntouchedCandidates(session:CircuitStudySession,track:Tra
  * adoption remains limited to unedited defaults, preserving deliberate line edits.
  */
 export function switchStudyVehicle(session:CircuitStudySession,track:TrackDefinition,previousProfile:VehicleProfile,nextProfile:VehicleProfile,configuration?:VehicleConfiguration|null,source:OptimizationCatalog=catalog):CircuitStudySession {
-  const previousVehicle=configuredStudyVehicle(previousProfile,session.vehicleConfiguration),nextVehicle=configuredStudyVehicle(nextProfile,configuration);
+  // A prior vehicle switch can be waiting for its replay. React applies the
+  // queued state before the new selection, even if the old car is still on
+  // screen. Match any saved configuration to that intermediate profile.
+  const activeProfile=previousProfile.id===session.vehicleId?previousProfile:
+    vehicleProfiles.find(profile=>profile.id===session.vehicleId)??previousProfile;
+  const previousVehicle=configuredStudyVehicle(activeProfile,session.vehicleConfiguration),nextVehicle=configuredStudyVehicle(nextProfile,configuration);
   const setupsByDirection={...session.setupsByDirection};
   for(const direction of directions){
-    const pair=setupsByDirection[direction],oldRecord=optimizationRecordFor(track,previousVehicle,direction,source)??optimizationRecordFor(track,previousProfile,direction,source),nextRecord=optimizationRecordFor(track,nextVehicle,direction,source);
+    const pair=setupsByDirection[direction],nextRecord=optimizationRecordFor(track,nextVehicle,direction,source);
     const base=structuredClone(nextRecord?.setup??defaultLineSetup(direction));
     let candidate=pair.candidate;
-    if(nextRecord&&(lineSetupsMatch(pair.candidate,defaultLineSetup(direction))||(oldRecord&&lineSetupsMatch(pair.candidate,oldRecord.setup)))){
-      candidate=structuredClone(nextRecord.setup);
+    if(nextRecord){
+      // An unsearched custom car keeps its starting line, which can come
+      // from another stock profile. Only exact, verified defaults travel.
+      const previous=optimizationRecordFor(track,previousVehicle,direction,source);
+      const seeds=previous?[previous]:vehicleProfiles.map(profile=>optimizationRecordFor(track,profile,direction,source));
+      if(lineSetupsMatch(candidate,defaultLineSetup(direction))||seeds.some(seed=>seed&&lineSetupsMatch(candidate,seed.setup))){
+        candidate=structuredClone(nextRecord.setup);
+      }
     }
     setupsByDirection[direction]={...pair,base,candidate};
   }

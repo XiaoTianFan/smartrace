@@ -84,7 +84,7 @@ export const contentZh: Record<string, string> = {
   'Portago': '波尔塔戈弯',
   'Bugatti descent': '布加迪下坡段',
   'Bugatti': '布加迪弯',
-  'Monza': '蒙扎弯',
+  'Monza': '蒙扎',
   'María de Villota': '玛丽亚·德·比洛塔弯',
   'Turn {number}': '{number}号弯',
   'Niki Lauda': '尼基·劳达弯',

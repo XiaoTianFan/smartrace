@@ -15,7 +15,8 @@ export function roadContact(venue:Group){return receivers.get(venue)}
  * The map stays in metres. It follows grade, bank and reverse direction and
  * cannot intersect or float above a kerb as a translucent plane could.
  * All receiving materials share these uniforms. Only the car owns the map. */
-export function attachContact(scene:Group){
+export function attachContact(scene:Group,floodlit=false){
+  const occlusion=contactShader(floodlit);
   const atlas={value:null as Texture|null},worldToCar=new Matrix4();
   const unit=new Vector3(1,1,1),pivots=new Vector4(0,0,1,0);
   receivers.set(scene,(pose,car,roadWheelRad)=>{
@@ -31,7 +32,7 @@ export function attachContact(scene:Group){
   return (mat:MeshStandardMaterial)=>{
     mat.userData.underbody={atlas,worldToCar,pivots};
     const key=mat.customProgramCacheKey(),prior=mat.onBeforeCompile.bind(mat);
-    mat.customProgramCacheKey=()=>key+'-underbody';
+    mat.customProgramCacheKey=()=>key+(floodlit?'-lit-underbody':'-underbody');
     mat.onBeforeCompile=(program,renderer)=>{
       prior(program,renderer);
       program.uniforms.underbodyField=atlas;
@@ -51,7 +52,7 @@ export function attachContact(scene:Group){
 // The front atlas is rotated back into steering space about the nearest hub.
 // At 64 texels/m the original field is already prefiltered. Use explicit LOD
 // in the local branch so no derivatives depend on a neighbour crossing it.
-const occlusion=`
+const contactShader=(floodlit:boolean)=>`
   #include <aomap_fragment>
   if(contactPivots.x>0. && abs(contactPoint.x)<2. && abs(contactPoint.z)<4. && abs(contactPoint.y)<.45){
     vec2 ground = contactPoint.xz;
@@ -71,6 +72,10 @@ const occlusion=`
     // Keep the sun shadow independent of the sky visibility. Mask only
     // the narrow light leak at near-contact introduced by shadow-map bias.
     float seal = 1.-.87*smoothstep(.76,.96,cover);
+    ${floodlit?`
+      // A single shadow map covers one bank. The remaining light comes
+      // from all sides and loses solid angle under the tyres and floor.
+      seal *= 1.-.92*cover;`:''}
     reflectedLight.directDiffuse *= seal;
     reflectedLight.directSpecular *= seal;
   }

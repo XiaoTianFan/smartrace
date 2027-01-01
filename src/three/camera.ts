@@ -24,10 +24,13 @@ export function frameViewport(camera:PerspectiveCamera,width:number,height:numbe
   }
 }
 
+/** Metres in the chassis frame. The offline visibility check uses this same mount. */
+export const CHASE_MOUNT=Object.freeze([0,2.35,6.73] as const);
+
 /** Stateless, pose-relative optics. A seek and a playing lap use precisely the
  * same sight line, including banking and the small, optional load response. */
 export function driveCamera(camera: PerspectiveCamera) {
-  const chaseEye = new Vector3(0, 2.35, 6.73);
+  const chaseEye = new Vector3(...CHASE_MOUNT);
   const chaseLook = new Vector3(0, .44, -6.3);
   const target = new Vector3();
   const preview = new Vector3();

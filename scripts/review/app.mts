@@ -61,6 +61,14 @@ test('study link, seek, transport, edit, baseline comparison and camera survive 
     const lens=()=>find('lens-range').findByType('input');
     await toggleOptions();
     assert.equal(lens().props.value,42);
+    const graphics=()=>component!.root.findByProps({'aria-label':'Graphics'});
+    assert.equal(graphics().props.value,'auto');
+    await act(async()=>graphics().props.onChange({target:{value:'webgl'}}));
+    assert.equal(graphics().props.value,'webgl');
+    await flush();
+    assert.equal(viewport().props['data-render-status'],'ready');
+    assert.equal(signature(),entry);
+    assert.equal(reads.filter(url=>url.endsWith('.glb')).length,2);
     const pitch=()=>find('pitch-range').findByType('input');
     const halo=()=>component!.root.findByProps({'aria-label':'Halo'});
     await setInput(pitch(),-7);await flush();
@@ -104,35 +112,52 @@ test('study link, seek, transport, edit, baseline comparison and camera survive 
     if(audio)assert.equal(audio.context,undefined);
     await act(async()=>control('Play lap').props.onClick());
     if(audio){
-      for(let i=0;i<120;i++){
-        await act(async()=>{await new Promise(resolve=>setTimeout(resolve,15))});
-        if(audio.level()>.005)break;
-      }
-      console.log('Audio',audio.context?.state,find('sound-controls').props['data-sound'],audio.modules,audio.nodes,audio.level());
+      // The host holds animation callbacks until flush(). While the real
+      // audio thread is running, advance the driver as well. Freezing the
+      // controls would legitimately trigger the stale-input fade.
+      const waitForAudio=async(label:string,ready:()=>boolean)=>{
+        const until=performance.now()+5000;
+        let last=performance.now();
+        while(!ready()){
+          const now=performance.now();
+          assert.ok(now<until,`Timed out waiting for ${label} (state ${audio.context?.state})`);
+          if(now-last>=200){await flush();last=performance.now()}
+          await act(async()=>{await new Promise(resolve=>setTimeout(resolve,20))});
+        }
+      };
+      // Assert the same audio window that satisfied the wait. Diagnostics
+      // and React tree inspection can outlast the 171 ms analyser buffer.
+      let peak=0;
+      const audible=()=>{peak=audio.level();return peak>.005};
+      await waitForAudio('playback',audible);
+      console.log('Audio',audio.context?.state,find('sound-controls').props['data-sound'],audio.modules,audio.nodes,peak);
       assert.equal(audio.context?.state,'running');
       assert.equal(find('sound-controls').props['data-sound'],'active');
       assert.equal(audio.modules,1);assert.equal(audio.nodes,1);
       assert.equal(reads.filter(s=>s.endsWith('.srb')).length,1);
       assert.equal(reads.filter(s=>s.endsWith('.srf')).length,1);
-      assert.ok(audio.level()>.005);
+      assert.ok(peak>.005);
       await press('Sound mixer');
-      for(let i=0;i<20;i++){
-        await act(async()=>{await new Promise(resolve=>setTimeout(resolve,20))});
-        if(levels.length>=2&&levels.slice(-2).every(m=>m.style.transform&&m.style.transform!=='scaleX(0)'))break;
-      }
+      await waitForAudio('stereo output meters',()=>levels.length>=2&&
+        levels.slice(-2).every(m=>m.style.transform&&m.style.transform!=='scaleX(0)'));
       assert.ok(levels.length>=2);
       for(const channel of levels.slice(-2))assert.ok(Number(channel.style.transform?.slice(7,-1))>0);
       console.log('Output meter',...levels.slice(-2).map(m=>m.style.transform));
       await press('Sound mixer');
       assert.ok(levels.slice(-2).every(m=>!m.style.transform));
       await press('Mute replay');
-      await act(async()=>{await new Promise(resolve=>setTimeout(resolve,180))});
+      await waitForAudio('suspend after mute',()=>audio.context?.state==='suspended');
       assert.equal(audio.context?.state,'suspended');
+      assert.equal(find('sound-controls').props['data-sound'],'idle');
+      // Require a fresh analyser window, not samples buffered before mute.
+      const resumeAt=audio.context.currentTime+8192/audio.context.sampleRate;
       await press('Enable sound');
-      await act(async()=>{await new Promise(resolve=>setTimeout(resolve,100))});
+      await waitForAudio('fresh samples after unmute',()=>audio.context?.state==='running'&&
+        audio.context.currentTime>=resumeAt&&audible());
+      assert.equal(find('sound-controls').props['data-sound'],'active');
       assert.equal(audio.context?.state,'running');
       assert.equal(audio.modules,1);assert.equal(audio.nodes,1);
-      assert.ok(audio.level()>.005);
+      assert.ok(peak>.005);
     }
     await flush();
     const playing=signature();assert.notEqual(playing,sought);

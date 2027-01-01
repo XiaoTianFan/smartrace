@@ -50,7 +50,10 @@ function intervalInWindow(start: number, end: number, windowStart: number, windo
 export function TelemetryDock(props: Props) {
   const {t} = useI18n();
   const host = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null);
-  const [width, setWidth] = useState(1200);
+  const [width, setWidth] = useState(() => {
+    const w = typeof window === 'undefined' ? 0 : window.innerWidth;
+    return w > 0 && w <= 700 ? w : 1200;
+  });
   const [dragging, setDragging] = useState(false);
   const [driveWindow, setDriveWindow] = useState<TelemetryWindow>({ start: 0, end: 1 });
   const driveMode = props.mode === 'drive';

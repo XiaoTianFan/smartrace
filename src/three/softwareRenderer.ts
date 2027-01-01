@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {type GraphicsMode,softwareWebGL} from './graphicsMode';
 import {replayExposure} from './daylight';
 import {canPhotograph} from './photograph';
 import { SVGRenderer } from 'three/addons/renderers/SVGRenderer.js';
@@ -8,6 +9,7 @@ export interface DriveRenderer {
   kind: 'webgl' | 'canvas' | 'svg';
   ready?:Promise<boolean>;
   pending?:()=>boolean;
+  onNextFrame?:(callback:()=>void)=>void;
   photo?:THREE.WebGLRenderer;
   domElement: HTMLCanvasElement | SVGElement;
   setSize: (width: number, height: number) => void;
@@ -15,13 +17,45 @@ export interface DriveRenderer {
   dispose: () => void;
 }
 
-export function createDriveRenderer(vectorOnly=false,wake?:()=>void): DriveRenderer {
-  if(vectorOnly)return vectorRenderer();
+function canvasRenderer(wake?:()=>void):DriveRenderer|undefined {
+  const canvas=document.createElement('canvas');
+  try{if(!canvas.getContext('2d',{alpha:false}))return}catch{return}
+  let active=true,width=1,height=1;
+  let engine:Pick<DriveRenderer,'render'|'setSize'|'dispose'|'pending'|'onNextFrame'>|undefined;
+  const ready=import('./portableRenderer').then(m=>m.portableRenderer(canvas,wake)).then(renderer=>{
+    if(!active){renderer.dispose();return false}
+    engine=renderer;engine.setSize(width,height);
+    return true;
+  }).catch(()=>false);
+  return {
+    kind:'canvas',domElement:canvas,ready,
+    pending:()=>!!engine?.pending?.(),
+    onNextFrame:callback=>engine?.onNextFrame?.(callback),
+    setSize(w,h){width=w;height=h;engine?.setSize(w,h)},
+    render(...args){engine?.render(...args)},
+    dispose(){active=false;engine?.dispose();engine=undefined;canvas.width=canvas.height=1}
+  };
+}
+
+export function createDriveRenderer(mode:GraphicsMode='auto',wake?:()=>void,skipCanvas=false):DriveRenderer {
+  const portable=!skipCanvas&&typeof WebAssembly!=='undefined'&&typeof WebAssembly.instantiate==='function';
+  if(portable&&mode==='cpu'){
+    const manual=canvasRenderer(wake);
+    if(manual)return manual;
+  }
   try {
-    const canvas = document.createElement('canvas');
-    const attributes: WebGLContextAttributes = { antialias: true, alpha: false, powerPreference: 'high-performance' };
-    const context = canvas.getContext('webgl2', attributes);
-    if (!context) throw new Error('WebGL2 unavailable');
+    const canvas=document.createElement('canvas');
+    const attributes:WebGLContextAttributes={antialias:true,alpha:false,powerPreference:'high-performance'};
+    const context=canvas.getContext('webgl2',attributes);
+    if(!context)throw new Error('WebGL2 unavailable');
+    if(mode==='auto'&&portable&&typeof Worker==='function'&&softwareWebGL(context)){
+      const threaded=canvasRenderer(wake);
+      if(threaded){
+        // The probe owns no scene objects. Release its GPU slot immediately.
+        try {context.getExtension('WEBGL_lose_context')?.loseContext()} catch { /* Optional extension. */ }
+        return threaded;
+      }
+    }
     const renderer = new THREE.WebGLRenderer({ canvas, context, ...attributes });
     let last=0,over=0,under=0,ratio=1,limit=1;
     const setRatio=(value:number)=>{
@@ -55,26 +89,11 @@ export function createDriveRenderer(vectorOnly=false,wake?:()=>void): DriveRende
       dispose: () => { renderer.dispose(); renderer.forceContextLoss(); },
     };
   } catch {
-    // Do not download the software rasterizer on the WebGL path. A blocked
-    // WebAssembly fetch or a 2D context failure can still use SVG.
-    if(typeof WebAssembly!=='undefined'&&typeof WebAssembly.instantiate==='function'){
-      const canvas=document.createElement('canvas');
-      if(canvas.getContext('2d',{alpha:false})){
-        let active=true,width=1,height=1;
-        let engine:Pick<DriveRenderer,'render'|'setSize'|'dispose'|'pending'>|undefined;
-        const ready=import('./portableRenderer').then(m=>m.portableRenderer(canvas,wake)).then(renderer=>{
-          if(!active){renderer.dispose();return false}
-          engine=renderer;engine.setSize(width,height);
-          return true;
-        }).catch(()=>false);
-        return {
-          kind:'canvas',domElement:canvas,ready,
-          pending:()=>!!engine?.pending?.(),
-          setSize(w,h){width=w;height=h;engine?.setSize(w,h)},
-          render(...args){engine?.render(...args)},
-          dispose(){active=false;engine?.dispose();engine=undefined;canvas.width=canvas.height=1}
-        };
-      }
+    // Keep the 3D fallback even for an explicit WebGL request. If the
+    // portable engine already failed, end here instead of cycling modes.
+    if(portable&&mode!=='cpu'){
+      const fallback=canvasRenderer(wake);
+      if(fallback)return fallback;
     }
     return vectorRenderer();
   }
@@ -95,7 +114,7 @@ function vectorRenderer():DriveRenderer {
 
 const trackOrder: Record<string, number> = {
   ground: -5, 'ground-verges': -4, shoulders: -4, road: -3,
-  'edge-paint': -2, 'corner-curbs': -2, 'start-finish': -2,
+  'edge-paint': -2, 'corner-curbs': -2, 'start-finish': -2, 'activation-stripes': -2,
   'racing-line': -1,
   'racing-apex-outline': -.7, 'racing-apex-ring': -.6,
 };
@@ -176,9 +195,10 @@ export function prepareSoftwareTrack(group: THREE.Group): void {
     if (object instanceof THREE.InstancedMesh) {
       object.visible = false;
       const matrix = new THREE.Matrix4();
-      // Every second marker is sufficient at the fallback's shorter draw distance.
+      // Thin paired roadside posts, never the signs at specific stations.
+      const repeated = object.name === 'roadside-posts' || object.name === 'post-reflectors';
       for (let index = 0; index < object.count; index++) {
-        if (Math.floor(index / 2) % 2) continue;
+        if (repeated && Math.floor(index / 2) % 2) continue;
         object.getMatrixAt(index, matrix);
         const instance = new THREE.Mesh(object.geometry, object.material);
         instance.name = `${object.name}-software-${index}`;

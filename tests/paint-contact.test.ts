@@ -16,6 +16,19 @@ function compile(m:T.MeshStandardMaterial){
   return shader;
 }
 
+test('light from multiple floodlight banks respects the same underfloor coverage',()=>{
+  const day=new T.MeshStandardMaterial(),night=day.clone();
+  attachContact(new T.Group())(day);
+  attachContact(new T.Group(),true)(night);
+  const lit=compile(night),sun=compile(day);
+  assert.notEqual(day.customProgramCacheKey(),night.customProgramCacheKey());
+  assert.doesNotMatch(sun.fragmentShader,/seal \*=/);
+  assert.match(lit.fragmentShader,/seal \*= 1\.-\.92\*cover/);
+  assert.equal(lit.fragmentShader.match(/textureLod\(underbodyField/g)?.length,2);
+  assert.deepEqual(Object.keys(lit.uniforms),Object.keys(sun.uniforms));
+  day.dispose();night.dispose();
+});
+
 test('the road receiver shares one car frame through elevation, banking and steering',()=>{
   const group=new T.Group(),material=new T.MeshStandardMaterial(),kerb=material.clone();
   const contact=attachContact(group),set=roadContact(group)!;

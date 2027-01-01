@@ -11,6 +11,7 @@
     "check:optimized": "node --import tsx scripts/optimize-tracks.ts --check",
     "prebuild": "node --import tsx --test tests/vehicle-reference.test.ts && npm run check:optimized",
     "pace:evidence": "bash scripts/pace-evidence.sh",
+    "pace:calendar": "bash scripts/pace-calendar.sh",
     "pace:inputs": "node --import tsx scripts/pace-input.ts",
     "summarize:optimized": "node --import tsx scripts/summarize-optimization.ts",
     "bake:replays": "node --import tsx scripts/bake-replays.ts",

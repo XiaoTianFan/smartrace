@@ -87,7 +87,7 @@ export function roadPosition(lap:LapResult,year?:number){
         const x=n*u,i=Math.floor(x)%n,j=(i+1)%n;
         const depth=(k:number)=>{
           const offset=line[k].lineOffsetM;
-          return offset/((offset>=0?left[k]:right[k])-1);
+          return offset/((offset>=0?left[k]:right[k])-carWidth/2);
         };
         const fraction=depth(i)+(x-Math.floor(x))*(depth(j)-depth(i));
         const minimum=Math.abs(lane)===2?.6:.18;
@@ -120,10 +120,21 @@ export function studyWindow(lap:LapResult,length:number,count:number,id?:string)
 }
 
 export function initialCursor(lap:LapResult,length:number,count:number,progress:number,section?:string){
-  const point=Math.round(count*progress)%count;
+  const point=Math.round(count*progress);
   if(!section)return point;
   const {start,span,centre}=studyWindow(lap,length,count,section);
   if(span===count)return point;
   const next=point+Math.round((centre-point)/count)*count;
   return next>=start&&next<=start+span?next:centre;
+}
+
+/** Samples wrap at the timing line. The distance label and replay clock
+ * should distinguish starting there from reaching it inside the window. */
+export function chartStation(cursor:number,start:number,count:number){
+  const bin=(cursor%count+count)%count;
+  return bin===0&&cursor>start?count:bin;
+}
+
+export function chartSeek(cursor:number,start:number,count:number){
+  return Math.min(.999999,chartStation(cursor,start,count)/count);
 }

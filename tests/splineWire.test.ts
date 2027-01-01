@@ -5,13 +5,32 @@ import {brotliCompressSync,constants} from 'node:zlib';
 import {packGuide} from '../src/model/racingSpline';
 import {compressKnots,expandKnots,lazyCatalog,catalogByTrack} from '../src/lib/splineWire';
 import {sessionFromHash,sessionToHash,validateSession} from '../src/lib/persistence';
-import {trackDirectory} from '../src/lib/trackWire';
+import {trackDirectory,layoutSummary,prepareRoad} from '../src/lib/trackWire';
+import {searchTracks} from '../src/lib/trackSearch';
+import {readReplayLink,readReplayTarget,replayAddress} from '../src/lib/replayLink';
 import {trackOptimizationFingerprint} from '../src/model/optimizationCatalog';
 import {packCatalog,packSetups} from '../scripts/pack-catalog';
 import {tracks} from '../src/data';
 import {vehicleProfiles} from '../src/model/vehicles';
+import {configurationFromVehicle} from '../src/model/vehicleConfiguration';
 import {freshOptimizedStudy} from '../src/lib/optimizedDefaults';
 import type {OptimizationCatalog} from '../src/model/optimizationCatalog';
+
+test('opening a failed track switch in another tab keeps a configured car and rebuilds both baselines',()=>{
+  const car=vehicleProfiles.find(v=>v.id==='touringRWD')!;
+  const track=tracks.find(t=>t.id==='baku-gp')!;
+  const config=configurationFromVehicle(car,'试车 #3 / 100%');
+  config.parameters.massKg+=10;
+  const target={trackId:track.id,vehicleId:car.id,vehicleConfiguration:config,activeDirection:'forward' as const};
+  const link=new URL(replayAddress('https://example.com/?turn=T9#study=x',target,'map'));
+  assert.ok(link.hash.startsWith('#vehicle='));
+  assert.ok(!link.search.includes('massKg'));
+  assert.deepEqual(readReplayLink(tracks,link)?.session,freshOptimizedStudy(track,car,config));
+  assert.equal(readReplayTarget(tracks,{search:link.search,hash:'#vehicle=%22%'}),undefined);
+  assert.equal(readReplayTarget(tracks,{search:link.search,hash:'#vehicle='+'x'.repeat(8192)}),undefined);
+  link.searchParams.set('car','aeroFormula');
+  assert.equal(readReplayTarget(tracks,link),undefined);
+});
 
 test('spline compression is exact across block boundaries and large alternating controls',()=>{
   let seed=202630;
@@ -57,6 +76,11 @@ test('self-contained browser links deduplicate guides without changing either di
   const v1='#study='+Buffer.from(JSON.stringify(expected)).toString('base64url');
   const hash=sessionToHash(session);
   assert.equal(JSON.stringify(session),raw);
+  const copied=new URL(replayAddress('https://example.com/?track=suzuka-gp&view=driver&panel=pace&turn=T9&at=2450#old',session,'map',hash));
+  assert.deepEqual(Object.fromEntries(copied.searchParams),{track:track.id,car:car.id,dir:'forward',view:'map'});
+  assert.deepEqual(sessionFromHash(copied.hash,tracks,vehicleProfiles),expected);
+  copied.hash='';
+  assert.equal(readReplayTarget(tracks,copied)?.track.id,track.id);
   assert.equal(hash.split('.').length,4);
   assert.ok(hash.length<.56*v1.length);
   assert.deepEqual(sessionFromHash(hash,tracks,vehicleProfiles),expected);
@@ -142,7 +166,7 @@ test('a download publishes its matching coordinates and six setups together even
   const original=JSON.parse(readFileSync('src/data/optimized-setups.json','utf8')) as OptimizationCatalog;
   const {records,...header}=JSON.parse(packSetups(original)) as OptimizationCatalog;
   const [a,b]=tracks.filter(t=>t.id.startsWith('yas-marina-gp'));
-  const summaries=[a,b].map(({centerline,elevationProfile,...meta})=>meta);
+  const summaries=[a,b].map(layoutSummary);
   const directory=trackDirectory(summaries);
   const [good,wrong]=packCatalog([a,b]);
   const setups=records.filter(r=>r.trackId===a.id);
@@ -160,4 +184,41 @@ test('a download publishes its matching coordinates and six setups together even
   assert.equal(trackOptimizationFingerprint(directory[0]),trackOptimizationFingerprint(a));
   assert.deepEqual(routed.records,original.records.filter(r=>r.trackId===a.id));
   assert.throws(()=>directory[1].centerline,/Load the road/);
+});
+
+test('the compact picker retains search, links and corner identity until a validated layout is installed',()=>{
+  const packed=packCatalog(tracks);
+  const cards=trackDirectory(packed.map(layoutSummary));
+  const link=readReplayTarget(cards,{search:'?track=suzuka-gp&car=aeroFormula&turn=T9',hash:''})!;
+  const item=searchTracks(cards,'Japanese Grand Prix')[0];
+  assert.equal(item,link.track);
+  assert.equal(item.corners.find(c=>c.id==='T9')?.apexU,undefined);
+  assert.ok(cards.every(t=>!Reflect.has(t,'sources')&&!Reflect.has(t,'modelNotes')));
+  const course=packed.find(t=>t.id===item.id)!;
+  const bad={...course,corners:course.corners.slice(1)};
+  assert.throws(()=>prepareRoad(cards,item.id,bad),/match the directory/);
+  assert.throws(()=>item.centerline,/Load the road/);
+  for(const [i,road] of packed.entries()){
+    assert.ok(!Array.isArray(road.centerline),road.id+' unexpectedly needs a full coordinate table');
+    const install=prepareRoad(cards,road.id,road);
+    assert.throws(()=>cards[i].centerline,/Load the road/);
+    install();
+    assert.deepEqual(cards[i],tracks[i],road.id);
+    assert.equal(trackOptimizationFingerprint(cards[i]),trackOptimizationFingerprint(tracks[i]));
+  }
+  assert.equal(searchTracks(cards,'日本 大奖赛')[0],item);
+  assert.ok(item.corners.find(c=>c.id==='T9')!.apexU>0);
+  assert.equal(link.track.sources,course.sources);
+});
+
+test('case-insensitive links resolve the original lettered bends and straight IDs',()=>{
+  for(const id of ['hungaroring-gp','madrid-gp']){
+    const track=tracks.find(row=>row.id===id)!;
+    const extra=track.corners.filter(c=>/a$/i.test(c.id));
+    assert.equal(extra.length,2);
+    for(const c of extra)for(const arg of ['turn','after']){
+      const query={hash:'',search:'?track='+id+'&panel=pace&'+arg+'='+c.id.toUpperCase()};
+      assert.equal(readReplayLink(tracks,query)?.paceSection,(arg==='after'?'after-':'')+c.id);
+    }
+  }
 });

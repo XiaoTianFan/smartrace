@@ -3,6 +3,18 @@
 # pinned Python environment active. No network unless PACE_FETCH=1.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# The 17-layout evidence programs replace entire app tables. Mixing them
+# with the newer calendar sources would drop data from the added venues.
+if [[ -f src/data/tracks-season26.json ]]; then
+  cat >&2 <<'USAGE'
+For the current release, use npm run pace:calendar and docs/pace/season26/README.md.
+To reproduce the original 17-layout study with its own tables, run
+  git worktree add --detach ../smartrace-physics2 9bfcbd23f0546f6d5036b6e2219a2f0c0d91abac
+  cd ../smartrace-physics2
+and follow docs/pace/README.md there. This checkout has not been modified.
+USAGE
+  exit 2
+fi
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 export PYTHON="${PYTHON:-python}"
 fetch=()

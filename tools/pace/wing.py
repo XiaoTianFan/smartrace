@@ -25,6 +25,17 @@ def spans(on):
     return list(zip(start, end))
 
 
+# Zone 1 moved upstream in 2025 on two layouts. The old line stations are
+# the registered 2025 bars plus the published 75 m change. Keep each
+# driver's delay from the sign and the actual closure at the braking zone.
+# The original switch events are preserved in wing.csv. See the pairs of
+# FIA plans in docs/reference/markers.md.
+MOVED_STARTS = {
+    ('miami-gp', '2024'): (2339, 30 - 105),     # after turn 9
+    ('shanghai-gp', '2024'): (4047, 375 - 450), # after turn 13
+}
+
+
 def measured(rows, n):
     """Lap-majority DRS signal, with the seam fragments rejoined before counting."""
     grid = np.arange(n)
@@ -33,6 +44,9 @@ def measured(rows, n):
     for r in rows:
         laps.add((r["session"], r["rank"]))
         a, b = float(r["start"]), float(r["end"])
+        moved = MOVED_STARTS.get((r["layout"], r.get("year")))
+        if moved and abs(a - moved[0]) < 180:
+            a += moved[1]
         totals += ((grid - a) % n) < ((b - a) % n)
     return [(a, b) for a, b in spans(totals > len(laps) / 2) if (b - a) % n >= 200]
 
@@ -80,9 +94,23 @@ def published(source):
 
 def schedules(work):
     rows = defaultdict(list)
-    with (work / "wing.csv").open() as f:
+    original=work/'wing.csv'
+    if not original.exists():
+        original=Path(__file__).resolve().parents[2]/'docs/pace/season26/previous-wing.csv'
+    with original.open() as f:
         for r in csv.DictReader(f):
             rows[r["layout"]].append(r)
+    source=Path(__file__).resolve().parents[2]
+    pack=source/'data-sources'/'season26'
+    layouts=json.loads((pack/'calendar.json').read_bytes())['layouts']
+    gates=defaultdict(dict)
+    with (pack/'activation-signs.csv').open() as f:
+        for r in csv.DictReader(f):
+            gates[r['layout']][int(r['order'])]=float(r['projectedM'])
+    with (source/'docs/pace/season26/wing.csv').open() as f:
+        for r in csv.DictReader(f):
+            if int(r['year']) in (2024,2025) and r['layout'] in layouts:
+                rows[r['layout']].append(r)
     windows = {}
     for path in sorted((work / "roads").glob("*-road.json")):
         source = json.loads(path.read_bytes())
@@ -92,6 +120,18 @@ def schedules(work):
         measured_laps = rows[key] if direction == "forward" else []
         if measured_laps:
             segments = measured(measured_laps, len(a))
+            if key in layouts:
+                # The binary feed records no intermediate flap angles.
+                # Align its leading edge with the midpoint of the 15 m
+                # simulated ramp. Finish closing by the measured end to
+                # keep full downforce available under braking.
+                segments = [((s - 7.5) % len(a), e) for s, e in segments]
+        elif key in layouts and direction == 'forward':
+            # Madrid opened after the end of DRS. Keep the observed road
+            # openings as a proxy for the DRS-era simulation.
+            if key!='madrid-gp':
+                raise ValueError('Missing dry qualifying reference: '+key)
+            segments=json.loads((pack/(key+'.json')).read_bytes())['zones']
         elif key in PUBLISHED and direction == "forward":
             segments = published(source)
         else:
@@ -100,6 +140,17 @@ def schedules(work):
         zones = sorted(
             [[int(round(s / 5) * 5) % len(a), int(round(e / 5) * 5) % len(a)] for s, e in segments]
         )
+        if key in layouts and direction == 'forward':
+            # Observed switch times have sampling error. Keep individual
+            # readings intact but the simulated wing cannot start moving
+            # before the measured line, even after rounding to 5 m.
+            if len(gates[key])!=len(zones):
+                raise ValueError('Check activation count for '+key)
+            for i,zone in enumerate(zones,1):
+                first=round(gates[key][i])
+                if abs(zone[0]-first)>80:
+                    raise ValueError('Check activation registration for '+key)
+                zone[0]=max(zone[0],((first+4)//5)*5)
         windows.setdefault(key, {})[direction] = zones
     return windows
 

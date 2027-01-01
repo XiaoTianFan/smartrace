@@ -1,0 +1,42 @@
+.road-section-body{--road-muted:#a6b4b3;font-variant-numeric:tabular-nums}
+.road-jump,.road-distance,.road-surface-stats,.road-angles{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.road-jump{margin:6px 0 2px}
+.road-jump select{
+  min-width:0;text-overflow:ellipsis;height:40px;padding-right:28px;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(-45deg,transparent 50%,currentColor 50%);
+  background-position:calc(100% - 14px) center,calc(100% - 9px) center;
+  background-size:5px 5px;background-repeat:no-repeat;
+}
+.road-jump button{border:1px solid var(--line);white-space:nowrap;padding:0 12px;height:40px;font:500 15px var(--condensed);text-transform:uppercase}
+.road-jump button:hover{border-color:var(--candidate)}
+.road-distance{font-size:12px;line-height:44px;white-space:nowrap}
+.road-distance output{min-width:6ch;color:var(--candidate)}
+.road-distance input[type=range]{min-width:0;flex:1;height:42px}
+.road-distance span{min-width:8ch;text-align:right}
+.road-surface-stats{font-size:11px;color:#d2d9d6;background:var(--canvas);border-top:1px solid var(--line);padding:8px 10px 0}
+.road-surface-stats span:last-child{text-align:right}
+.road-image{display:block;width:100%;background:var(--canvas)}
+.road-solid{fill:#2c3439}
+.road-horizontal{stroke:#7e929b;stroke-width:1;stroke-dasharray:5 5;stroke-opacity:.8}
+.road-surface{fill:none;stroke:var(--text);stroke-width:2}
+.road-marker,.road-pointer{fill:var(--candidate)}
+.road-tyre{fill:var(--canvas);stroke:var(--candidate);stroke-width:3}
+.road-glass{fill:var(--canvas)}
+.road-tail{fill:#e06034}
+.road-angles{margin:0;padding:10px;background:var(--surface);gap:4px}
+.road-angles dt{font-size:11px;color:var(--road-muted)}
+.road-angles dd{font:500 18px/1.4 var(--condensed);margin:0}
+.road-angles>div:nth-child(2){text-align:center}
+.road-angles>div:nth-child(2) dd{color:var(--candidate)}
+.road-angles>div:last-child{text-align:right}
+.road-section-body p{font-size:11px;line-height:1.6;color:#b3bdb8}
+.road-section-body .drawer-action-row{margin:12px 0}
+:lang(zh-CN) .road-jump button{font-size:13px}
+:lang(zh-CN) .road-angles dd{font-size:15px}
+:lang(zh-CN) .road-section-body p{font-size:12px}
+@media(max-width:420px){
+  .road-surface-stats,.road-angles{padding-left:6px;padding-right:6px}
+  .road-jump{gap:6px}
+  .road-jump button{padding:0 8px;font-size:14px}
+  .road-angles dd{font-size:16px}
+}

@@ -1,9 +1,10 @@
-import type { DistanceBoardDefinition, GeometrySample, OrientedTrackGeometry, TrackDefinition } from '../model';
+import type { GeometrySample, OrientedTrackGeometry, TrackDefinition } from '../model';
+import { forwardMarkers, type MarkerDefinition, type Panel } from './venueMarkers';
 
 const wrap = (value: number, length = 1) => ((value % length) + length) % length;
 
 /** A board's road station is independent of the selected racing-line setup. */
-export interface DistanceBoard {
+export interface DistanceBoard extends Panel {
   id: string;
   cornerId: string;
   distanceM: number;
@@ -25,6 +26,8 @@ export function geometryAtProgress(samples: readonly GeometrySample[], progress:
   const tx = mix('tangentX'), ty = mix('tangentY'), magnitude = Math.hypot(tx, ty) || 1;
   return { ...a, progress: wrap(progress), x: mix('x'), y: mix('y'), elevationM: mix('elevationM'),
     tangentX: tx / magnitude, tangentY: ty / magnitude, normalX: -ty / magnitude, normalY: tx / magnitude,
+    crossfallRate1pm: a.crossfallRate1pm || b.crossfallRate1pm
+      ? (a.crossfallRate1pm ?? 0) * (1 - fraction) + (b.crossfallRate1pm ?? 0) * fraction : undefined,
     bankRad: mix('bankRad'), widthLeftM: mix('widthLeftM'), widthRightM: mix('widthRightM') };
 }
 
@@ -32,7 +35,11 @@ export function geometryAtProgress(samples: readonly GeometrySample[], progress:
  * A short linked corner gets no overlapping approach sequence. Authored [] disables generation. */
 export function buildDistanceBoards(track: TrackDefinition, geometry: OrientedTrackGeometry): DistanceBoard[] {
   const { corners, direction } = geometry, length = track.lengthM;
-  const definitions: DistanceBoardDefinition[] = track.distanceBoards ?? corners.flatMap((corner, index) => {
+  const definitions: MarkerDefinition[] = track.distanceBoards ?? corners.flatMap((corner, index): MarkerDefinition[] => {
+    if (direction === 'forward') {
+      const sequence = forwardMarkers(track.id, length, corner.physicalId);
+      if (sequence) return sequence;
+    }
     if (corner.kind === 'kink') return [];
     const previous = corners[(index + corners.length - 1) % corners.length];
     const approachM = wrap(corner.startM - previous.endM, length);
@@ -53,7 +60,7 @@ export function buildDistanceBoards(track: TrackDefinition, geometry: OrientedTr
     const side = definition.side ?? (corner.handedness === 'left' ? 'right' : 'left');
     const sign = side === 'left' ? 1 : -1;
     const offsetM = sign * ((sign === 1 ? road.widthLeftM : road.widthRightM) + 3.5);
-    return [{ id: definition.id, cornerId: definition.cornerId, distanceM: definition.distanceM, progress, side, offsetM, road,
+    return [{ id: definition.id, placement: definition.placement, upright: definition.upright, tone: definition.tone, cornerId: definition.cornerId, distanceM: definition.distanceM, progress, side, offsetM, road,
       x: road.x + road.normalX * offsetM, y: road.y + road.normalY * offsetM,
       elevationM: road.elevationM - offsetM * Math.tan(road.bankRad),
       provenance: definition.quality === 'surveyed' ? 'sourced' as const : 'modeled' as const, sourceIds: definition.sourceIds ?? [] }];

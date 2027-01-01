@@ -61,6 +61,7 @@ test('accents, punctuation and layout variants remain searchable',()=>{
 
 test('Chinese venue names, countries and dated variants are searchable in either language',()=>{
   const cases:Record<string,string>={
+    '2026年F1中国大奖赛':'shanghai-gp','中國F1大獎賽':'shanghai-gp','上海GP':'shanghai-gp',
     '波尔蒂芒':'portimao-gp','美洲赛道':'cota-gp','布兰兹哈奇':'brands-hatch-gp','霍根海姆':'hockenheim-gp',
     '印第安纳波利斯 F1 2000':'indy-f1-2000','伊斯坦布尔':'istanbul-gp','哈拉马':'jarama-gp',
     '蒙特朗布朗':'mont-tremblant-gp','红牛环':'red-bull-ring-gp','雪邦':'sepang-gp','斯帕':'spa-francorchamps-gp',

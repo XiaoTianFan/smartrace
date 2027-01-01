@@ -85,6 +85,7 @@ export function trackOptimizationFingerprint(track:TrackDefinition):string {
   const cached=trackCache.get(track);if(cached)return cached;
   const elevationProfile=track.elevationProfile;
   const result=fingerprint({id:track.id,lengthM:track.lengthM,canonicalDirection:track.canonicalDirection,
+    ...(track.conditions?{conditions:track.conditions}:{}),
     wings:[straightWindows(track.id,'forward'),straightWindows(track.id,'reverse')],
     centerline:track.centerline,corners:track.corners.map(({id,startU,apexU,endU,handedness,linkedGroup})=>({id,startU,apexU,endU,handedness,linkedGroup})),elevationProfile});
   trackCache.set(track,result);return result;

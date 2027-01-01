@@ -1,316 +1,425 @@
-SmartRace 2.0 release verification
-Node 24.22.3, Linux x64
+SmartRace Grand Prix release verification
+Node 24.22.3 on Linux x64
 
-node --import tsx --test --test-concurrency=3 tests/*.test.ts
-✔ 3D apex rings share calculated map stations and follow the banked/elevated road pose in both directions (9383.95845ms)
-✔ rebuilding after a line edit moves the 3D circle to the new calculated apex (1860.320715ms)
-✔ software apex paint stays over the line and under the car, and shared ring resources dispose once (2194.034422ms)
-✔ local radius changes are opt-in and cannot silently replace a different or stale search (27.119272ms)
-✔ every extra time trial loads only on the correct circuit and stays quicker at both runtime resolutions (76606.306666ms)
-✔ stereo levels follow the post-fader peak and unmount without disturbing the session (82.954939ms)
-✔ only a gesture creates audio, muted playback is cold and switching views reuses the graph (15.453796ms)
-✔ a resume denied by the browser is recoverable. A mixer error never stops lap playback (37.1022ms)
-✔ closing or pausing during a slow bank download cannot start a stale voice (26.656907ms)
-✔ a second Play recovers when the preceding asynchronous suspend completes late (10.524707ms)
-✔ unsupported audio and failed bank requests leave the scene usable and allow a clean retry (8.957351ms)
-✔ gear and angular velocity depend on the current speed and final drive, including direct seeks (31.101302ms)
-✔ load, scrub, brake, revs, crowds, wall reflections and replay discontinuities follow the lap (699.198081ms)
-✔ stereo baseline separates from the study, pans and shifts pitch with relative velocity (10.122413ms)
-✔ all venues carry matching sections, real tyre footprints distinguish paint, rib, gravel, and opposite travel (73.185023ms)
-✔ the yard of bricks reaches each axle on the audio clock between updates, forward and reverse (207.155925ms)
-✔ sample rates, stereo headroom, invalid banks, fixed memory and stalled render protection (717.894084ms)
-✔ long rendering frames keep the engine audible, while a stalled replay still fades out (456.466312ms)
-✔ isolated throttle, pads, lateral scrub, wind, stands, road teeth and the rival have independent outputs (612.361066ms)
-✔ compressed tyre shells keep axle width, rolling radius and continuous tread UVs (8518.803657ms)
-✔ only the cockpit consumes a live mirror feed and the Formula driver sees both mirrors (3003.6229ms)
-✔ the fitted suit clears the wheel, gloves and sleeves through a full steering cycle (16203.768851ms)
-✔ the glass pass shares the original window mesh and stays out of exterior views (2257.299103ms)
-✔ the mapped opening of each pane matches its measured width after mesh welding (11774.316134ms)
-✔ signs retain the braking station, face upstream and leave space at both edges (4849.032838ms)
-✔ terrain roots follow the triangulation on both slopes of a ridge (27.163926ms)
-✔ woodland patches share orientation data, leaves and a depth shader (46.076043ms)
-✔ the Spa replay plants each individual fir on its circuit terrain (1227.781494ms)
-✔ the imported catalog covers all 13 venues and keeps 14 exact GP layouts distinct from the original studies (20.830868ms)
-✔ numbered corner anchors are unique, in lap order, inside valid circular intervals and attributable (14.695753ms)
-✔ closed geographic traces retain their direction, nominal length and uniform physical station spacing (364.973418ms)
-✔ geographic imports have finite invertible registrations with resolvable layout sources (340.445692ms)
-✔ estimated height profiles are registered to the exact layout and retain their datum, excursion and source evidence (152.033824ms)
-✔ current Yas Marina discloses its reconstructed heights and preserves the separate GRID-era route (117.780107ms)
-✔ historical Indianapolis F1 distinguishes the banked oval from unknown centreline heights (0.761776ms)
-✔ same-lap timing tables separate classes, years, pro entries and missing sensor values (43.362179ms)
-✔ Cup sessions at Spa use the same finish for splits and seeking without inventing a speed sensor (7834.0301ms)
-✔ Spa keeps 24H Superpole separate from the three 12H sessions and their finish speeds (2637.730041ms)
-✔ Sepang uses TSL distances and keeps the speed trap distinct from a sector or a lap peak (2963.013518ms)
-✔ Brands Hatch keeps GTWC Q1 and British GT Q2 separate even in the same season (2226.397074ms)
-✔ Indianapolis qualifying formats are selectable without synthesizing controls (4472.659134ms)
-✔ British GT uses four distinct timing gates, including the National finish line (3338.585215ms)
-✔ Yas GT3 year and class affect the measured field and leave the candidate unchanged (2392.033226ms)
-✔ old Yas separates earlier GT3 entries and leaves unknown Gulf loop locations off the map (4607.829182ms)
-✔ the same 112 classified laps underpin each mapped comparison and missing point speeds stay missing (38.335617ms)
-✔ Yas offers same-lap speed samples separately from FIA session maxima (3201.42923ms)
-✔ Hockenheim has timed sector comparisons and a pedal trace without an invented angle (2628.23111ms)
-✔ alternative timing locations repartition a lap and seek without replacing the qualifying field (11971.32452ms)
-✔ packed local lines preserve all other controls, even across the lap seam (675.768435ms)
-✔ every optional arc corresponds to one present stock line and a distinct, valid corner (2008.927632ms)
-✔ the radius trial lets Formula carry more speed through Yas T1 without changing the vehicle (22595.262051ms)
-✔ both distance charts allow a reversible arc trial and never enable it during a solve (16137.617268ms)
-✔ the post-2016 Sepang surface separates track limits from runoff (2142.397752ms)
-✔ the bank, height, forces and steering follow the local path in either direction (40765.769031ms)
-✔ all circuits have a keyed lighting study and switching layouts keeps only one sky (74.442636ms)
-✔ the sky, distant relief, opaque track and instanced foliage share the sunlight direction (17.873372ms)
-✔ 3D pose shares exact telemetry position and maps local forward/up with a proper rotation (36.638452ms)
-✔ driver orientation is continuous across sample boundaries and the closed lap seam (11.617421ms)
-✔ reversed 3D driving stays at the same physical point and faces the opposite direction (6.725569ms)
-✔ road cross-slope matches the engine banking convention in either direction (39.96548ms)
-✔ road and racing-line meshes close the lap and contain finite, bounded geometry (3249.765289ms)
-✔ 3D racing-line phase colors obey the same brake/throttle/coast thresholds as the map (4.863765ms)
-✔ all driver setups are bounded stock-car edits with independent half-metre replays (120414.574024ms)
-✔ coast, slower throttle and brake release affect pace on the same line, and small apex edits retain the dense margin (16221.923865ms)
-✔ a named onboard opens at Turn 6 and allows a reversible candidate change only on the approved car (19740.225683ms)
-✔ the straight after Turn 5 can be inspected, adjusted and restored independently (15934.702611ms)
-✔ guide comparisons choose by calendar order and never fit a later lap on itself (5.810539ms)
-✔ an inferred steering gradient is symmetric, bank-sensitive and optional in older vehicle configurations (131.399414ms)
-✔ an early lift extends across the seam, stops at prior braking and ignores short touches (8.18026ms)
-✔ pedal rate envelopes tighten the next force solution independently and wrap without a discontinuity (30.871998ms)
-✔ visible wheel samples stay attached to the matching clip and never bridge missing data (65.528889ms)
-✔ individual lap channels, stop times and lane observations follow the same driver and era (18.355863ms)
-✔ periodic spline has matching first and second derivatives across every knot and the lap seam (3.413888ms)
-✔ fine trajectory preserves continuous map heading, curved distance and exact time/progress round trips through S bends (3483.833295ms)
-✔ registered elevation affects 3D geometry, grade forces, length and lap timing in both directions (9174.858927ms)
-✔ elevation interpolation is periodic and does not invent heights outside neighboring observations (2.058887ms)
-✔ elevation imports reject mismatched layouts, unverified templates, missing sources and broken finish seams (30.19293ms)
-✔ imported height profiles persist independently by layout and ignore an invalid saved neighbor (111.891973ms)
-✔ unavailable browser storage fails softly and reports an unsaved profile (5.079143ms)
-✔ two saved elevation imports wait for their own road before applying any heights (889.990683ms)
-✔ friction telemetry shows the limiting driven axle without treating aggregate spare grip as spare driven grip (221.946181ms)
-✔ normalized demand preserves steering and braking signs with the exact axle allocation (45.891584ms)
-✔ constant speed uphill still requires longitudinal tyre force and bank support changes lateral tyre demand (13.450648ms)
-✔ stored friction snapshots match grip diagnostics and remain segment-consistent in time and progress playback (22797.429136ms)
-✔ new aggregate profiles supply a total circle while old archived frames remain explicitly unavailable (7.425631ms)
-✔ normal bends keep a fixed grip and long locks transfer through either lap seam (12.495166ms)
-✔ hands regrip the wheel continuously while the driver sees the complete steering angle (9728.993324ms)
-✔ opposing thumbs and fingers stay on separate sides of a plane during the transfer (12196.736693ms)
-✔ language preference uses an explicit saved choice before browser language and handles missing values (12.928769ms)
-✔ Chinese circuit and elevation display coverage includes every installed layout (111.287742ms)
-✔ Chinese provenance coverage includes all source titles, notes and support categories (3.171478ms)
-✔ Chinese driver guides and stock vehicle definitions have complete display translations (6.462208ms)
-✔ translation templates retain variable names, exact numeric values, and user-authored fallback strings (208.390662ms)
-✔ pedals and transport expose synchronized, labelled controls (66.450117ms)
-✔ detailed cars retain driver visibility, steering motion and batched geometry (10644.960518ms)
-✔ editing a racing line retains the environment and matches a fresh rebuild (34499.813646ms)
-✔ all venue and direction pairs construct finite instanced surroundings (143646.062185ms)
-✔ a baseline ghost shares geometry, fades at overlap and follows its own sample (1094.115191ms)
-✔ touringRWD instrument mounts and clear driver sightlines (8301.503268ms)
-✔ momentumFWD instrument mounts and clear driver sightlines (4714.952199ms)
-✔ aeroFormula instrument mounts and clear driver sightlines (7399.51262ms)
-✔ sensor crops and lens length preserve the inspection framing in either orientation (50.008297ms)
-✔ the focus plane stays registered to within half a pixel and every aperture is centred (149.374104ms)
-✔ cockpit fabrics reuse the filtered colour sample for roughness (143.438372ms)
-✔ baked sunlight matches the dimensions and light direction on every installed layout (42.134331ms)
-✔ the LCD keeps a single texture across seeks, full lock, brake and throttle updates (93.735428ms)
-✔ reversal preserves physical geometry and swaps widths, bank, handedness and corner order (233.029908ms)
-✔ closed-lap speeds, pedals and combined tire force are feasible including the finish seam (3224.219166ms)
-✔ time playback and distance playback agree with the integrated trajectory (118.401539ms)
-✔ local apex edits change measured geometry and timing while distant geometry remains stable (195.399816ms)
-✔ lower usable braking or propulsion changes force-limited timing without arbitrary penalties (1364.898341ms)
-✔ mirror-symmetric, flat, constant-width circle has equal forward and reverse model time (147.844843ms)
-✔ steering estimate has a physical sign and ratio, with explicit legacy defaults (16.694617ms)
-✔ steering ratio changes playback steering channels without changing the speed solution (390.722819ms)
-✔ conventional distance boards measure upstream from turn-in in both directions without crowding linked corners (403.017942ms)
-✔ authored board stations override generation, retain source quality and follow canonical coordinates (437.567244ms)
-✔ distance-board numerals are real geometry facing approaching traffic and standing outside the road (8846.867156ms)
-✔ local minimap stays local, includes the car and rolls through the lap seam with upcoming turns (1343.779917ms)
-✔ minimap scale stays bounded and passes corner exits without a fit-window discontinuity (1118.37593ms)
-✔ bad mount records cannot yield a non-finite projection (7.265733ms)
-✔ touringRWD keeps its onboard sight lines and follows the sprung body (2683.204589ms)
-✔ momentumFWD keeps its onboard sight lines and follows the sprung body (1308.551605ms)
-✔ aeroFormula keeps its onboard sight lines and follows the sprung body (3150.219429ms)
-✔ software mounts also differ from the seat camera (84.933999ms)
-✔ pitch is a local lens rotation on three travelling cameras and a target-preserving elevation in Orbit (414.190222ms)
-✔ every registered track, default car and direction has a current independently validated search record (1796.350854ms)
-✔ all published optimized lap times reproduce with the actual app solver and retain force/clearance feasibility (76584.014887ms)
-✔ optimization fingerprints invalidate changed road geometry, altitude, and vehicle physical parameters (124.179028ms)
-✔ optimized seeds require matching model, verified physical track, and vehicle inputs (499.023909ms)
-✔ fresh studies use independent copies of the searched result for candidate and baseline (23.562598ms)
-✔ legacy candidate migration remains independent of baseline normalization (3.977832ms)
-✔ car and configuration switches update searched baselines while preserving manual candidates (9.883199ms)
-✔ corner reset restores searched offsets while retaining global and other corner edits (0.374375ms)
-✔ optimized study exports retain all searched settings and comparison semantics (6.108443ms)
-✔ restoring old local, shared and imported studies normalizes both baselines without altering candidate edits (13.422598ms)
-✔ reset baseline restores the active direction optimum independently of candidate and other direction (0.5429ms)
-✔ unsearched custom physics never inherits a validated stock baseline by identity alone (62.736395ms)
-✔ all 102 installed track, stock car and direction combinations use their exact searched baseline (472.281532ms)
-✔ a stock draft keeps its exact line across a JSON round trip, while a steering change drops eligibility (10.732361ms)
-✔ bounded full-lap search is deterministic, preserves physical inputs, and retains gains on the denser grid (5863.140529ms)
-✔ zero search budget returns the verified reference and direction is preserved (661.751085ms)
-✔ additional production-resolution rejection cannot publish a faster but unvalidated trial (1396.28799ms)
-✔ a failed dense-grid winner falls back to another improved joint candidate before the global seed (13923.656704ms)
-✔ the two historic GP routes carry the car and ghost across the shipped oval surface in either direction (2176.510544ms)
-✔ the Indianapolis bypass routes stay level (465.031238ms)
-✔ interval errors respect the lap seam, masked wheel readings and the scale of each channel (20.063218ms)
-✔ every visible field chart has independent lap comparisons at the same stations (13.031723ms)
-✔ Yas study counts the real lane observations once, including across the start, and updates the driver view (4615.491679ms)
-✔ DRS uses actual pre-2026 switch data and the candidate deployment ramps (1246.331183ms)
-✔ each spatial proof identifies a valid two-resolution solution, including alternatives (231256.420812ms)
-✔ Yas racecraft stays in a modern qualifying envelope without hitting a limiter or cutting the road (867.454659ms)
-✔ the new controls change a spatial line locally, keep pedal and geometric edits separate, and share both directions (3451.49906ms)
-✔ only matching routes display qualifying samples, and every chart has valid ordered quartiles (944.638629ms)
-✔ session rankings keep their individual denominators and retain the same GT3 laps (1.018398ms)
-✔ Yas study links address T6 and the two field eras never change the simulated position (275.157431ms)
-✔ the track-use strip samples physical widths across the seam and reverses the sides (1003.261564ms)
-✔ the road receiver shares one car frame through elevation, banking and steering (20.567274ms)
-✔ sky, road, base tint and finish controls compose without rebinding a material (28.450962ms)
-✔ production car finishes use object-locked projections and release both owned textures (3680.239504ms)
-✔ portable preset preserves independent directional controls (13.880378ms)
-✔ shared link roundtrip includes all setup fields (4.139762ms)
-✔ invalid version, ranges and direction mismatch are rejected (4.776526ms)
-✔ bad JSON and oversized imports have bounded failure (0.447613ms)
-✔ prototype keys and unknown installed data are rejected (2.496733ms)
-✔ a periodic edit across the finish line preserves all remote controls, pedals and shared setups (5054.349849ms)
-✔ right and left are driver-relative in both directions and repeated edits keep the first point (12900.79086ms)
-✔ invalid placement requests do not change the live guide (1330.435583ms)
-✔ the inspector cancels stale edits, applies the tested line once and allows undo (3196.703757ms)
-✔ software rendering respects the fullscreen instrument clearance (76.349297ms)
-✔ portable asset has a bounded layout and no host imports (0.697316ms)
-✔ depth resists draw order and the near plane clips the visible part of a face (43.368047ms)
-✔ a dynamic texture keeps its row order, reacts to edits and ignores masked samples (56.71703ms)
-✔ edits can replace buffers, fail safely on bad indices and release their storage (138.90726ms)
-✔ a busy worker coalesces seeks and keeps model data until it changes (38.069364ms)
-✔ calculated apexes sit on the shared trajectory at the closest inside-edge approach in both directions (24531.694392ms)
-✔ local and global line changes move the derived contact while pedal-only changes preserve it (10155.906842ms)
-✔ varying road width and a finish-spanning corner select the physical inside edge, independently of speed and reference apex (115.012576ms)
-✔ all production replay files match their precise setup, vehicle, version and direction (16339.590903ms)
-✔ stream decoder is lossless and gracefully rejects a truncated or stale file (3560.245156ms)
-✔ identical pinned baselines and restored defaults are reused, edits have distinct trajectories (2015.053193ms)
-✔ fullscreen extends the view below the controls and leaving restores the lens exactly (77.469762ms)
-✔ apex look-ahead is seekable, follows the bank and switches off with motion (2818.237184ms)
-✔ circuit links seek to a station in the selected direction and respect shared sessions (160.485877ms)
-✔ inspection links use only named, vehicle-relative views and ignore unrelated camera parameters (3.89715ms)
-✔ drag, pinch, keyboard and reset update only a mounted orbit camera (8.710515ms)
-✔ orbit preserves the full vehicle at default zoom and paint positions span primitive seams (5775.840355ms)
-✔ recurring seeks keep tyre, steering, sleeve and pedal-light poses on the sampled frame (4025.588204ms)
-✔ second differences carry across 32-bit words without changing any float bits (136.778123ms)
-✔ published stock files and the uncompressed worker payload hydrate identical studies (1524.995051ms)
-✔ fullscreen transport and expanded fallback support seeking, restart, speed, exit and Escape (232.463859ms)
-✔ the focused 3D scene handles shortcuts and temporarily hides idle transport during playback (98.935232ms)
-✔ camera preference links and paint changes are retained independently per car (515.925492ms)
-✔ a driver lens link overrides the stored field of view only for a valid driver link (6.768228ms)
-✔ the mixer stores each fader, mute, keyboard shortcuts and reset in device preferences (167.072152ms)
-✔ each pitch, orbit pose, framing, motion and the Formula halo survive changing modes and reloads (233.989318ms)
-✔ manual map poses persist per circuit, fit clears the pose, and the photo lens recovers from invalid storage (1.126348ms)
-✔ seeking a spline locally is identical to the full cyclic solve, including the closing interval (293.514589ms)
-✔ every shipped replay records the original X, Y and height iteration counts (9125.65535ms)
-✔ catalog compression reproduces every reference coordinate, profile and fingerprint (976.079931ms)
-✔ irregular spacing and widths or coordinates beyond packed precision stay intact (38.384125ms)
-✔ only a GPU driving view hints the selected geometry and matching illumination (37.020553ms)
-✔ steering rounds symmetrically around centre and keeps missing observations separate (16.694418ms)
-✔ the displayed station is centred on the same bin as the chart on both sides of the finish (8.693482ms)
-✔ a replay pin retains the chart values, real wheel gaps, source and sampled year without editing the lap (4940.875435ms)
-✔ the deploy gate catches missing materials, incomplete GLBs and stray pointer files (911.16595ms)
-✔ road sampler uses the closest vertical level and paint only where the road ends (196.713042ms)
-✔ tyre patches follow the Red Bull Ring crest after a seek, with independent suspension on the ghost (2675.245256ms)
-✔ the Formula skid block, floor and GT splitter clear the crest between replay stations (3024.173524ms)
-✔ a fixed radiator sharing a spoke finish stays visible in motion (17.718627ms)
-✔ touringRWD exposure follows axle speed and disappears on pause, seek and camera changes (2199.861514ms)
-✔ momentumFWD exposure follows axle speed and disappears on pause, seek and camera changes (1305.788669ms)
-✔ aeroFormula exposure follows axle speed and disappears on pause, seek and camera changes (761.048722ms)
-✔ timing sectors partition the complete lap and retain physical divisions in reverse (12190.49102ms)
-✔ sector completion handles exact crossings, multiple boundaries and the finish seam once (919.917304ms)
-✔ missing, overlapping or incomplete timing definitions cannot create misleading sector times (0.390472ms)
-✔ software scene preserves road/line coverage and disposes shared and expanded resources exactly once (11004.201587ms)
-✔ fallback simplification keeps elevation/planar chord error below 2 cm and preserves input-color boundaries (20.612948ms)
-✔ software boards keep numerals over their own face while preserving depth order between boards (8236.362632ms)
-✔ spline compression is exact across block boundaries and large alternating controls (575.932341ms)
-✔ the production transport checks and restores the complete catalog losslessly (1703.47857ms)
-✔ self-contained browser links deduplicate guides without changing either direction or saved study (123.426075ms)
-✔ layout pages are atomic, cached and lossless across all six stock studies (2108.180376ms)
-✔ a missing or damaged page leaves the current study intact (275.939186ms)
-✔ a failed switch can be retried without racing another request or accepting a missing car (308.798973ms)
-✔ a download publishes its matching coordinates and six setups together even after a failed retry (1243.589275ms)
-✔ studio plates are registered pairs at exactly 5 mm per pixel (154.839446ms)
-✔ unsupported cars, angles and divider values use the default comparison (2.343696ms)
-✔ the studio loads one pair, preserves a split across choices and returns to the chosen orbit (1241.188495ms)
-✔ production charts page all corners, onboards and position priors by the exact layout (238.063378ms)
-✔ full-lap telemetry downloads only accompany a field with curves and keep the two Yas routes distinct (109.393883ms)
-✔ compact SVG traces preserve every original station, pedal hold and seam at display precision (1906.416081ms)
-✔ centered playback keeps its zoom through every lap position and the finish seam (9.83693ms)
-✔ pointer-anchored zoom preserves the physical distance and clamps to useful bounds (3.453411ms)
-✔ panning and two-pointer gestures preserve span or pinch anchor across the seam (0.431052ms)
-✔ paused external nudges stay stable in the middle and reveal a distant or edge cursor (0.439186ms)
-✔ every track has one correctly sized band of horizon reflections with alpha (70.900934ms)
-✔ paint and glass retain prior shaders and sample the same world lighting across lap seams (21.317798ms)
-✔ exact viewport crossings are retained even when neither segment endpoint is visible (11.047711ms)
-✔ a finish-seam crossing forms one continuous unwrapped visible arc (5.525928ms)
-✔ disconnected visible branches select the car arc, then the geometrically nearest fallback (2.803385ms)
-✔ whole-track and empty viewport states are distinct (4.438849ms)
-✔ rotated projection is invertible and changes orientation by rotation, not reflection (2.523936ms)
-✔ combined two-pointer zoom, rotation and pan preserve both gesture anchors (3.089509ms)
-✔ soft follow rests in the dead zone and reacquires an offscreen car without rotating (3.463588ms)
-✔ locked follow keeps the car within HUD-safe bounds at maximum zoom and 4x playback (2.026171ms)
-✔ playback follow tracks a moving car near the map center before it reaches an edge (2.130669ms)
-✔ circuit search matches full names, familiar aliases and multiple keywords (27.822034ms)
-✔ venue abbreviations and local names find every expanded Grand Prix venue (48.455868ms)
-✔ accents, punctuation and layout variants remain searchable (31.417064ms)
-✔ Chinese venue names, countries and dated variants are searchable in either language (74.488073ms)
-✔ analytic tangent-grade bounds include extrema inside a cubic, not just endpoint or average grades (116.35451ms)
-✔ elevation force bounds keep the original failing imported laps inside actual axle friction circles (36169.098641ms)
-✔ changing grade and banking remain feasible between stations in both driving directions (651.113709ms)
-✔ analytic cubic curvature bounds include all interior extrema, beyond endpoint-only bounds (353.908814ms)
-✔ smooth physical corridor saturation stays bounded and has continuous slope and curvature at its joins (24.234028ms)
-✔ Sport Formula has a reproducible legacy reference while corrected dynamics follow the actual continuous trajectory (24662.255945ms)
-✔ turn focus follows continuous occupied bends, then the next connector target in either direction (99590.621119ms)
-✔ a bend spanning the finish remains focused through wrapping and ends exactly at its exit (159.345935ms)
-✔ touringRWD has grounded wheels and keeps its authored dimensions in replay (5229.440966ms)
-✔ momentumFWD has grounded wheels and keeps its authored dimensions in replay (990.05189ms)
-✔ aeroFormula has grounded wheels and keeps its authored dimensions in replay (2724.156931ms)
-✔ vehicle snapshot survives standalone JSON, study JSON and shared study links (58.915006ms)
-✔ study extraction uses embedded car values and legacy files retain base defaults (3.1622ms)
-✔ rebranding accepts v1 studies, preferences and vehicle files without changing the user name (9.883118ms)
-✔ vehicle import rejects unsupported files and bounds file size (2.902299ms)
-✔ named configurations and remembered configurations stay separate and reset independently (4.696994ms)
-✔ damaged saved neighbors are skipped and browser quota failures are reported (3.640882ms)
-✔ the Formula speed is power-limited well below the limiter on a flat straight (15.006532ms)
-✔ straight-line mode is periodic and the two Yas layouts have distinct schedules (9.564048ms)
-✔ driven axle force roots retain the feasible side under lateral load (242.608612ms)
-✔ finite brake application preserves the speed ceiling and commutes with a lap rotation (19.759738ms)
-✔ the front-drive car resolves overlapping pedal limits on the Red Bull Ring gradient (15449.447083ms)
-✔ spline packets preserve signed offsets and reject wrong scales and malformed data (1.768572ms)
-✔ vehicle configuration snapshots are complete, immutable to apply and portable (12.699133ms)
-✔ every editable parameter rejects non-finite, missing and out-of-bound input (10.377142ms)
-✔ CG height and drivetrain change driven-axle traction in the physical direction (18.801655ms)
-✔ power, mass, drag, downforce, aero balance and braking have explicit force effects (3.04093ms)
-✔ acceleration and braking respect both axle friction circles while steering left or right (4.110099ms)
-✔ vehicle power is independently rescored in the time-selected line fit at identical width and clearance (8483.83436ms)
-✔ legacy profiles without axle parameters remain supported (0.482967ms)
-✔ driver can isolate wing deployment on the actual baked candidate without changing a saved car or line (2205.814013ms)
-✔ each field experiment is editable, uses validated ordinary controls, and can be reversed (12860.956618ms)
-✔ the 2023–25 Formula trial reproduces the selected nine-parameter calibration on a fresh or closed-wing draft (12.12358ms)
-✔ only a small ghost switches to shared coarse geometry and it recovers on zoom (2369.850148ms)
-✔ a shadow draw cannot overwrite queued road spans and contiguous tiles use one draw (10.855063ms)
-✔ an edited line refreshes bounds, including the partial final span (44.6105ms)
-✔ cockpit bands select the correct eye and fall back outside the certified poses. Ghost and sun keep their surfaces (1716.053328ms)
-✔ narrow lenses trim only triangles outside one side of all possible eye positions (1969.529965ms)
-✔ Chase and each Orbit preset can omit hidden triangles. Free cameras, clipped surfaces and the rival keep their detail (1986.985975ms)
-✔ wheel well visibility follows the eye, steering, sprung body and full radial support (1364.545994ms)
-✔ a dedicated lap thread preserves all samples and apexes, reuses the track and invalidates grip (8738.325268ms)
-✔ a blocked worker preserves the original edited solution (1048.787947ms)
-✔ a slow search keeps its worker only while completed stages advance (933.98495ms)
-✔ an edited Cup on the reverse Spielberg grade retries at half spacing in both replay paths (9347.018938ms)
-✔ rapid slider edits coalesce, ignore obsolete solves and preserve a pinned result (565.887623ms)
-✔ eight multi-season layouts separate the main reference field and earlier controls by season (565.525846ms)
-✔ a field link selects that year alone, can switch to a driver and does not reconfigure the car (3673.471524ms)
-ℹ tests 297
+ALL_TRACES=1 node --import tsx --test --test-concurrency=3 tests/*.test.ts
+✔ all dry activation lines are distinct from switches, detection gates and reverse study zones (4432.997314ms)
+✔ Miami separates the painted detection line, sector split and following DRS activation (0.608465ms)
+✔ a moved zone changes the simulation without changing the historical readings (0.22379ms)
+✔ 3D apex rings share calculated map stations and follow the banked/elevated road pose in both directions (4391.923357ms)
+✔ rebuilding after a line edit moves the 3D circle to the new calculated apex (1568.528838ms)
+✔ software apex paint stays over the line and under the car, and shared ring resources dispose once (869.090578ms)
+✔ local radius changes are opt-in and cannot silently replace a different or stale search (83.003951ms)
+✔ every extra time trial loads only on the correct circuit and stays quicker at both runtime resolutions (82556.915228ms)
+✔ a graphics switch fades frozen sound and resumes on the displayed pose without unlocking twice (101.241957ms)
+✔ Play while loading is silent through audio initialization and can still be cancelled (46.513133ms)
+✔ stereo levels follow the post-fader peak and unmount without disturbing the session (61.96083ms)
+✔ only a gesture creates audio, muted playback is cold and switching views reuses the graph (12.370917ms)
+✔ a resume denied by the browser is recoverable. A mixer error never stops lap playback (8.09494ms)
+✔ closing or pausing during a slow bank download cannot start a stale voice (57.934258ms)
+✔ a second Play recovers when the preceding asynchronous suspend completes late (28.887029ms)
+✔ unsupported audio and failed bank requests leave the scene usable and allow a clean retry (13.591973ms)
+✔ gear and angular velocity depend on the current speed and final drive, including direct seeks (32.607971ms)
+✔ load, scrub, brake, revs, crowds, wall reflections and replay discontinuities follow the lap (292.547514ms)
+✔ stereo baseline separates from the study, pans and shifts pitch with relative velocity (5.527492ms)
+✔ tunnels and bridge decks add reflections on the correct stretch in both directions (1.945873ms)
+✔ all venues carry matching sections, real tyre footprints distinguish paint, rib, gravel, and opposite travel (17.980651ms)
+✔ the yard of bricks reaches each axle on the audio clock between updates, forward and reverse (214.99958ms)
+✔ sample rates, stereo headroom, invalid banks, fixed memory and stalled render protection (503.0305ms)
+✔ long rendering frames keep the engine audible, while a stalled replay still fades out (266.044349ms)
+✔ isolated throttle, pads, lateral scrub, wind, stands, road teeth and the rival have independent outputs (574.949137ms)
+✔ compressed tyre shells keep axle width, rolling radius and continuous tread UVs (4655.31414ms)
+✔ only the cockpit consumes a live mirror feed and the Formula driver sees both mirrors (1706.988134ms)
+✔ the fitted suit clears the wheel, gloves and sleeves through a full steering cycle (12767.920752ms)
+✔ the glass pass shares the original window mesh and stays out of exterior views (1257.721768ms)
+✔ Las Vegas T14 and T15 describe overlapping slowdowns on two different lines (11.227259ms)
+✔ direct matches take priority and a brake event is counted only once (1.006261ms)
+✔ brake comparisons handle the timing line and reject distant, disjoint and marginal events (0.472451ms)
+✔ a late chicane tap does not displace the main stop, and split events stay separate (0.356854ms)
+✔ the mapped opening of each pane matches its measured width after mesh welding (11937.847198ms)
+✔ both triangles of a rotated tower sample the same floor and lights (10.794688ms)
+✔ curtain walls reuse one mipmapped light field and release it with the glass (216.123199ms)
+✔ signs retain the braking station, face upstream and leave space at both edges (9088.973829ms)
+✔ shared names still identify each specific turn in English and Chinese (121.792561ms)
+✔ driver data at kilometre zero wraps to the opening reading only once (3.442782ms)
+✔ season choices work with pointer, keyboard, IME and subsequent unrestricted searches (991.95093ms)
+✔ each qualifying shortcut selects the named driver at this turn, including Madrid and historical guides (191.376568ms)
+✔ the three turn readings use the chart stations and never invent a lane outside an onboard window (185.462957ms)
+✔ terrain roots follow the triangulation on both slopes of a ridge (27.173476ms)
+✔ woodland patches share orientation data, leaves and a depth shader (40.600763ms)
+✔ the Spa replay plants each individual fir on its circuit terrain (1212.158831ms)
+✔ a seek to the last chart tick retains the finish until the replay crosses the line (13.737533ms)
+✔ a start-line crossing keeps the distance label and clock aligned in either wrapped section (1.056991ms)
+✔ the imported catalog covers all 13 venues and keeps 14 exact GP layouts distinct from the original studies (10.764385ms)
+✔ numbered corner anchors are unique, in lap order, inside valid circular intervals and attributable (8.798737ms)
+✔ closed geographic traces retain their direction, nominal length and uniform physical station spacing (334.261446ms)
+✔ geographic imports have finite invertible registrations with resolvable layout sources (97.096273ms)
+✔ estimated height profiles are registered to the exact layout and retain their datum, excursion and source evidence (59.567106ms)
+✔ current Yas Marina discloses its reconstructed heights and preserves the separate GRID-era route (1.572866ms)
+✔ historical Indianapolis F1 distinguishes the banked oval from unknown centreline heights (1.278317ms)
+✔ same-lap timing tables separate classes, years, pro entries and missing sensor values (17.243639ms)
+✔ Cup sessions at Spa use the same finish for splits and seeking without inventing a speed sensor (6703.059711ms)
+✔ Spa keeps 24H Superpole separate from the three 12H sessions and their finish speeds (2011.390212ms)
+✔ Sepang uses TSL distances and keeps the speed trap distinct from a sector or a lap peak (1418.292462ms)
+✔ Brands Hatch keeps GTWC Q1 and British GT Q2 separate even in the same season (798.447501ms)
+✔ Indianapolis qualifying formats are selectable without synthesizing controls (2174.412302ms)
+✔ British GT uses four distinct timing gates, including the National finish line (1285.296564ms)
+✔ Yas GT3 year and class affect the measured field and leave the candidate unchanged (1693.386824ms)
+✔ old Yas separates earlier GT3 entries and leaves unknown Gulf loop locations off the map (1033.350597ms)
+✔ the same 411 classified laps underpin each mapped comparison and missing point speeds stay missing (6.944975ms)
+✔ Yas offers same-lap speed samples separately from FIA session maxima (1243.022304ms)
+✔ Hockenheim has timed sector comparisons and a pedal trace without an invented angle (1731.462139ms)
+✔ alternative timing locations repartition a lap and seek without replacing the qualifying field (4364.986324ms)
+✔ lap display, elapsed clock and gaps use consistent rounding at half a millisecond (8.016044ms)
+✔ clock carries into the next minute at replay precision (0.334302ms)
+✔ packed local lines preserve all other controls, even across the lap seam (216.025111ms)
+✔ every optional arc corresponds to one present stock line and a distinct, valid corner (4055.880757ms)
+✔ the radius trial lets Formula carry more speed through Yas T1 without changing the vehicle (9726.930133ms)
+✔ both distance charts allow a reversible arc trial and never enable it during a solve (8459.397022ms)
+✔ the post-2016 Sepang surface separates track limits from runoff (820.807046ms)
+✔ the bank, height, forces and steering follow the local path in either direction (15614.409746ms)
+✔ all circuits have a keyed lighting study and switching layouts keeps only one sky (31.498048ms)
+✔ the sky, distant relief, opaque track and instanced foliage share the sunlight direction (4.610337ms)
+✔ night tracks use one lens batch per circuit and release all of its GPU resources (154.359925ms)
+✔ cold drive shares four downloads even with HTTP caching disabled (301.267734ms)
+✔ invalid models, failed transfers and stale lap requests cannot poison the next visit (8.386095ms)
+✔ 3D pose shares exact telemetry position and maps local forward/up with a proper rotation (41.829398ms)
+✔ driver orientation is continuous across sample boundaries and the closed lap seam (0.702055ms)
+✔ reversed 3D driving stays at the same physical point and faces the opposite direction (0.382707ms)
+✔ road cross-slope matches the engine banking convention in either direction (17.608698ms)
+✔ road and racing-line meshes close the lap and contain finite, bounded geometry (561.162989ms)
+✔ 3D racing-line phase colors obey the same brake/throttle/coast thresholds as the map (0.913774ms)
+✔ all driver setups are bounded stock-car edits with independent half-metre replays (240836.651031ms)
+✔ coast, slower throttle and brake release affect pace on the same line, and small apex edits retain the dense margin (8360.228272ms)
+✔ a named onboard opens at Turn 6 and allows a reversible candidate change only on the approved car (27536.783026ms)
+✔ the straight after Turn 5 can be inspected, adjusted and restored independently (13290.052022ms)
+✔ guide comparisons choose by calendar order and never fit a later lap on itself (6.384496ms)
+✔ Albert Park T9 brakes on the default line and the editable Norris trial closes over three quarters of the speed gap (20566.46699ms)
+✔ an inferred steering gradient is symmetric, bank-sensitive and optional in older vehicle configurations (33.554432ms)
+✔ an early lift extends across the seam, stops at prior braking and ignores short touches (104.598326ms)
+✔ pedal rate envelopes tighten the next force solution independently and wrap without a discontinuity (27.424618ms)
+✔ visible wheel samples stay attached to the matching clip and never bridge missing data (45.376599ms)
+✔ individual lap channels, stop times and lane observations follow the same driver and era (14.846356ms)
+✔ all 389 clocks close at the selected lap time, match both sector checks and preserve every qualifying cohort (3417.17802ms)
+✔ clocks are rotated before taking medians and each stretch uses paired times (29.092604ms)
+✔ the shift check moves the recorded interval, preserves candidate time and skips out-of-range bins (16.989041ms)
+✔ finish, first corner and replay pin preserve a full elapsed lap through the control line (4838.563587ms)
+✔ the earlier Formula fields preserve separate seasons, control-line offsets and both Yas Marina layouts (860.132727ms)
+✔ periodic spline has matching first and second derivatives across every knot and the lap seam (8.632357ms)
+✔ fine trajectory preserves continuous map heading, curved distance and exact time/progress round trips through S bends (1106.451018ms)
+✔ registered elevation affects 3D geometry, grade forces, length and lap timing in both directions (3248.876762ms)
+✔ elevation interpolation is periodic and does not invent heights outside neighboring observations (1.099947ms)
+✔ elevation imports reject mismatched layouts, unverified templates, missing sources and broken finish seams (27.479595ms)
+✔ imported height profiles persist independently by layout and ignore an invalid saved neighbor (40.52575ms)
+✔ unavailable browser storage fails softly and reports an unsaved profile (0.506534ms)
+✔ two saved elevation imports wait for their own road before applying any heights (192.457496ms)
+✔ friction telemetry shows the limiting driven axle without treating aggregate spare grip as spare driven grip (7.417512ms)
+✔ normalized demand preserves steering and braking signs with the exact axle allocation (1.197284ms)
+✔ constant speed uphill still requires longitudinal tyre force and bank support changes lateral tyre demand (0.426282ms)
+✔ stored friction snapshots match grip diagnostics and remain segment-consistent in time and progress playback (8760.788865ms)
+✔ new aggregate profiles supply a total circle while old archived frames remain explicitly unavailable (2.865186ms)
+✔ normal bends keep a fixed grip and long locks transfer through either lap seam (11.369674ms)
+✔ hands regrip the wheel continuously while the driver sees the complete steering angle (7034.367469ms)
+✔ opposing thumbs and fingers stay on separate sides of a plane during the transfer (7801.783143ms)
+✔ language preference uses an explicit saved choice before browser language and handles missing values (3.064276ms)
+✔ Chinese circuit and elevation display coverage includes every installed layout (29.114964ms)
+✔ Chinese provenance coverage includes all source titles, notes and support categories (6.536437ms)
+✔ Chinese driver guides and stock vehicle definitions have complete display translations (33.959918ms)
+✔ translation templates retain variable names, exact numeric values, and user-authored fallback strings (22.53156ms)
+✔ pedals and transport expose synchronized, labelled controls (34.005817ms)
+✔ detailed cars retain driver visibility, steering motion and batched geometry (3982.424603ms)
+✔ editing a racing line retains the environment and matches a fresh rebuild (12257.593239ms)
+✔ all venue and direction pairs construct finite instanced surroundings (387202.143854ms)
+✔ a baseline ghost shares geometry, fades at overlap and follows its own sample (1221.884608ms)
+✔ touringRWD instrument mounts and clear driver sightlines (4210.209035ms)
+✔ momentumFWD instrument mounts and clear driver sightlines (2015.420417ms)
+✔ aeroFormula instrument mounts and clear driver sightlines (4051.564495ms)
+✔ sensor crops and lens length preserve the inspection framing in either orientation (10.668511ms)
+✔ the focus plane stays registered to within half a pixel and every aperture is centred (53.712998ms)
+✔ cockpit fabrics reuse the filtered colour sample for roughness (379.772818ms)
+✔ baked sunlight matches the dimensions and light direction on every installed layout (183.602076ms)
+✔ the LCD keeps a single texture across seeks, full lock, brake and throttle updates (291.533544ms)
+✔ both displayed presets reproduce the lap time, edge use and film checks for each new circuit (51418.303722ms)
+✔ every fitted layout separates apex targets from adjacent turns, sector labels and timing controls (1690.672998ms)
+✔ adjacent apexes do not steal taps from each other or from the turn labels (3.334377ms)
+✔ SVG overview keeps the ends of each coloured stretch and restores full detail at high zoom (10.838444ms)
+✔ every overview chord stays within 0.082 CSS pixels of the full precision SVG (43512.893063ms)
+✔ the selected section uses both kerbs and takes the short path across the timing line (2.863106ms)
+✔ the two pavement contours follow asymmetric widths in both directions on every layout (5775.147645ms)
+✔ reversal preserves physical geometry and swaps widths, bank, handedness and corner order (104.829717ms)
+✔ closed-lap speeds, pedals and combined tire force are feasible including the finish seam (3786.762777ms)
+✔ time playback and distance playback agree with the integrated trajectory (392.425828ms)
+✔ local apex edits change measured geometry and timing while distant geometry remains stable (540.386822ms)
+✔ lower usable braking or propulsion changes force-limited timing without arbitrary penalties (899.559937ms)
+✔ mirror-symmetric, flat, constant-width circle has equal forward and reverse model time (99.783695ms)
+✔ steering estimate has a physical sign and ratio, with explicit legacy defaults (25.591397ms)
+✔ steering ratio changes playback steering channels without changing the speed solution (337.249968ms)
+✔ conventional distance boards measure upstream from turn-in in both directions without crowding linked corners (1020.132199ms)
+✔ authored board stations override generation, retain source quality and follow canonical coordinates (271.506837ms)
+✔ distance-board numerals are real geometry facing approaching traffic and standing outside the road (7472.182003ms)
+✔ local minimap stays local, includes the car and rolls through the lap seam with upcoming turns (1041.875578ms)
+✔ minimap scale stays bounded and passes corner exits without a fit-window discontinuity (832.96138ms)
+✔ filmed forward sequences use independent stations, sides and face colours (883.865263ms)
+✔ forward filming notes never alter the reverse study distances or imply surveyed positions (2418.574906ms)
+✔ 3D approach pin uses the same measured stations as the road and starts upstream of both stops (21.85793ms)
+✔ a chicane has one physical sign sequence even if the stop was assigned to the adjoining bend (1.737061ms)
+✔ Madrid retains the Norris and Q3 labels while showing the same five IFEMA boards (1.12072ms)
+✔ bad mount records cannot yield a non-finite projection (4.015761ms)
+✔ touringRWD keeps its onboard sight lines and follows the sprung body (4095.398118ms)
+✔ momentumFWD keeps its onboard sight lines and follows the sprung body (1399.063012ms)
+✔ aeroFormula keeps its onboard sight lines and follows the sprung body (5463.005008ms)
+✔ software mounts also differ from the seat camera (159.090586ms)
+✔ pitch is a local lens rotation on three travelling cameras and a target-preserving elevation in Orbit (546.011634ms)
+✔ every registered track, default car and direction has a current independently validated search record (1817.382323ms)
+✔ all published optimized lap times reproduce with the actual app solver and retain force/clearance feasibility (194745.079094ms)
+✔ optimization fingerprints invalidate changed road geometry, altitude, and vehicle physical parameters (164.568294ms)
+✔ optimized seeds require matching model, verified physical track, and vehicle inputs (255.145506ms)
+✔ fresh studies use independent copies of the searched result for candidate and baseline (8.186875ms)
+✔ legacy candidate migration remains independent of baseline normalization (8.350763ms)
+✔ car and configuration switches update searched baselines while preserving manual candidates (28.281322ms)
+✔ car switches recognize stock lines through pending, configured and restored intermediate cars (41.589615ms)
+✔ corner reset restores searched offsets while retaining global and other corner edits (1.359468ms)
+✔ optimized study exports retain all searched settings and comparison semantics (3.735512ms)
+✔ restoring old local, shared and imported studies normalizes both baselines without altering candidate edits (15.413968ms)
+✔ reset baseline restores the active direction optimum independently of candidate and other direction (2.992442ms)
+✔ unsearched custom physics never inherits a validated stock baseline by identity alone (82.535093ms)
+✔ all 222 installed track, stock car and direction combinations use their exact searched baseline (2247.432855ms)
+✔ a stock draft keeps its exact line across a JSON round trip, while a steering change drops eligibility (32.270982ms)
+✔ bounded full-lap search is deterministic, preserves physical inputs, and retains gains on the denser grid (7797.245519ms)
+✔ zero search budget returns the verified reference and direction is preserved (229.138664ms)
+✔ additional production-resolution rejection cannot publish a faster but unvalidated trial (1205.760903ms)
+✔ a failed dense-grid winner falls back to another improved joint candidate before the global seed (19939.02272ms)
+✔ the two historic GP routes carry the car and ghost across the shipped oval surface in either direction (5119.610175ms)
+✔ the Indianapolis bypass routes stay level (179.716525ms)
+✔ interval errors respect the lap seam, masked wheel readings and the scale of each channel (32.087639ms)
+✔ every visible field chart has independent lap comparisons at the same stations (56.727375ms)
+✔ Yas study counts the real lane observations once, including across the start, and updates the driver view (7217.053389ms)
+✔ DRS uses actual pre-2026 switch data and the candidate deployment ramps (2048.414054ms)
+✔ each spatial proof identifies a valid two-resolution solution, including alternatives (612774.288165ms)
+✔ Yas racecraft stays in a modern qualifying envelope without hitting a limiter or cutting the road (723.129798ms)
+✔ the new controls change a spatial line locally, keep pedal and geometric edits separate, and share both directions (4580.012915ms)
+✔ only matching routes display qualifying samples, and every chart has valid ordered quartiles (913.60781ms)
+✔ session rankings keep their individual denominators and retain the same GT3 laps (2.400824ms)
+✔ Yas study links address T6 and the two field eras never change the simulated position (431.914418ms)
+✔ the track-use strip samples physical widths across the seam and reverses the sides (1536.954522ms)
+✔ Singapore uses symmetric windows across the timing seam in both Formula eras (115.027484ms)
+✔ a chart station is independent of the replay spacing and exact metres per bin (487.790794ms)
+✔ light from multiple floodlight banks respects the same underfloor coverage (10.719614ms)
+✔ the road receiver shares one car frame through elevation, banking and steering (30.368068ms)
+✔ sky, road, base tint and finish controls compose without rebinding a material (24.256556ms)
+✔ production car finishes use object-locked projections and release both owned textures (3322.991801ms)
+✔ portable preset preserves independent directional controls (12.162232ms)
+✔ shared link roundtrip includes all setup fields (5.755247ms)
+✔ invalid version, ranges and direction mismatch are rejected (1.453677ms)
+✔ bad JSON and oversized imports have bounded failure (0.346099ms)
+✔ prototype keys and unknown installed data are rejected (5.033392ms)
+✔ a periodic edit across the finish line preserves all remote controls, pedals and shared setups (6887.402519ms)
+✔ right and left are driver-relative in both directions and repeated edits keep the first point (10506.090999ms)
+✔ invalid placement requests do not change the live guide (1279.150548ms)
+✔ the inspector cancels stale edits, applies the tested line once and allows undo (3107.253671ms)
+✔ Auto reacts to sustained WebGL stalls between advances, ignoring duplicate texture draws (6.852366ms)
+✔ two severe stalls switch before another slow draw, without counting duplicate or isolated frames (6.714177ms)
+✔ a pause, manual graphics, hidden pages and isolated shader stalls never build up a switch (0.398505ms)
+✔ only explicit software drivers opt out of WebGL on initial load in automatic mode (5.880133ms)
+✔ software stills smooth small canvases without enlarging playback (0.269473ms)
+✔ software rendering respects the fullscreen instrument clearance (141.938054ms)
+✔ portable asset has a bounded layout and no host imports (2.39255ms)
+✔ depth resists draw order and the near plane clips the visible part of a face (29.038842ms)
+✔ a dynamic texture keeps its row order, reacts to edits and ignores masked samples (52.370446ms)
+✔ edits can replace buffers, fail safely on bad indices and release their storage (174.251467ms)
+✔ a busy worker coalesces seeks and keeps model data until it changes (34.750958ms)
+✔ a failed presentation wakes the paused view for fallback and never claims a ready frame (4.149043ms)
+✔ named lap comparisons use percentage points only for the gap (1517.65894ms)
+✔ calculated apexes sit on the shared trajectory at the closest inside-edge approach in both directions (12570.809252ms)
+✔ local and global line changes move the derived contact while pedal-only changes preserve it (5264.379861ms)
+✔ varying road width and a finish-spanning corner select the physical inside edge, independently of speed and reference apex (73.134961ms)
+✔ a stock racing line clears an edge between metre stations on the same control polygon (120.760599ms)
+✔ a width vertex between half-metre samples guards both directions and the lap seam (84.72395ms)
+✔ all production replay files match their precise setup, vehicle, version and direction (29407.894464ms)
+✔ stream decoder is lossless and gracefully rejects a truncated or stale file (3809.609552ms)
+✔ identical pinned baselines and restored defaults are reused, edits have distinct trajectories (2379.320033ms)
+✔ fullscreen extends the view below the controls and leaving restores the lens exactly (23.511209ms)
+✔ apex look-ahead is seekable, follows the bank and switches off with motion (2749.036181ms)
+✔ circuit links seek to a station in the selected direction and respect shared sessions (63.794248ms)
+✔ inspection links use only named, vehicle-relative views and ignore unrelated camera parameters (0.672173ms)
+✔ drag, pinch, keyboard and reset update only a mounted orbit camera (1.943905ms)
+✔ orbit preserves the full vehicle at default zoom and paint positions span primitive seams (3122.33256ms)
+✔ recurring seeks keep tyre, steering, sleeve and pedal-light poses on the sampled frame (1545.324464ms)
+✔ both predictors carry across 32-bit words without changing any float bits (324.089598ms)
+✔ published stock files and the uncompressed worker payload hydrate identical studies (1200.695865ms)
+✔ timestamps from before Play never rewind the lap or count pre-play time twice (8.031675ms)
+✔ playback limits a stalled frame and a new speed starts with a fresh clock (0.33454ms)
+✔ fullscreen transport and expanded fallback support seeking, restart, speed, exit and Escape (154.58854ms)
+✔ the focused 3D scene handles shortcuts and temporarily hides idle transport during playback (102.5683ms)
+✔ camera preference links and paint changes are retained independently per car (222.61015ms)
+✔ a driver lens link overrides the stored field of view only for a valid driver link (6.43975ms)
+✔ the mixer stores each fader, mute, keyboard shortcuts and reset in device preferences (62.809549ms)
+✔ each pitch, orbit pose, framing, motion and the Formula halo survive changing modes and reloads (97.452034ms)
+✔ manual map poses persist per circuit, fit clears the pose, and the photo lens recovers from invalid storage (36.558159ms)
+✔ seeking a spline locally is identical to the full cyclic solve, including the closing interval (866.844486ms)
+✔ every shipped replay records the original X, Y and height iteration counts (15934.627345ms)
+✔ catalog compression reproduces every reference coordinate, profile and fingerprint (4276.513583ms)
+✔ irregular spacing and widths or coordinates beyond packed precision stay intact (52.302433ms)
+✔ only a GPU driving view hints the selected geometry and matching illumination (71.491966ms)
+✔ steering rounds symmetrically around centre and keeps missing observations separate (21.357879ms)
+✔ the displayed station is centred on the same bin as the chart on both sides of the finish (1.388613ms)
+✔ a replay pin retains the chart values, real wheel gaps, source and sampled year without editing the lap (6392.918411ms)
+✔ the deploy gate catches missing materials, incomplete GLBs and stray pointer files (5287.747645ms)
+✔ road sampler uses the closest vertical level and paint only where the road ends (13.322973ms)
+✔ an imported rise at Suzuka moves the upper deck independently of the underpass (2661.635338ms)
+✔ tyre patches follow the Red Bull Ring crest after a seek, with independent suspension on the ghost (2540.037557ms)
+✔ the Formula skid block, floor and GT splitter clear the crest between replay stations (2411.063416ms)
+✔ a fixed radiator sharing a spoke finish stays visible in motion (71.053783ms)
+✔ touringRWD exposure follows axle speed and disappears on pause, seek and camera changes (2531.659526ms)
+✔ momentumFWD exposure follows axle speed and disappears on pause, seek and camera changes (1178.611941ms)
+✔ aeroFormula exposure follows axle speed and disappears on pause, seek and camera changes (957.822105ms)
+✔ the exported asphalt closes each lap with two continuous margins (20892.916246ms)
+✔ the road-edge report certifies each published default, time variant and corner option on both grids (2223.141658ms)
+✔ the banked and flatter parts of Hugenholtz have the correct signs and drawn scale (1126.335864ms)
+✔ asymmetric edge limits and wheel position use the same track datum (530.430182ms)
+✔ half-metre and one-metre source grids are identified as estimates in the export (30.67418ms)
+✔ a cross-section link selects a station in the chosen direction without opening the timing panel (439.778165ms)
+✔ every published cross-section matches the 3D stock lap and live banking display (24670.285151ms)
+✔ the calendar dropdown covers both completed seasons and the announced 2027 venues (48.269374ms)
+✔ new layouts retain physical stations, estimated elevations, real splits and unique controls (147.955832ms)
+✔ one onboard guides each GP line, with independent checks and no imagined reverse telemetry (106.645106ms)
+✔ weather applies to all cars once and Formula circuit trim stays separate from the garage (340.870414ms)
+✔ track and source downloads include every layout in the same order as the selector (1074.30132ms)
+✔ the simulator, reverse lap and pavement audit use the same physical edges (6279.558081ms)
+✔ measured islands and post-realignment bends survive the spline and metre resampling (823.342831ms)
+✔ qualifying sensors share the exact accepted lap, including the separate trap check (68.746929ms)
+✔ official qualifying classifications and lap clocks agree within one millisecond (25.149693ms)
+✔ competing split locations use the same laps at every candidate station (65.012855ms)
+✔ the measured Miami S2 estimate is independent of the detection stripe and both time fits favor it (9.500258ms)
+✔ the between-gate map uses other drivers, including when this car misses a gate (86.038732ms)
+✔ the independent drawing check retains every adopted timing location and missing bar (8.117531ms)
+✔ drawing measurements and changed gates agree with the viewer by year (6.572218ms)
+✔ only the nominated earlier seasons train the speed envelope, with pooled settings for Madrid (80.358755ms)
+✔ line checks pair the same frames across solvers and hold out all footage of the destination (28.133565ms)
+✔ control lines and telemetry registration stay tied to independent physical readings (13.233867ms)
+✔ apply a lap clock exception only when the next crossing and the spatial phase agree (32.497186ms)
+✔ the Esplanade alignment improves local and whole-circuit residuals against both plans (0.833213ms)
+✔ the sensitivity sweep uses the recorded grid and the published setup uses inverse speed to power 1.5 (37.727528ms)
+✔ Q2 checks contain no selected Q3 lap, share only meeting clocks and keep rule eras separate (104.045522ms)
+✔ camera sensitivity keeps the same labelled frames and publishes the unshifted scores (27.868283ms)
+✔ each displayed layout name and three-decimal distance finds the circuit (99.975123ms)
+✔ race titles work across local spellings, Chinese suffixes and shared host countries (18.692235ms)
+✔ a typed season preserves round order (2.299285ms)
+✔ the 2026 Bahrain Grand Prix in Malaysia can be found by event or venue (11.02453ms)
+✔ opening and searching a season needs no detailed road or elevation pages (28.499556ms)
+✔ timing sectors partition the complete lap and retain physical divisions in reverse (15319.47359ms)
+✔ sector completion handles exact crossings, multiple boundaries and the finish seam once (1041.697218ms)
+✔ missing, overlapping or incomplete timing definitions cannot create misleading sector times (0.414033ms)
+✔ the comparison uses exactly the lap the officials classified, including its own sectors (20.140778ms)
+✔ a forward lap is sampled at its own class timing points and report rows agree with the replay (1390.251562ms)
+✔ Imola keeps its GT sessions separate and never substitutes Formula gate locations (141.755606ms)
+✔ software scene preserves road/line coverage and disposes shared and expanded resources exactly once (9788.961753ms)
+✔ fallback simplification keeps elevation/planar chord error below 2 cm and preserves input-color boundaries (2.373701ms)
+✔ software boards keep numerals over their own face while preserving depth order between boards (10155.662216ms)
+✔ SVG keeps every observed DRS and SM board and paints the stripe beneath the line (6760.772876ms)
+✔ opening a failed track switch in another tab keeps a configured car and rebuilds both baselines (351.737525ms)
+✔ spline compression is exact across block boundaries and large alternating controls (340.094869ms)
+✔ the production transport checks and restores the complete catalog losslessly (1592.413849ms)
+✔ self-contained browser links deduplicate guides without changing either direction or saved study (183.039637ms)
+✔ layout pages are atomic, cached and lossless across all six stock studies (2951.22717ms)
+✔ a missing or damaged page leaves the current study intact (539.368673ms)
+✔ a failed switch can be retried without racing another request or accepting a missing car (923.42022ms)
+✔ a download publishes its matching coordinates and six setups together even after a failed retry (1672.754764ms)
+✔ the compact picker retains search, links and corner identity until a validated layout is installed (2602.736388ms)
+✔ case-insensitive links resolve the original lettered bends and straight IDs (1.525138ms)
+✔ studio plates are registered pairs at exactly 5 mm per pixel (235.833257ms)
+✔ unsupported cars, angles and divider values use the default comparison (0.602519ms)
+✔ the studio loads one pair, preserves a split across choices and returns to the chosen orbit (1663.24909ms)
+✔ production charts page all corners, onboards and position priors by the exact layout (165.355662ms)
+✔ full-lap telemetry downloads only accompany a field with curves and keep the two Yas routes distinct (55.671668ms)
+✔ an older replay resolving during a new circuit download cannot change the visible study (191.874304ms)
+✔ reselecting the visible circuit, editing, retrying and opening a preset supersede pending loads (18.831117ms)
+✔ settling a previous vehicle replay does not cancel a newer preset download (50.70764ms)
+✔ a circuit selection retains the car whose replay is still loading (83.403512ms)
+✔ compact SVG traces preserve every original station, pedal hold and seam at display precision (47578.791445ms)
+✔ centered playback keeps its zoom through every lap position and the finish seam (3.735303ms)
+✔ pointer-anchored zoom preserves the physical distance and clamps to useful bounds (5.354429ms)
+✔ panning and two-pointer gestures preserve span or pinch anchor across the seam (0.240818ms)
+✔ paused external nudges stay stable in the middle and reveal a distant or edge cursor (0.230298ms)
+✔ every track has one correctly sized band of horizon reflections with alpha (144.828262ms)
+✔ paint and glass retain prior shaders and sample the same world lighting across lap seams (37.509236ms)
+✔ exact viewport crossings are retained even when neither segment endpoint is visible (11.750912ms)
+✔ a finish-seam crossing forms one continuous unwrapped visible arc (5.04755ms)
+✔ disconnected visible branches select the car arc, then the geometrically nearest fallback (3.279858ms)
+✔ whole-track and empty viewport states are distinct (0.325309ms)
+✔ rotated projection is invertible and changes orientation by rotation, not reflection (3.320196ms)
+✔ combined two-pointer zoom, rotation and pan preserve both gesture anchors (3.00439ms)
+✔ soft follow rests in the dead zone and reacquires an offscreen car without rotating (0.615902ms)
+✔ locked follow keeps the car within HUD-safe bounds at maximum zoom and 4x playback (7.538085ms)
+✔ playback follow tracks a moving car near the map center before it reaches an edge (0.941648ms)
+✔ the line index preserves disjoint windows, offscreen selection and continuity at block and lap seams (239.255689ms)
+✔ a run cannot be culled by its end points or gain progress from zero-length segments (3.880667ms)
+✔ circuit search matches full names, familiar aliases and multiple keywords (49.524637ms)
+✔ venue abbreviations and local names find every expanded Grand Prix venue (7.911909ms)
+✔ accents, punctuation and layout variants remain searchable (1.238968ms)
+✔ Chinese venue names, countries and dated variants are searchable in either language (4.102155ms)
+✔ analytic tangent-grade bounds include extrema inside a cubic, not just endpoint or average grades (264.467898ms)
+✔ elevation force bounds keep the original failing imported laps inside actual axle friction circles (21314.076236ms)
+✔ changing grade and banking remain feasible between stations in both driving directions (385.047228ms)
+✔ analytic cubic curvature bounds include all interior extrema, beyond endpoint-only bounds (154.83589ms)
+✔ smooth physical corridor saturation stays bounded and has continuous slope and curvature at its joins (24.943141ms)
+✔ Sport Formula has a reproducible legacy reference while corrected dynamics follow the actual continuous trajectory (20420.087415ms)
+✔ turn focus follows continuous occupied bends, then the next connector target in either direction (294045.167916ms)
+✔ a bend spanning the finish remains focused through wrapping and ends exactly at its exit (395.316105ms)
+✔ touringRWD has grounded wheels and keeps its authored dimensions in replay (3364.841606ms)
+✔ momentumFWD has grounded wheels and keeps its authored dimensions in replay (813.650352ms)
+✔ aeroFormula has grounded wheels and keeps its authored dimensions in replay (1876.681ms)
+✔ vehicle snapshot survives standalone JSON, study JSON and shared study links (255.59983ms)
+✔ study extraction uses embedded car values and legacy files retain base defaults (35.351023ms)
+✔ rebranding accepts v1 studies, preferences and vehicle files without changing the user name (30.452584ms)
+✔ vehicle import rejects unsupported files and bounds file size (13.619289ms)
+✔ named configurations and remembered configurations stay separate and reset independently (5.998783ms)
+✔ damaged saved neighbors are skipped and browser quota failures are reported (1.994817ms)
+✔ the Formula speed is power-limited well below the limiter on a flat straight (30.896952ms)
+✔ straight-line mode is periodic and the two Yas layouts have distinct schedules (14.259992ms)
+✔ driven axle force roots retain the feasible side under lateral load (110.144064ms)
+✔ finite brake application preserves the speed ceiling and commutes with a lap rotation (134.193563ms)
+✔ the front-drive car resolves overlapping pedal limits on the Red Bull Ring gradient (18756.198845ms)
+✔ spline packets preserve signed offsets and reject wrong scales and malformed data (3.182624ms)
+✔ vehicle configuration snapshots are complete, immutable to apply and portable (14.41045ms)
+✔ every editable parameter rejects non-finite, missing and out-of-bound input (11.663413ms)
+✔ CG height and drivetrain change driven-axle traction in the physical direction (14.942635ms)
+✔ power, mass, drag, downforce, aero balance and braking have explicit force effects (5.340012ms)
+✔ acceleration and braking respect both axle friction circles while steering left or right (5.696221ms)
+✔ vehicle power is independently rescored in the time-selected line fit at identical width and clearance (12741.195ms)
+✔ legacy profiles without axle parameters remain supported (22.415922ms)
+✔ driver can isolate wing deployment on the actual baked candidate without changing a saved car or line (4198.744502ms)
+✔ each field experiment is editable, uses validated ordinary controls, and can be reversed (14532.865273ms)
+✔ the 2023–25 Formula trial reproduces the selected nine-parameter calibration on a fresh or closed-wing draft (2.632549ms)
+✔ only a small ghost switches to shared coarse geometry and it recovers on zoom (4487.66515ms)
+✔ a shadow draw cannot overwrite queued road spans and contiguous tiles use one draw (17.181011ms)
+✔ an edited line refreshes bounds, including the partial final span (3.187954ms)
+✔ cockpit bands select the correct eye and fall back outside the certified poses. Ghost and sun keep their surfaces (3026.153154ms)
+✔ narrow lenses trim only triangles outside one side of all possible eye positions (3811.76599ms)
+✔ Chase and each Orbit preset can omit hidden triangles. Free cameras, clipped surfaces and the rival keep their detail (2088.503847ms)
+✔ wheel well visibility follows the eye, steering, sprung body and full radial support (1200.129303ms)
+✔ Blender wing follows the Monza lap including seeks and a fixed-wing setup (2318.284132ms)
+✔ vector wing follows the Monza lap including seeks and a fixed-wing setup (115.351755ms)
+✔ the baseline, shadow hull and full-detail wing keep their own hinge angle after a camera change (931.257712ms)
+✔ GT3 and Cup keep fixed aerodynamic parts (1940.605358ms)
+✔ a dedicated lap thread preserves all samples and apexes, reuses the track and invalidates grip (13929.520439ms)
+✔ a blocked worker preserves the original edited solution (1722.65794ms)
+✔ a slow search keeps its worker only while completed stages advance (865.165ms)
+✔ an edited Cup on the reverse Spielberg grade retries at half spacing in both replay paths (12798.947774ms)
+✔ rapid slider edits coalesce, ignore obsolete solves and preserve a pinned result (500.597814ms)
+✔ multi-season layouts separate the main reference field and earlier controls by season (1833.078842ms)
+✔ a field link selects that year alone, can switch to a driver and does not reconfigure the car (5439.672812ms)
+ℹ tests 406
 ℹ suites 0
-ℹ pass 297
+ℹ pass 406
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 687230.826162
+ℹ duration_ms 1188645.494861
 
 node --import tsx --test scripts/review/qualifying.mts
-Chart and cockpit {"tables":14,"sources":55,"channels":296,"stations":888,"bins":80022,"gaps":177}
-✔ every published qualifying channel retains its source, station and displayed values in 3D (61935.956476ms)
+Chart and cockpit {"tables":50,"sources":179,"channels":1201,"stations":3782,"bins":311124,"gaps":3228,"approaches":244,"clocks":179}
+✔ every published qualifying channel retains its source, station and displayed values in 3D (181188.871421ms)
 ℹ tests 1
 ℹ suites 0
 ℹ pass 1
@@ -318,45 +427,157 @@ Chart and cockpit {"tables":14,"sources":55,"channels":296,"stations":888,"bins"
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 68068.984447
+ℹ duration_ms 193048.179971
 
-Production build and page comparison
-Validated optimized setup coverage: 102/102; model point-mass-2.0.0; quintic-collocation-2.1.
-Verified 17 circuit downloads, 102 records, including 50 fastest alternatives.
-Setup directory and one complete road with its six setups, gzip 18123 to 36757 bytes.
-Verified 8 chart tables in 17 road pages and 9 telemetry pages.
-Road data, gzip 5113 to 11393 bytes.
-Verified 18 single-season fields on 8 layouts.
-Stock cases 102 reduction (%) min, median, max 8.381 12.691 15.921
-All-build-files-match
-Validated 8 schemas and 75 payload/semantic checks; no new dependency installed.
+python3 tests/validate-schemas.py
+Validated 8 schemas and 115 payload/semantic checks; no new dependency installed.
 
-Bundled lap worker, native app, WebGL, then software renderer
-✔ a dedicated lap thread preserves all samples and apexes, reuses the track and invalidates grip (4413.56032ms)
-✔ a blocked worker preserves the original edited solution (424.102659ms)
-✔ a slow search keeps its worker only while completed stages advance (258.088373ms)
-✔ an edited Cup on the reverse Spielberg grade retries at half spacing in both replay paths (5615.538332ms)
+npm run build, npm run check:pages and npm run audit:assets
+Verified 1428 shared translations and 867 course-specific messages.
+Verified 37 circuit downloads, 222 records, including 127 fastest alternatives.
+Setup directory and one complete road with its six setups, gzip 22932 to 45193 bytes.
+Verified 8 chart tables in 37 road pages and 30 telemetry pages.
+Road data, gzip 5169 to 13315 bytes.
+Verified 67 single-season fields on 26 layouts.
+Verified 521 lap clocks on 30 layouts.
+{"model":"touringRWD","bytes":5392508,"meshes":165,"triangles":683517,"tiles":0}
+{"model":"momentumFWD","bytes":3353868,"meshes":166,"triangles":438577,"tiles":0}
+{"model":"aeroFormula","bytes":4009612,"meshes":157,"triangles":491029,"tiles":0}
+{"layout":"indy-sport-historic","bytes":2390428,"meshes":91,"triangles":160520,"tiles":344}
+{"layout":"indy-gp-historic","bytes":2311888,"meshes":89,"triangles":153241,"tiles":336}
+{"layout":"indy-scca-runoffs","bytes":2439604,"meshes":93,"triangles":160941,"tiles":363}
+{"layout":"brands-hatch-gp","bytes":2130624,"meshes":86,"triangles":140531,"tiles":191}
+{"layout":"cota-gp","bytes":3726864,"meshes":151,"triangles":241717,"tiles":416}
+{"layout":"hockenheim-gp","bytes":2844360,"meshes":134,"triangles":195043,"tiles":267}
+{"layout":"indy-f1-2000","bytes":2412284,"meshes":93,"triangles":159020,"tiles":332}
+{"layout":"istanbul-gp","bytes":3237516,"meshes":112,"triangles":205437,"tiles":424}
+{"layout":"jarama-gp","bytes":2226436,"meshes":81,"triangles":153125,"tiles":209}
+{"layout":"mont-tremblant-gp","bytes":2304728,"meshes":77,"triangles":168030,"tiles":239}
+{"layout":"portimao-gp","bytes":3132392,"meshes":106,"triangles":198465,"tiles":317}
+{"layout":"red-bull-ring-gp","bytes":2667084,"meshes":125,"triangles":186024,"tiles":262}
+{"layout":"sepang-gp","bytes":3830712,"meshes":136,"triangles":334858,"tiles":400}
+{"layout":"silverstone-gp","bytes":3317908,"meshes":158,"triangles":219964,"tiles":498}
+{"layout":"spa-francorchamps-gp","bytes":3912316,"meshes":149,"triangles":280392,"tiles":558}
+{"layout":"yas-marina-gp","bytes":5368580,"meshes":171,"triangles":396394,"tiles":394}
+{"layout":"yas-marina-gp-2009","bytes":5537524,"meshes":176,"triangles":411902,"tiles":409}
+{"layout":"albert-park-gp","bytes":3450408,"meshes":206,"triangles":210835,"tiles":511}
+{"layout":"shanghai-gp","bytes":3406748,"meshes":134,"triangles":212679,"tiles":400}
+{"layout":"suzuka-gp","bytes":3871652,"meshes":179,"triangles":235445,"tiles":408}
+{"layout":"bahrain-gp","bytes":3834700,"meshes":137,"triangles":342523,"tiles":442}
+{"layout":"jeddah-gp","bytes":4384612,"meshes":176,"triangles":351447,"tiles":454}
+{"layout":"miami-gp","bytes":3613108,"meshes":211,"triangles":284116,"tiles":358}
+{"layout":"imola-gp","bytes":3100652,"meshes":195,"triangles":193859,"tiles":373}
+{"layout":"monaco-gp","bytes":5017656,"meshes":220,"triangles":274319,"tiles":209}
+{"layout":"barcelona-gp","bytes":3287600,"meshes":167,"triangles":206933,"tiles":319}
+{"layout":"montreal-gp","bytes":3118772,"meshes":164,"triangles":187005,"tiles":385}
+{"layout":"hungaroring-gp","bytes":3186732,"meshes":157,"triangles":190316,"tiles":326}
+{"layout":"zandvoort-gp","bytes":3325152,"meshes":156,"triangles":182871,"tiles":272}
+{"layout":"monza-gp","bytes":3415840,"meshes":211,"triangles":219236,"tiles":432}
+{"layout":"madrid-gp","bytes":4177960,"meshes":246,"triangles":250104,"tiles":404}
+{"layout":"baku-gp","bytes":5396396,"meshes":184,"triangles":315149,"tiles":610}
+{"layout":"singapore-gp","bytes":4315444,"meshes":188,"triangles":309015,"tiles":503}
+{"layout":"mexico-city-gp","bytes":3101912,"meshes":165,"triangles":193069,"tiles":368}
+{"layout":"interlagos-gp","bytes":3509748,"meshes":147,"triangles":210450,"tiles":333}
+{"layout":"las-vegas-gp","bytes":5173552,"meshes":233,"triangles":413361,"tiles":872}
+{"layout":"lusail-gp","bytes":3612008,"meshes":158,"triangles":329715,"tiles":541}
+Production-filtered staged tree matches local production dist exactly.
+
+Compared with the published 17-layout build at 9bfcbd23f0546f6d5036b6e2219a2f0c0d91abac
+Preserved cases, including every decoded replay byte {"earlier":102,"current":222,"stations":494178,"beforeBytes":21786038,"afterBytes":19058762}
+Preserved 654 arcs on the original layouts
+Preserved 10 fits on the original layouts
+Shared stock cases 102 of 222 reduction (%) min, median, max 7.938 10.454 11.922
+
+Built worker and mounted replay tests
+
+Built solve worker
+✔ a dedicated lap thread preserves all samples and apexes, reuses the track and invalidates grip (9622.303893ms)
+✔ a blocked worker preserves the original edited solution (1419.511224ms)
+✔ a slow search keeps its worker only while completed stages advance (413.004967ms)
+✔ an edited Cup on the reverse Spielberg grade retries at half spacing in both replay paths (12740.136639ms)
 ℹ tests 4
 ℹ pass 4
 ℹ fail 0
-✔ study link, seek, transport, edit, baseline comparison and camera survive one mounted session (22058.506385ms)
-ℹ tests 1
-ℹ pass 1
-ℹ fail 0
-✔ mounted driving view loads, seeks, changes camera, repaints and replaces the car and circuit (26013.213165ms)
-ℹ tests 1
-ℹ pass 1
-ℹ fail 0
-✔ mounted driving view loads, seeks, changes camera, repaints and replaces the car and circuit (80195.785046ms)
+
+WebGL viewport
+✔ mounted driving view loads, seeks, changes camera, repaints and replaces the car and circuit (96008.122176ms)
 ℹ tests 1
 ℹ pass 1
 ℹ fail 0
 
-Audio and worklet sample checks
-Catalogue {"laps":102,"hz":48000,"channels":999757824,"seconds":10414.144,"peak":-1.75,"min200ms":-25.42,"shifts":4140}
+WebGL study with AudioWorklet
+✔ study link, seek, transport, edit, baseline comparison and camera survive one mounted session (68469.95259ms)
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+
+WebGL study with fallback sound
+✔ study link, seek, transport, edit, baseline comparison and camera survive one mounted session (61622.965315ms)
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+
+Software viewport
+✔ mounted driving view loads, seeks, changes camera, repaints and replaces the car and circuit (74289.651674ms)
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+
+Software viewport with raster worker
+✔ mounted driving view loads, seeks, changes camera, repaints and replaces the car and circuit (78001.123154ms)
+ℹ tests 1
+ℹ pass 1
+ℹ fail 0
+
+Stereo replay, worklet sample comparison and CPU benchmark
+Catalogue {"laps":222,"hz":48000,"channels":2232380160,"seconds":23253.959999999992,"peak":-1.62,"min200ms":-25.5,"shifts":9392}
 {"car":"touringRWD","hz":44100,"channels":2,"samples":11008,"peak":0.40178170800209045,"diff":0}
 {"car":"touringRWD","hz":48000,"channels":2,"samples":11008,"peak":0.4001205861568451,"diff":0}
 {"car":"momentumFWD","hz":44100,"channels":2,"samples":11008,"peak":0.6067759990692139,"diff":0}
 {"car":"momentumFWD","hz":48000,"channels":2,"samples":11008,"peak":0.6222795248031616,"diff":0}
 {"car":"aeroFormula","hz":44100,"channels":2,"samples":11008,"peak":0.5211189389228821,"diff":0}
 {"car":"aeroFormula","hz":48000,"channels":2,"samples":11008,"peak":0.556472659111023,"diff":0}
+{"vehicle":"touringRWD","module":"src/audio/engine.wasm","sr":48000,"seconds":18,"rounds":5,"msPerSecond":11.111,"microsecondsPerBlock":29.63,"times":[11.11,11.111,11.111,11.761,12.888]}
+{"vehicle":"momentumFWD","module":"src/audio/engine.wasm","sr":48000,"seconds":18,"rounds":5,"msPerSecond":13.083,"microsecondsPerBlock":34.89,"times":[12.222,13.05,13.083,15.919,16.912]}
+{"vehicle":"aeroFormula","module":"src/audio/engine.wasm","sr":48000,"seconds":18,"rounds":5,"msPerSecond":11.111,"microsecondsPerBlock":29.63,"times":[10.885,11.109,11.111,11.111,11.283]}
+
+Browser study checks
+Touch viewport, 390 × 844, built application served on loopback
+Chromium · python3 tests/check-grand-prix.py --browser chromium
+Applied and restored {'arc': 20, 'driver': 19, 'braking': 13, 'fastest': 20}
+WebKit · python3 tests/check-grand-prix.py --browser webkit
+Applied and restored {'arc': 20, 'driver': 19, 'braking': 13, 'fastest': 20}
+
+Chromium · 3D playback, toggles and audio
+suzuka-gp 2505 canvas 150km/h
+Four cameras, pitch, halo, reload, fullscreen seek and speed passed
+Playback, stereo output, mute, unmute and pause passed
+Graphics before and after playback canvas canvas
+Changed graphics webgl webgl 0.507783
+Changed graphics auto canvas 0.507783
+monaco-gp 1520 canvas 169km/h
+Verified 3D replays {'canvas': 2}
+
+WebKit · 3D playback, toggles and audio
+madrid-gp 1440 webgl 315km/h
+Four cameras, pitch, halo, reload, fullscreen seek and speed passed
+Playback, stereo output, mute, unmute and pause passed
+Graphics before and after playback webgl canvas
+Changed graphics webgl webgl 0.297162
+Changed graphics auto webgl 0.297162
+singapore-gp 130 webgl 294km/h
+Verified 3D replays {'webgl': 2}
+
+Browser pavement checks
+Chromium · python3 tests/check-grand-prix.py --browser chromium --pavement
+Verified 26767 drawn positions on the pavement in 148 views
+WebKit · python3 tests/check-grand-prix.py --browser webkit --pavement
+Verified 26767 drawn positions on the pavement in 148 views
+
+Chromium · python3 tests/check-grand-prix.py --recovery
+Recovered context-loss canvas albert-park-gp 1006 m
+Recovered model-download canvas albert-park-gp 1006 m
+Recovered worker canvas albert-park-gp 1006 m
+Recovered wasm svg albert-park-gp 1006 m
+Recovered pixels svg albert-park-gp 1006 m
+Recovered slow-auto canvas albert-park-gp 1099 m

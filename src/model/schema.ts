@@ -104,6 +104,10 @@ export interface TrackDefinition {
   country: string;
   description: string;
   canonicalDirection: 'clockwise' | 'counterclockwise';
+  /** Signed distance from the starting grid line to the timing line. */
+  gridBeforeFinishM?: number;
+  /** A reference atmosphere and dry Formula setup, where calibrated. */
+  conditions?: import('./conditions').CircuitConditions;
   /** Length defining the canonical sM coordinate, including the closing segment. */
   lengthM: number;
   centerline: CenterlineSample[];

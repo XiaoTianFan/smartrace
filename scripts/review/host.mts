@@ -44,6 +44,18 @@ if(display)Object.assign(display,{
   addEventListener:target.addEventListener.bind(target),removeEventListener:target.removeEventListener.bind(target)
 });
 if(software)surface.getContext=()=>null;
+else {
+  // This fixture specifically exercises WebGL, even on a CPU-only CI runner.
+  // Model a browser without the optional renderer-name extension. Otherwise
+  // Auto correctly redirects llvmpipe to the separate raster-worker path.
+  const webgl=new Proxy(gl,{
+    get(target,key){
+      if(key==='getExtension')return (name:string)=>name==='WEBGL_debug_renderer_info'?null:target.getExtension(name);
+      return Reflect.get(target,key);
+    }
+  });
+  surface.getContext=()=>webgl;
+}
 const host=Object.assign(new EventTarget(),{
   style:{},clientWidth:width,clientHeight:height,closest(){return scene},
   appendChild(view:unknown){assert.equal(view,display??surface)},

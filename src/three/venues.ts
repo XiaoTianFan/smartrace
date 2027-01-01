@@ -4,7 +4,8 @@ import {groundLight} from './groundLight';
 import {attachExposure} from './roadExposure';
 import {attachContact} from './roadContact';
 import {circuitAir,ridgeMaterial} from './relief';
-import {airAxis} from './atmosphere';
+import {airAxis,lightFor} from './atmosphere';
+import {lightLenses} from './floodlights';
 import {driveUrl} from '../lib/driveUrl';
 import * as T from 'three';
 import {tracks} from '../data';
@@ -27,21 +28,31 @@ function heightCorrection(track:TrackDefinition){
   const next=buildTrackGeometry(track,'forward').samples;
   const dz=Float32Array.from(old,(p,i)=>next[i].elevationM-p.elevationM);
   const grid=new Map<number,GeometrySample[]>();
+  const crossings=new Set<number>();
   const key=(x:number,z:number)=>Math.floor(x/32)*8192+Math.floor(z/32);
   for(let i=0;i<old.length;i+=4){
     const p=old[i];
     for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
       const k=key(p.x+a*32,p.y+b*32);
       const list=grid.get(k);
-      if(list)list.push(p);else grid.set(k,[p]);
+      if(!list){grid.set(k,[p]);continue}
+      // At 4 m sampling, two nearly coincident points on roads more than
+      // 4 m apart vertically indicate separate decks in this search cell.
+      if(!crossings.has(k)&&list.some(q=>Math.abs(q.elevationM-p.elevationM)>4&&
+          (q.x-p.x)**2+(q.y-p.y)**2<25))crossings.add(k);
+      list.push(p);
     }
   }
   const far=old.filter((_,i)=>i%40===0);
-  return (x:number,y:number)=>{
-    const near=grid.get(key(x,y))??far;
+  return (x:number,y:number,originalHeight?:number)=>{
+    const k=key(x,y),near=grid.get(k)??far;
+    const level=originalHeight!==undefined&&crossings.has(k)?originalHeight:undefined;
     let best=Infinity,p=near[0];
     for(const q of near){
-      const d=(x-q.x)**2+(y-q.y)**2;
+      // One vertical metre separates decks more reliably than a metre
+      // across a lane. Cap its weight for scenery above either road.
+      const penalty=level===undefined?0:9*Math.min(25,(q.elevationM-level)**2);
+      const d=(x-q.x)**2+(y-q.y)**2+penalty;
       if(d<best){p=q;best=d}
     }
     const t=(x-p.x)*p.tangentX+(y-p.y)*p.tangentY;
@@ -159,10 +170,23 @@ function sceneryMaterial(key:string,texture:(key:string,linear?:boolean)=>T.Text
     case 'Steel':
       m.metalness=.53;m.roughness=.46;break;
     case 'Glass':
+      // Façade strips can sit 30 mm off the wall. With an 84 mm near
+      // plane one 24-bit depth step already spans 64 mm at 300 m.
+      m.polygonOffset=true;m.polygonOffsetUnits=-1;
       m.metalness=.62;m.roughness=.2;break;
     case 'Water':
       m.normalMap=texture('clean_asphalt_normal',true);m.normalScale.set(.22,.19);
       m.metalness=.67;m.roughness=.24;break;
+    case 'Neon':
+      // Bake the palette into the mesh. One draw for all luminous signs in
+      // a sector, with no extra light sources or runtime texture lookups.
+      m.polygonOffset=true;m.polygonOffsetUnits=-2;
+      m.emissive.set(0xffffff);m.emissiveIntensity=1.5;
+      m.onBeforeCompile=shader=>{
+        const label='#include <emissivemap_fragment>';
+        shader.fragmentShader=shader.fragmentShader.replace(label,label+'\n totalEmissiveRadiance *= vColor.rgb;');
+      };
+      break;
     case 'Lamp':
       m.emissive.set(0xffece6);m.emissiveIntensity=2.7;break;
   }
@@ -190,10 +214,11 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
     // buildings. Only project a baked field onto its authored surface.
     const sun=correct?undefined:groundLight(track.id,texture);
     const expose=attachExposure(scene);
-    const contact=attachContact(scene);
     const sunlight=airAxis(track.id);
+    const floodlit=lightFor(track.id).floodlit;
+    const contact=attachContact(scene,floodlit);
     const replaced=new Set<T.Material>();
-    let windows=0;
+    let windows=0,towers=0;
     scene.traverse(o=>{
       if(!(o instanceof T.Mesh))return;
       const key=o.name.split('-')[0];
@@ -218,12 +243,20 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
           sun?.(mat);
           contact(mat);
         }
+        if(floodlit&&mat instanceof T.MeshStandardMaterial){
+          if(['Facade','Roof','Tower','Bank','Water','Bark','Fronds','Steel'].includes(key))mat.color.multiplyScalar(.4);
+          if(key==='Lamp')mat.emissive.set(0xe1edff);
+          if(key==='Neon')mat.emissiveIntensity=2.2;
+        }
         materials.set(key,mat);
       }
       if(key==='Paint'&&o.geometry.getAttribute('uv1')){
         o.geometry.setAttribute('panelUV',o.geometry.getAttribute('uv1'));
       }
-      if(key==='Glass')windows+=mapWindows(o.geometry);
+      if(key==='Glass'){
+        windows+=mapWindows(o.geometry);
+        towers+=o.geometry.userData.towerFaces;
+      }
       replaced.add(o.material);o.material=mat;
       if(key==='Relief'){
         o.geometry.computeBoundingSphere();
@@ -244,7 +277,7 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
         return;
       }
       if(key==='Drive')o.name='road';
-      o.receiveShadow=!['Glass','Lamp','Wire'].includes(key);
+      o.receiveShadow=!['Glass','Lamp','Neon','Wire'].includes(key);
       o.castShadow=['Facade','Fronds','Bark','Roof','Bridge','Steel','Glass','Tower','Cushion','Concrete','Guard','TyreWall'].includes(key);
       if(o instanceof T.InstancedMesh){
         if(correct){
@@ -269,20 +302,22 @@ export async function loadCircuit(track:TrackDefinition,refresh:()=>void,source?
           for(let j=0;j<a.length;j+=8){a[j+3]=-1e4;a[j+6]=1e4}
         }
         const p=o.geometry.attributes.position;
-        for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)+correct(p.getX(i),-p.getZ(i)));
+        for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)+correct(p.getX(i),-p.getZ(i),p.getY(i)));
         o.geometry.computeVertexNormals();o.geometry.computeBoundingBox();
       }
       o.geometry.computeBoundingSphere();
     });
     const glazing=materials.get('Glass');
-    if(windows&&glazing instanceof T.MeshStandardMaterial)installWindows(glazing,texture('interiors'));
+    if(windows&&glazing instanceof T.MeshStandardMaterial)installWindows(glazing,texture('interiors'),floodlit,towers>0);
+    if(floodlit&&meta.floodlights)scene.add(lightLenses(meta.floodlights,correct));
     replaced.forEach(m=>m.dispose());
     if(!scene.getObjectByName('road'))throw new Error('Circuit road missing');
     const foliage=addTreeLines(scene,{tree:meta.tree,grove:meta.grove},correct,texture);
     if(foliage)circuitAir(foliage,sunlight);
     for(const [key,mat] of materials){
       if(mat instanceof T.MeshStandardMaterial||mat instanceof T.MeshBasicMaterial){
-        circuitAir(mat,sunlight,key==='Ground'&&!!meta.reliefStepM);
+        circuitAir(mat,sunlight,key==='Ground'&&!!meta.reliefStepM,
+          floodlit&&(key==='Neon'||key==='Glass'));
       }
     }
     scene.updateMatrixWorld(true);

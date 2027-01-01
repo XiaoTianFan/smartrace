@@ -22,6 +22,7 @@ export class AudioSession {
   private blocked?:ReturnType<typeof setTimeout>;
   private running=false;
   private hidden=false;
+  private buffering=false;
   private input?:ReplayInput;
   private settings?:Mix;
   private enabled=false;
@@ -40,7 +41,7 @@ export class AudioSession {
   }
   private push(){
     const context=this.context;
-    if(!this.running||!this.enabled||!this.input||!this.settings||context?.state!=='running'||!this.engine)return;
+    if(this.buffering||!this.running||!this.enabled||!this.input||!this.settings||context?.state!=='running'||!this.engine)return;
     try{
       this.engine.update(this.input,this.settings);
       this.publish('active');
@@ -102,11 +103,19 @@ export class AudioSession {
       catch{check()}
     }
   }
-  update(input:ReplayInput,settings:Mix,playing:boolean){
+  update(input:ReplayInput,settings:Mix,playing:boolean,buffering=false){
+    const holding=this.buffering;
     this.enabled=playing&&audible(settings);
+    this.buffering=buffering;
     this.input=input;this.settings=settings;
     if(!this.enabled||this.hidden)this.pause();
-    else this.push();
+    else if(!buffering)this.push();
+    else if(!holding&&this.running){
+      // Mute the frozen car but keep the context unlocked by the Play
+      // gesture. The first fresh pose restores gain and resets the mixer.
+      this.engine?.pause();
+      if(this.status==='active')this.publish('loading');
+    }
   }
   private suspend(context:AudioContext){
     if(context.state!=='running')return;
@@ -158,6 +167,7 @@ export class AudioSession {
   }
   dispose(){
     this.release();
+    this.buffering=false;
     this.enabled=false;
     this.input=undefined;
     this.settings=undefined;

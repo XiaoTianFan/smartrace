@@ -1,9 +1,11 @@
+import {turnName} from '../lib/turnName';
 import { readPreference } from '../lib/interchange';
 import { useI18n } from '../i18n';
 import { createContext, memo, useContext, useState } from 'react';
 import { effectiveParameters, parameterRanges, straightAfter, type LapComparison, type LapFrame, type LapResult, type LineParameters, type LineSetup, type VehicleProfile } from '../model';
 import { deltaClass, formatDelta } from './Icons';
 import {FrictionCircle} from './FrictionCircle';
+import {TurnReference,type CornerStudy} from './TurnReference';
 
 export type ParameterKey = keyof LineParameters;
 export type ParameterScope = 'section' | 'global';
@@ -31,6 +33,7 @@ const pedals:typeof controls=[
 function signed(n:number){return (n>0?'+':'')+Math.round(100*n)+'%';}
 
 interface Props {
+  onInspect:(study:CornerStudy)=>void;
   trackLengthM:number;
   comparison: LapComparison; frame:LapFrame; selectedId: string; setup: LineSetup; vehicle: VehicleProfile; guide?: TurnGuide;
   onParameter: (key: ParameterKey, value: number, scope: ParameterScope) => void;
@@ -46,7 +49,7 @@ function LiveFriction({lap}:{lap:LapResult}){
 export function TurnInspector({frame,...controls}:Props){
   return <Cursor.Provider value={frame}><TurnControls {...controls}/></Cursor.Provider>;
 }
-const TurnControls=memo(function TurnControls({ comparison, selectedId, setup, vehicle, guide, onParameter, onReset, onSetBaseline, onResetBaseline,trackLengthM }: Omit<Props,'frame'>) {
+const TurnControls=memo(function TurnControls({ comparison, selectedId, setup, vehicle, guide, onInspect, onParameter, onReset, onSetBaseline, onResetBaseline,trackLengthM }: Omit<Props,'frame'>) {
   const {t} = useI18n();
   const [scope, setScope] = useState<ParameterScope>('section');
   const [mode,setMode]=useState<'detail'|'friction'>(()=>{try{return readPreference('smartrace.inspector.v1')==='friction'?'friction':'detail';}catch{return 'detail';}});
@@ -73,7 +76,7 @@ const TurnControls=memo(function TurnControls({ comparison, selectedId, setup, v
   const entry = pace === 'kink' || pace === 'fast' ? 'Settle the platform; preserve the arc.' : values.brakeUtilization < .8 ? 'Brake earlier with a gentler deceleration.' : 'Build braking first, then release as you turn.';
   const apex = isLate ? 'Later contact; finish more rotation first.' : isEarly ? 'Earlier contact; watch the remaining exit.' : 'Neutral contact; keep the line continuous.';
   const exit = values.exitWidth > .6 ? 'Unwind steering and use the available width.' : 'Hold a tighter exit for the next connection.';
-  const title = /^T\d+[a-z]?$/i.test(corner?.label||selectedId) ? t("TURN {number}",{number:(corner?.label||selectedId).replace(/^T/i,'').padStart(2,'0')}) : t(corner?.label||selectedId);
+  const title = turnName(selectedId,corner?.label||selectedId,t,true);
   const modeAction = t(mode === 'detail' ? 'Show friction circle' : 'Show turn details');
   return <aside className="turn-inspector" aria-label={t("Turn setup")} data-mode={mode}>
     <div className="inspector-heading-row">
@@ -84,12 +87,14 @@ const TurnControls=memo(function TurnControls({ comparison, selectedId, setup, v
       </div>
     </div>
     {mode==='friction'?<LiveFriction lap={comparison.candidate}/>:<>
-    <dl className="technique-rows"><div><dt>{t("Entry")}</dt><dd>{t(guide?.entry || entry)}</dd></div><div><dt>{t("Apex")}</dt><dd>{t(guide?.apex || apex)}</dd></div><div><dt>{t("Exit")}</dt><dd>{t(guide?.exit || exit)}</dd></div>{guide?.gain&&<div className="gain-row"><dt>{t("Gain")}</dt><dd>{t(guide.gain)}</dd></div>}</dl>
+    <TurnReference lap={comparison.candidate} turn={selectedId} onInspect={onInspect}>
+      <dl className="technique-rows"><div><dt>{t("Entry")}</dt><dd>{t(guide?.entry || entry)}</dd></div><div><dt>{t("Apex")}</dt><dd>{t(guide?.apex || apex)}</dd></div><div><dt>{t("Exit")}</dt><dd>{t(guide?.exit || exit)}</dd></div>{guide?.gain&&<div className="gain-row"><dt>{t("Gain")}</dt><dd>{t(guide.gain)}</dd></div>}</dl>
+    </TurnReference>
     <div className="speed-metrics">
       <div><span>{t("Entry")}</span><strong>{section?.entrySpeedKph.toFixed(1) ?? '—'}</strong></div>
       <div><span>{t("Minimum")}</span><strong>{section?.minimumSpeedKph.toFixed(1) ?? '—'}</strong></div>
       <div><span>{t("Exit")}</span><strong>{section?.exitSpeedKph.toFixed(1) ?? '—'}</strong></div>
-      <span className="metrics-unit">km/h</span>
+      <span className="metrics-unit">{t('Candidate')} · km/h</span>
     </div>
     <div className="section-metrics"><span>{t("Time")} <strong>{section?.timeS.toFixed(3) ?? '—'} s</strong></span><span>{t("Delta")} <strong className={deltaClass(delta)}>{formatDelta(delta)}</strong></span></div>
     </>}

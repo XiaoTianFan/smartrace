@@ -11,4 +11,5 @@ from landmarks import landmarks
 landmarks(scene)
 from landscape import landscape
 landscape(scene)
+if getattr(scene,'lights',None):scene.meta['floodlights']=scene.lights
 scene.builder.export(bool(os.environ.get('SAVE_BLEND')))

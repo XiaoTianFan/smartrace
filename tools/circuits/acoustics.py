@@ -11,7 +11,7 @@ from scipy.ndimage import gaussian_filter1d
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).parent))
-from road import Circuit, ROOT, blurred
+from road import Circuit, ROOT, blurred, between
 from structures import structures, glyphs
 
 
@@ -60,13 +60,21 @@ def export(path):
     glyphs.cache_clear()
     c.road()
     structures(c)
+    if c.region:
+        from landmarks import landmarks
+        landmarks(c)
     crowd = audience(c)
     overhead = np.zeros(c.n)
-    for gate in [38, *c.a.bridges]:
+    for gate in [c.grid+38, *c.a.bridges]:
         if c.id == 'jarama' and gate > c.L-78:
             continue
         dx = (c.s-gate+c.L/2) % c.L-c.L/2
         overhead = np.maximum(overhead, np.exp(-.5*(dx/5.5)**2))
+
+    if hasattr(c.region, 'overhead'):
+        overhead = np.maximum(overhead, c.region.overhead(c))
+    if c.id == 'suzuka':
+        overhead = np.maximum(overhead, between(c.s,2544,2575,6))
 
     # Header + tyre map + 34 bytes per section. Same spacing as the collision deck,
     # including the one-metre seam on odd-length station grids.

@@ -39,7 +39,7 @@ test('all production replay files match their precise setup, vehicle, version an
     assert.ok(lap.samples.every(s=>s.friction?.model==='axle'&&Number.isFinite(s.friction.total.utilization)));
     checked++;
   }
-  assert.equal(checked,102);
+  assert.equal(checked,222);
 });
 
 test('stream decoder is lossless and gracefully rejects a truncated or stale file',async t=>{

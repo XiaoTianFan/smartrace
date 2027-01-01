@@ -290,3 +290,27 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+## 2025 and 2026 Formula 1 calendar expansion
+
+The 20 additional plan-view paths adapt Tomislav Bacinger’s f1-circuits data at https://github.com/bacinger/f1-circuits/tree/fda4a2f74728fa033c81ba8d3b628966a4a095d2/circuits . Copyright (c) 2019-2025 Tomislav Bacinger. The MIT notice and permission above apply to these paths. The source files and mapping are in data-sources/season26. Each circuit lists its individual file in Model / sources. The changes include local projection, smoothing, correction against FIA drawings, length scaling, a control-line origin, turn references and estimated profiles for width, banking and relative height.
+
+The new circuits cover Melbourne, Shanghai, Suzuka, Sakhir, Jeddah, Miami, Imola, Monaco, Barcelona, Montréal, Budapest, Zandvoort, Monza, Madrid, Baku, Singapore, Mexico City, São Paulo, Las Vegas and Lusail. The 2027 list uses the published schedule for browsing. It does not predict the exact configuration of future events.
+
+Qualifying statistics are calculations from OpenF1 (https://openf1.org/docs/), F1Archive (https://f1archive.org/docs), FIA timing maps and the linked championship results. Video observations refer to the original qualifying onboards published by Formula 1. The browser presents numeric summaries, coarse lane estimates and links to the original footage. Separate sessions are identified in docs/pace/season26. The films, map artwork, photographs, timekeeping sheets and logos remain with their respective publishers.
+
+Copernicus DEM and ESA WorldCover credits above also apply to the surrounding terrain here. The road surface and structures are independent reconstructions. The designs, estimates and timing simulations are unofficial and unsuitable for real driving guidance. SmartRace is unaffiliated with the FIA, Formula 1, teams, drivers and venues.
+
+### Road height, banking and width estimates
+
+For the seven roads below, SmartRace estimates relative heights and local slopes using cross sections of public terrain data. Selected width estimates also use painted edges observed in orthophotos. SmartRace registers the measurements to its own routes, fits smooth profiles, handles grade-separated areas and uses local zero at the timing line. The measurements do not certify present-day conditions. The original rasters, imagery and point clouds are not included. Attribution does not imply endorsement.
+
+Creative Commons Attribution 4.0 International (CC BY 4.0) terms for the indicated sources are at https://creativecommons.org/licenses/by/4.0/ .
+
+- Barcelona. Institut Cartogràfic i Geològic de Catalunya (ICGC), 2021–2023 territorial elevation model and 2024–2025 territorial orthophotos. CC BY 4.0. https://www.icgc.cat/ca/Geoinformacio-i-mapes/Dades-i-productes/Elevacions/Elevacions-territorial/Models-delevacions and https://geoserveis.icgc.cat/servei/catalunya/orto-territorial/wms?SERVICE=WMS&REQUEST=GetCapabilities
+- Zandvoort. Rijkswaterstaat, AHN4 (2020–2022) via PDOK, CC0, https://creativecommons.org/publicdomain/zero/1.0/ . Dutch aerial imagery © Beeldmateriaal 2024 and 2025 via PDOK, CC BY 4.0, https://www.beeldmateriaal.nl/dataroom
+- Imola. Agenzia regionale per la sicurezza territoriale e la protezione civile, Emilia-Romagna, APC Fiumi 2024 DTM and orthophotography. Regione Emilia-Romagna, Archivio Cartografico, RER 2022 DTM and orthophotography. CC BY 4.0. https://geoportale.regione.emilia-romagna.it/catalogo/dati-cartografici/altimetria/layer-25 and https://geoportale.regione.emilia-romagna.it/catalogo/dati-cartografici/altimetria/layer-3
+- Monaco. © IGN, MNT LiDAR HD, mission 21LHD8SP, acquired May–June 2021, published 2025. Licence Ouverte 2.0. https://www.data.gouv.fr/datasets/mnt-lidar-hd and https://www.etalab.gouv.fr/licence-ouverte-open-licence/
+- Montréal. Natural Resources Canada, HRDEM, CMM 2023 and 2024. Contains information licensed under the Open Government Licence – Canada. https://open.canada.ca/en/open-government-licence-canada and https://datacube.services.geo.ca/api/collections/hrdem-lidar
+- Miami. U.S. Geological Survey, 3D Elevation Program, Miami-Dade D23, tile x57y288, 1 m DEM, 2023–2024 project. https://www.sciencebase.gov/catalog/item/69423b62d4be02297efc2c65
+- Interlagos. São Paulo City Hall (PMSP), Municipal Secretariat for Urban Development (SMDU) and Mapa 3D Digital da Cidade (M3DC). São Paulo, Brazil Lidar Survey 2017, distributed by OpenTopography (2024), https://doi.org/10.5069/G9NV9GD1 . Public AWS registry https://registry.opendata.aws/pmsp-lidar/ . The source point cloud is available under GNU GPLv3 at https://www.gnu.org/licenses/gpl-3.0.html . SmartRace uses independent estimates of local road angles and height differences. The asphalt was replaced after this survey.

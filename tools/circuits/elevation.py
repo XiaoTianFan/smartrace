@@ -41,6 +41,11 @@ def tile(key, files, hashes):
     fn = DEST / (key+'.tif')
     stem = f'Copernicus_DSM_COG_10_{key}_00_DEM'
     url = URL + stem + '/' + stem + '.tif'
+    # The public AWS release of GLO-30 has no N40 E049 cell.
+    # Use Copernicus GLO-90 for the distant terrain around Baku.
+    coarse = key == 'N40_00_E049'
+    if coarse:
+        url = url.replace('-30m','-90m').replace('COG_10_', 'COG_30_')
     if key in files:
         return str(fn)
     if not fn.exists():
@@ -48,7 +53,7 @@ def tile(key, files, hashes):
         subprocess.run(['curl','-fsSL','--max-time','140','--retry','2','--proto','=https',
                         url,'-o',str(tmp)], check=True)
         info = gdal.Open(str(tmp))
-        assert info.RasterYSize == 3600 and info.RasterXSize >= 1200
+        assert info.RasterYSize == (1200 if coarse else 3600) and info.RasterXSize >= (400 if coarse else 1200)
         del info
         tmp.rename(fn)
     h = hashlib.sha256(fn.read_bytes()).hexdigest()
@@ -99,6 +104,7 @@ def main():
     parser.add_argument('--record',action='store_true',help='Write the full source manifest after review')
     args = parser.parse_args()
     index = json.loads((ROOT / 'src' / 'data' / 'tracks-grandprix.json').read_text())
+    index += json.loads((ROOT / 'src' / 'data' / 'tracks-season26.json').read_text())
     tracks = {t['id']: t for t in index if t.get('georeference') and not t['id'].startswith('yas-marina')}
     DEST.mkdir(parents=True,exist_ok=True)
     previous = json.loads(CATALOG.read_text()) if CATALOG.exists() and not args.record else {}

@@ -86,6 +86,37 @@
     "georeference": {
       "$ref": "#/$defs/georeference"
     },
+    "gridBeforeFinishM": {
+      "type": "number",
+      "description": "Signed metres from the grid line to the timing line in the forward direction. A negative value places the grid after the timing line."
+    },
+    "conditions": {
+      "type": "object",
+      "description": "Reference atmosphere and calibrated dry Formula setup.",
+      "properties": {
+        "airDensityKgM3": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 1.35
+        },
+        "formulaGrip": {
+          "type": "number",
+          "minimum": 0.75,
+          "maximum": 1.1
+        },
+        "formulaAero": {
+          "type": "number",
+          "minimum": 0.8,
+          "maximum": 1.25
+        }
+      },
+      "required": [
+        "airDensityKgM3",
+        "formulaGrip",
+        "formulaAero"
+      ],
+      "additionalProperties": false
+    },
     "timingSectors": {
       "type": "array",
       "minItems": 1,

@@ -11,7 +11,8 @@ export type VisibleWheel={
 
 const clips=studyData.readings as Record<string,VisibleWheel[]>;
 export function wheelChoices(lap:Pick<LapResult,'trackId'|'direction'|'vehicleId'>,nextEra=false) {
-  return !nextEra&&lap.direction==='forward'&&lap.vehicleId==='aeroFormula'?clips[lap.trackId]??[]:[];
+  if(lap.direction!=='forward'||lap.vehicleId!=='aeroFormula')return [];
+  return (clips[lap.trackId]??[]).filter(f=>(f.year===2026)===nextEra);
 }
 
 /** Use independent line segments. In particular, a masked hairpin is not

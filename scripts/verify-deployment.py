@@ -32,6 +32,7 @@ def verify_download(file):
     if 'schema' in file.parts:assert json.loads(payload)['title'].startswith('SmartRace ')
 downloads=[p for folder in ('schema','circuits','optimization')
            for p in Path('public',folder).glob('*') if p.suffix in ('.json','.csv','.pdf')]
+downloads.append(Path('public/NOTICE.txt'))
 with ThreadPoolExecutor(max_workers=4) as pool:
     list(pool.map(verify_download,downloads))
 print(json.dumps({'matchedDownloads':len(downloads)}),flush=True)
@@ -97,7 +98,7 @@ print('Entry, WebGL and worker chunks:',entry,chunk,worker,len(urls),'drive reso
 def verify(path):
     f,digest=required[path]
     body=fetch(path,raw=f.suffix=='.slp')
-    if f.suffix=='.slp' and body.startswith((b'SLAP',b'SLD2')):
+    if f.suffix=='.slp' and body.startswith((b'SLAP',b'SLD2',b'SLD3')):
         assert body==gzip.decompress(f.read_bytes())
     else:
         assert hashlib.sha256(body).hexdigest()==digest,'Digest mismatch '+path
@@ -127,12 +128,16 @@ if args.dist:
     assert not (args.dist/'studio').exists()
     for pattern in ('studio-*','old-*.jpg','new-*.jpg'):
         assert not list((args.dist/'assets').glob(pattern)),pattern+' should be excluded'
-    outputs=[f for f in (args.dist/'assets').glob('*') if f.suffix in {'.js','.css','.wasm','.woff','.woff2'}]
+    # The circuit picker loads its SVG outlines only when opened. Verify that
+    # sprite and all other top-level bundle assets, including new file types.
+    outputs=[f for f in (args.dist/'assets').iterdir() if f.is_file()]
+    outlines=[f for f in outputs if f.match('circuit-outlines-*.svg')]
+    assert len(outlines)==1 and outlines[0].name in code, 'Missing circuit picker artwork'
     def match_output(f):
         assert fetch('/assets/'+f.name)==f.read_bytes(),f.name+' differs from dist'
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(match_output,outputs))
-    print('Matched production scripts, styles, fonts and WebAssembly',len(outputs),flush=True)
+    print('Matched production scripts, styles, fonts, artwork and WebAssembly',len(outputs),flush=True)
 if args.trace:
     records=[json.loads(line[9:]) for line in args.trace.read_text().splitlines() if line.startswith('Requests ')]
     assert records,'No renderer requests in log'
@@ -140,5 +145,7 @@ if args.trace:
     for record in records:
         files=set(record['files'])
         assert sum(f.endswith('.glb') for f in files)==2 and sum(f.endswith('.slp') for f in files)==1
-        print(json.dumps({'layout':record['track'],'car':record['vehicle'],'files':len(files),
+        direction=next(f for f in files if f.endswith('.slp')).split('.')[-2]
+        assert direction in ('forward','reverse')
+        print(json.dumps({'layout':record['track'],'car':record['vehicle'],'direction':direction,'files':len(files),
             'sceneBodyBytes':sum(sizes[f] for f in files)}))

@@ -3,18 +3,17 @@ import {solveStudy} from './solveStudy';
 import { parameterRanges, type LapResult, type LineSetup, type TrackDefinition, type VehicleProfile } from '../model';
 import type { OptimizationCatalogRecord } from '../model/optimizationCatalog';
 import { driveUrl } from './driveUrl';
+import { takeLap } from './driveFetch';
 import { replayPath, unpackReplay } from './replayFile';
 import { retainRacingApexes } from './racingApex';
 
 /** A stock file is optional. Decode its gzip integrity check before accepting
  * any data, and fall back to the original solver if unavailable or stale. */
 export async function getStockLap(track: TrackDefinition, vehicle: VehicleProfile, record: OptimizationCatalogRecord) {
-  const controller = new AbortController();
+  const {controller,bytes}=takeLap(driveUrl(replayPath(record)));
   const timer = setTimeout(() => controller.abort(), 2200);
   try {
-    const response = await fetch(driveUrl(replayPath(record)), {signal: controller.signal});
-    if (!response.ok) return;
-    let buffer = await response.arrayBuffer();
+    let buffer = await bytes;
     // Vercel serves precompressed files with Content-Encoding. Local development
     // or generic static hosting can instead send the original gzip envelope.
     if (buffer.byteLength >= 2 && new DataView(buffer).getUint16(0) === 0x1f8b) {

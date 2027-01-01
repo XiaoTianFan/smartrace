@@ -1,3 +1,4 @@
+import {inConditions} from '../model/conditions';
 import type { LapResult, LapSample, TrackDefinition, VehicleProfile } from '../model/schema';
 import type { OptimizationCatalogRecord } from '../model/optimizationCatalog';
 import { MODEL_VERSION, estimateSteering, pedalState, solvedSample, prepareCurve } from '../model/engine';
@@ -5,7 +6,7 @@ import {registerLine,type LineSample} from '../model/lineSeries';
 import { roadLoads, vehicleForceState } from '../model/vehicleDynamics';
 import {wingOpening} from '../model/straightMode';
 import type { RacingApex } from './racingApex';
-import { rawMagic, packedMagic, restoreColumns } from './replayCodec';
+import { rawMagic, legacyMagic, packedMagic, restoreColumns } from './replayCodec';
 
 /** Lossless little-endian columns. The solver's curvature envelope used for
  * the force calculation is distinct from the curvature seen at the wheel. */
@@ -33,7 +34,7 @@ export type ReplayIdentity = Pick<OptimizationCatalogRecord, 'trackFingerprint'|
 export function unpackReplay(buffer: ArrayBuffer, track: TrackDefinition, vehicle: VehicleProfile, record: ReplayIdentity) {
   const first = new DataView(buffer);
   const magic = first.getUint32(0);
-  if ((magic !== rawMagic && magic !== packedMagic) || new Uint8Array(new Uint16Array([1]).buffer)[0] !== 1)
+  if ((magic !== rawMagic && magic !== packedMagic && magic !== legacyMagic) || new Uint8Array(new Uint16Array([1]).buffer)[0] !== 1)
     throw new Error('Unsupported replay format');
   const size = first.getUint32(4, true);
   const start = 8 + Math.ceil(size / 8) * 8;
@@ -47,8 +48,8 @@ export function unpackReplay(buffer: ArrayBuffer, track: TrackDefinition, vehicl
       JSON.stringify(lap.setup) !== JSON.stringify(record.setup))
     throw new Error('Replay does not match this study');
   const count = (replayColumns.length + 1) * n;
-  const d = magic === packedMagic
-    ? restoreColumns(new Uint8Array(buffer, start, count * 8))
+  const d = magic !== rawMagic
+    ? restoreColumns(new Uint8Array(buffer, start, count * 8), magic)
     : new Float64Array(buffer, start, count);
   const corner = new Uint8Array(buffer, start + d.byteLength, n);
   // Keep exact diagnostic frames near the moving cursor without retaining
@@ -57,6 +58,7 @@ export function unpackReplay(buffer: ArrayBuffer, track: TrackDefinition, vehicl
   const nearby=new Array<LapSample>(256);
   const steering=lap.steeringModel;
   const times=new Float64Array(n),distances=new Float64Array(n);
+  vehicle=inConditions(vehicle,track.conditions);
   const mu = vehicle.frictionCoefficient * Math.max(.75, Math.min(1.15, lap.setup.gripScale ?? 1));
   const wrap = (x: number) => ((x % 1) + 1) % 1;
   let time = 0, distance = 0;

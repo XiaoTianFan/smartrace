@@ -88,6 +88,38 @@ test('stereo baseline separates from the study, pans and shifts pitch with relat
   assert.ok(point({view:'onboard'}).wind>point({view:'map'}).wind);
 });
 
+test('tunnels and bridge decks add reflections on the correct stretch in both directions',()=>{
+  const box=new RevCounter(vehicle).box;
+  const segments=[
+    ['monaco-gp',[1525,1650,1755,1875]],
+    ['madrid-gp',[1630,1660,4090,4130,4175]],
+    ['miami-gp',[3535,3571]],
+    ['monza-gp',[3627]],
+    ['suzuka-gp',[2559]],
+  ] as const;
+  for(const [id,stations] of segments){
+    const road=tracks.find(t=>t.id===id)!;
+    const field=new Surface(bytes('public/drive/acoustics/'+id+'.srf'),road.lengthM);
+    function reflections(front:number,reverse=false){
+      const left=new Contact(),right=new Contact();
+      // These coefficients depend on the front axle's longitudinal
+      // station only. Hold it fixed as the chassis flips.
+      const frame={...start,canonicalSM:front+(reverse?1:-1)*box.halfBase};
+      field.sample(frame,box,reverse?'reverse':'forward',left,right);
+      return [left.reflection,right.reflection];
+    }
+    for(const station of stations){
+      const f=reflections(station),r=reflections(station,true);
+      assert.ok(Math.min(...f)>=.44,id+' at '+station+' m '+f);
+      assert.ok(Math.abs(f[0]-r[1])+Math.abs(f[1]-r[0])<1e-6);
+    }
+    if(id==='suzuka-gp'){
+      // The same X/Y at 130R is open to the sky.
+      assert.ok(Math.min(...reflections(4932))<.3);
+    }
+  }
+});
+
 test('all venues carry matching sections, real tyre footprints distinguish paint, rib, gravel, and opposite travel',()=>{
   for(const t of tracks){
     const buf=bytes('public/drive/acoustics/'+t.id+'.srf');

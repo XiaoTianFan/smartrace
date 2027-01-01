@@ -48,17 +48,20 @@ def inventory(build: Path):
 
 def main():
     previous, current = map(inventory, map(Path, sys.argv[1:]))
-    assert previous.keys() == current.keys()
+    assert previous.keys() <= current.keys(), 'Missing a layout or replay from the previous release'
     out = csv.writer(sys.stdout, lineterminator="\n")
     out.writerow(["layout", "vehicle", "direction", "previousShellB", "previousPageB",
                   "previousReplayB", "currentShellB", "currentPageB", "currentReplayB",
                   "previousTotalB", "currentTotalB", "savedPct"])
     changes = []
-    for key, a in sorted(previous.items()):
-        b = current[key]
+    for key, b in sorted(current.items()):
+        if key not in previous:
+            out.writerow([*key, "", "", "", *b, "", sum(b), ""])
+            continue
+        a = previous[key]
         changes.append(100 * (sum(a) - sum(b)) / sum(a))
         out.writerow([*key, *a, *b, sum(a), sum(b), round(changes[-1], 3)])
-    print("Stock cases", len(changes), "reduction (%) min, median, max",
+    print("Shared stock cases", len(changes), "of", len(current), "reduction (%) min, median, max",
           *(round(v, 3) for v in [min(changes), median(changes), max(changes)]), file=sys.stderr)
 
 

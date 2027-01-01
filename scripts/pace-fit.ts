@@ -1,7 +1,8 @@
 /** Optional within-lap calibration exercise. The production time search runs
  * first, with no target speeds or lap times. Here only ordinary section
  * sliders can move. No per-station commands are copied to a replay. */
-import {readFileSync,writeFileSync} from 'node:fs';
+import {existsSync,readFileSync,writeFileSync} from 'node:fs';
+import {driverSignature,eligibleClips} from './driver-sources';
 import {tracks} from '../src/data';
 import {optimizationRecordFor} from '../src/lib/optimizedDefaults';
 import {lapBraking,type BrakingEvent} from '../src/lib/paceStops';
@@ -21,9 +22,9 @@ const source=process.env.PACE_CATALOG?file<any>(process.env.PACE_CATALOG):undefi
 const dir='qa/pace/drivers/';
 const clip=process.argv[2];
 const target=file<Target>(dir+clip+'.json');
-const meta=file<Record<string,{layout:string;role:string;year:number;driver:string}>>('tools/pace/onboards.json')[clip];
-if(meta.role!=='guide'||target.key!==clip||target.layout!==meta.layout||target.year!==meta.year||
-    target.driver!==meta.driver||target.year>=2025)throw new Error('Only preselected training laps are eligible.');
+const meta=eligibleClips[clip];
+if(!meta||meta.role!=='guide'||target.key!==clip||target.layout!==meta.layout||target.year!==meta.year||
+    target.driver!==meta.driver||target.year>=2026)throw new Error('Only preselected training laps are eligible.');
 const track=tracks.find(t=>t.id===target.layout)!;
 const car=vehicleProfiles.find(c=>c.id==='aeroFormula')!;
 const record=optimizationRecordFor(track,car,'forward',source);
@@ -104,10 +105,34 @@ function assess(lap:LapResult){
 type Change=Partial<LineParameters>;
 type Trial=ReturnType<typeof assess>&{setup:LineSetup};
 const tries:Trial[]=[];
+const reserve:Trial[]=[];
 let attempts=0;
 const initial=simulateLap(track,car,record.setup);
 if(Math.abs(initial.lapTimeS-record.optimizedTimeS)>1e-7)throw new Error('Check the base setup');
 const baseline={...assess(initial),setup:record.setup};
+const signature=driverSignature('pace-fit',target,record);
+const output=(process.env.PACE_FIT_OUT||dir)+clip+'-fit.json';
+const recheck=process.argv.includes('--recheck');
+if(recheck||(process.argv.includes('--reuse')&&existsSync(output))){
+  const prior=file<{signature?:string;base:string;fit:string;corners:LineSetup['corners'];
+    baseline:typeof baseline.metrics;result:typeof baseline.metrics;proof:NonNullable<ReturnType<typeof confirm>>}>(output);
+  if(prior.signature===signature||(!prior.signature&&recheck)){
+    const setup={...record.setup,corners:prior.corners};
+    const replay={...assess(simulateLap(track,car,setup)),setup};
+    const proof=confirm(replay);
+    const equal=(a:object,b:object)=>Object.entries(a).every(([key,value])=>{
+      const saved=(b as Record<string,unknown>)[key];
+      return value===saved||(typeof value==='number'&&typeof saved==='number'&&Math.abs(value-saved)<1e-7);
+    });
+    if(prior.base!==setupFingerprint(record.setup)||prior.fit!==setupFingerprint(setup)||
+        !equal(baseline.metrics,prior.baseline)||!equal(replay.metrics,prior.result)||!proof||!equal(proof,prior.proof))
+      throw new Error('Driver replay does not reproduce saved metrics or clearance for '+clip);
+    if(!prior.signature)writeFileSync(output,JSON.stringify({...prior,signature},null,2)+'\n');
+    console.log('Verified driver inputs, full resolution metrics and clearance',clip);
+    process.exit(0);
+  }
+  if(recheck)throw new Error('Driver inputs changed for '+clip);
+}
 let best=baseline;
 
 function trial(setup:LineSetup){
@@ -125,7 +150,10 @@ function trial(setup:LineSetup){
       value.metrics.missed<=baseline.metrics.missed && value.metrics.speed<=baseline.metrics.speed+.25 &&
       value.metrics.throttle<=baseline.metrics.throttle+.40 && value.metrics.brake<=baseline.metrics.brake+.5 &&
       value.metrics.bands>=baseline.metrics.bands-1 && value.metrics.shortfall<=baseline.metrics.shortfall+.005 &&
-      (!value.metrics.wheel||value.metrics.wheel<=baseline.metrics.wheel!+.25))tries.push(value);
+      (!value.metrics.wheel||value.metrics.wheel<=baseline.metrics.wheel!+.25)){
+    tries.push(value);
+    reserve.push(value);
+  }
   return value;
 }
 
@@ -381,12 +409,87 @@ function verified(joint:boolean){
   }
 }
 
+// If a tightly matched lap has no joint winner, identify changes that solve
+// different parts of the problem. A whole-lap trial at a single corner
+// measures its effect on the next straight, braking minima and wheel inputs.
+// Combine these estimates with a bounded beam. Only ordinary lap simulations
+// can enter the shortlist, and the acceptance and clearance tests stay fixed.
+function localRepair(){
+  priority.clear();
+  tries.length=0;
+  tries.push(...reserve);
+  const prior=verified(true);
+  if(prior)return prior;
+  best=baseline;
+  const a=baseline.metrics;
+  const values=(t:Trial)=>{
+    const b=t.metrics;
+    return [b.cost-a.cost,b.speed-a.speed,b.throttle-a.throttle,b.brake-a.brake,
+      a.bands-b.bands,b.missed-a.missed,b.minKph-a.minKph,(b.wheel??0)-(a.wheel??0),
+      b.seconds-a.seconds,b.shortfall-a.shortfall];
+  };
+  const over=(x:number)=>Math.max(0,x);
+  function loss(v:number[],pressure:number){
+    const [cost,speed,gas,brake,lanes,missing,minimum,wheel,time,band]=v;
+    const delay=over(Math.abs(time+a.seconds-target.time)-timeRange);
+    const debt=over(cost)+.12*over(speed)+.22*over(gas)+.1*over(brake)+
+      .075*over(lanes)+.8*over(missing)+.06*over(minimum)+.14*over(wheel)+
+      .8*delay+2*over(band-.005);
+    return pressure*debt+cost+.01*speed+.03*gas+.014*brake+.008*wheel+.01*minimum+.006*lanes;
+  }
+
+  const measured=new Map<string,Trial>();
+  const zero=values(baseline);
+  const options=corners.map((_,i)=>{
+    const out=[{change:{} as Change,delta:zero}];
+    const moves:Change[]=[{apexShift:.01},{apexShift:-.01},{turnInShift:.02},{turnInShift:-.02},
+      {exitShift:.02},{exitShift:-.02},{entryWidth:.03},{entryWidth:-.03},
+      {apexWidth:.03},{apexWidth:-.03},{exitWidth:.03},{exitWidth:-.03},
+      {lineBias:.03},{lineBias:-.03},{throttleRiseS:-.06},{throttleRiseS:.08},
+      {brakeReleaseS:-.05},{brakeReleaseS:.05},{throttleUtilization:-.01},
+      {brakeUtilization:-.01},{liftDistanceM:3}];
+    for(const change of moves){
+      const line=structuredClone(baseline.setup);
+      apply(baseline.setup,i,change,line);
+      const key=setupFingerprint(line);
+      if(measured.has(key))continue;
+      const entry=trial(line);
+      if(!entry)continue;
+      measured.set(key,entry);
+      out.push({change,delta:values(entry)});
+    }
+    return out;
+  });
+  type State={edits:Change[],value:number[],score:number};
+  for(const weight of [1,6,40,300]){
+    let beam:State[]=[{edits:[],value:zero,score:0}];
+    for(const choices of options){
+      const next:State[]=[];
+      for(const row of beam)for(const {change,delta} of choices){
+        const value=row.value.map((v,i)=>v+delta[i]);
+        next.push({edits:[...row.edits,change],value,score:loss(value,weight)});
+      }
+      next.sort((a,b)=>a.score-b.score);
+      beam=next.slice(0,60);
+    }
+    for(const {edits} of beam.slice(0,12)){
+      const setup=structuredClone(baseline.setup);
+      edits.forEach((change,i)=>apply(baseline.setup,i,change,setup));
+      const key=setupFingerprint(setup);
+      if(measured.has(key))continue;
+      const test=trial(setup);
+      if(test)measured.set(key,test);
+    }
+  }
+  console.log(clip,'joint recovery',attempts,tries.filter(improvement).length,'eligible');
+  return verified(true);
+}
+
 // The exploration pass supplies a seed, never a UI preset. Re-run with a
 // stronger penalty starting at the stock line if the first pass cannot
 // preserve speed, pedal, wheel, lane and time constraints simultaneously.
 priority.set(best,1);
 const seed=verified(false);
-if(!seed)throw new Error('No feasible seed for '+clip);
 function search(start:Trial,balanced:boolean){
   best=start;
   tries.length=0;
@@ -394,11 +497,11 @@ function search(start:Trial,balanced:boolean){
   priority.clear();
   return refine(balanced);
 }
-const solution=search(seed.candidate,false)??search(seed.candidate,true);
+const solution=(seed&&(search(seed.candidate,false)??search(seed.candidate,true)))??localRepair();
 if(!solution)throw new Error('No verified joint improvement for '+clip);
 const {candidate,proof,key}=solution;
-const row={clip,layout:track.id,year:target.year,driver:target.driver,referenceS:target.time,attempts,
+const row={clip,signature,layout:track.id,year:target.year,driver:target.driver,referenceS:target.time,attempts,
   base:setupFingerprint(record.setup),fit:key,corners:candidate.setup.corners,proof,
   baseline:baseline.metrics,result:candidate.metrics};
-writeFileSync((process.env.PACE_FIT_OUT||dir)+clip+'-fit.json',JSON.stringify(row,null,2)+'\n');
+writeFileSync(output,JSON.stringify(row,null,2)+'\n');
 console.log(clip,JSON.stringify(row));

@@ -7,6 +7,9 @@ import {tracks} from '../src/data';
 import {optimizationRecordFor} from '../src/lib/optimizedDefaults';
 import {replayPath,unpackReplay} from '../src/lib/replayFile';
 import {vehicleProfiles,sampleLapAtProgress} from '../src/model';
+import {buildTrackGeometry} from '../src/model/engine';
+import {surfaceHeight} from '../src/model/crossfall';
+import {applyElevationProfile} from '../src/model/elevation';
 import {loadCircuit} from '../src/three/venues';
 import {disposeGroup} from '../src/three/assets';
 import {loadVehicle} from '../src/three/vehicleAsset';
@@ -40,6 +43,30 @@ test('road sampler uses the closest vertical level and paint only where the road
   assert.equal(surface(.5,.3,0),undefined);
   assert.equal(surface(.5,.6,1),undefined);
   disposeGroup(scene);
+});
+
+test('an imported rise at Suzuka moves the upper deck independently of the underpass',async()=>{
+  const track=tracks.find(t=>t.id==='suzuka-gp')!;
+  const profile=structuredClone(track.elevationProfile!);
+  for(const p of profile.samples){
+    const d=(p.u*track.lengthM-4932)/45;
+    p.elevationM+=.8*Math.exp(-.5*d*d);
+  }
+  const raised=applyElevationProfile(track,profile);
+  const road=buildTrackGeometry(raised,'forward').samples;
+  const scene=await loadCircuit(raised,()=>{},bytes('circuits/'+track.id));
+  try{
+    const sample=roadHeight(scene)!;
+    for(const centre of [2559,4932])for(let i=centre-30;i<=centre+30;i++){
+      const p=road[i];
+      for(const f of [-1,-.5,0,.5,1]){
+        const d=f*((f>0?p.widthLeftM:p.widthRightM)-.24);
+        const h=surfaceHeight(p,d);
+        const actual=sample(p.x+d*p.normalX,-p.y-d*p.normalY,h);
+        assert.ok(actual!==undefined&&Math.abs(actual-h)<.005,'Suzuka station '+i+' at '+f);
+      }
+    }
+  }finally{disposeGroup(scene)}
 });
 
 test('tyre patches follow the Red Bull Ring crest after a seek, with independent suspension on the ghost',async()=>{

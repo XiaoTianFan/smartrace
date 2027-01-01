@@ -12,6 +12,23 @@ import {rememberInspection,startingInspection,setInspectionPitch} from '../src/t
 import type {DrivingCamera} from '../src/components/ViewModeControls';
 import {mapPose,mapChanges} from '../src/lib/cameraSettings';
 import {photoPreferences} from '../src/components/PhotoPanel';
+import {replayClock} from '../src/lib/replayClock';
+
+test('timestamps from before Play never rewind the lap or count pre-play time twice',()=>{
+  const sample=replayClock(110586);
+  assert.deepEqual([110047,110112,110586,110590,110592,110592,110591,110594].map(sample),
+    [0,0,0,.004,.002,0,0,.002]);
+});
+
+test('playback limits a stalled frame and a new speed starts with a fresh clock',()=>{
+  const sample=replayClock(452);
+  assert.equal(sample(452.5),.0005);
+  assert.equal(sample(8000),.1);
+  assert.equal(sample(8016),.016);
+  const faster=replayClock(8020);
+  assert.equal(faster(8019)*4,0);
+  assert.equal(faster(8028)*4,.032);
+});
 
 function mockDocument(){
   const states=new Set<string>();
@@ -132,6 +149,14 @@ test('camera preference links and paint changes are retained independently per c
   await act(async()=>{app=create(createElement(Panel,{model:'aeroFormula'}),{createNodeMock:()=>node})});
   const click=async(name:string)=>act(async()=>{app.root.findByProps({'aria-label':name}).props.onClick()});
   await click('View and livery');await click('Palette 4');
+  const graphics=app.root.findByProps({'aria-label':'Graphics'});
+  assert.equal(graphics.props.value,'auto');
+  for(const value of ['cpu','webgl','auto']){
+    await act(async()=>graphics.props.onChange({target:{value}}));
+    assert.equal(loadViewSettings().graphics,value);
+    const option=graphics.findAllByType('option')[0].children.join('');
+    assert.equal(option,value==='auto'?'Auto · WebGL':'Auto');
+  }
   const pattern=async(label:string)=>act(async()=>{
     app.root.findByProps({'aria-label':'Paint pattern'}).findByProps({children:label}).props.onClick();
   });

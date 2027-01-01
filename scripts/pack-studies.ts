@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import type {Plugin} from 'vite';
+import {dataPage,openPageSource} from './page-loader';
 import {setupFingerprint,type OptimizationCatalog} from '../src/model/optimizationCatalog';
 
 export const roadTables={arcs:'corner-arcs',onboards:'visual-laps',schedule:'position-guidance'};
@@ -46,7 +47,7 @@ export function compactStudies():Plugin {
       if(id.startsWith(pagePrefix)){
         const body=pages.get(id.slice(pagePrefix.length));
         if(!body)throw new Error('Unknown study data page '+id);
-        return 'export default '+body+';';
+        return 'export default JSON.parse('+JSON.stringify(body)+');';
       }
       if(id!==entry)return;
       const read=(name:string)=>{
@@ -63,13 +64,14 @@ export function compactStudies():Plugin {
         for(const [track,value] of parts[group]){
           const key=group+'-'+track;
           pages.set(key,JSON.stringify(value));
-          loaders.push(JSON.stringify(key)+':()=>import('+JSON.stringify(prefix+key)+')');
+          loaders.push(dataPage(this,key,prefix+key,'chart-'+key));
         }
       }
       // Keep each table's identity stable. Modules can destructure the
       // table before its data arrives. Do not cache a rejected request.
       return `
         const loaders={${loaders.join(',')}};
+        ${openPageSource}
         const requests=new Map();
         export const studyData={${Object.keys(files).map(k=>k+':{}').join(',')},prepare};
         function load(key){

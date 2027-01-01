@@ -209,10 +209,10 @@ test('old Yas separates earlier GT3 entries and leaves unknown Gulf loop locatio
   assert.match(pro,/Renault RS01/);
 });
 
-test('the same 112 classified laps underpin each mapped comparison and missing point speeds stay missing',()=>{
+test('the same 411 classified laps underpin each mapped comparison and missing point speeds stay missing',()=>{
   const all=Object.entries(q3);
-  assert.equal(all.length,14);
-  assert.equal(all.reduce((sum,[,f])=>sum+f.n,0),112);
+  assert.equal(all.length,50);
+  assert.equal(all.reduce((sum,[,f])=>sum+f.n,0),411);
   for(const [key,f] of all){
     const track=tracks.find(t=>t.id===key.replace(/-2026$/,''))!;
     assert.equal(bands[key as keyof typeof bands].count,f.n);
@@ -225,6 +225,8 @@ test('the same 112 classified laps underpin each mapped comparison and missing p
     }
     assert.ok(f.sources.at(-1)!.startsWith('https://www.fia.com/'));
   }
+  assert.deepEqual(q3['sepang-gp-2026'].gates,{finish:5527,int1:1419,int2:3258,trap:4894});
+  assert.equal(q3['las-vegas-gp-2026'].gates.int2-q3['las-vegas-gp'].gates.int2,30);
   assert.equal(q3['cota-gp'].speeds.finish[0],6);
   assert.equal(q3['silverstone-gp-2026'].speeds.int1[0],3);
   assert.ok(q3['cota-gp-2026'].gates.int2-q3['cota-gp-2026'].gates.trap>300);

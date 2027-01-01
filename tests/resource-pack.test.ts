@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
+import {tracks} from '../src/data';
 import {checkDriveHeader,requireDriveAssets} from '../scripts/drive-assets';
 
 test('the deploy gate catches missing materials, incomplete GLBs and stray pointer files',()=>{
@@ -17,16 +18,19 @@ test('the deploy gate catches missing materials, incomplete GLBs and stray point
   for(const path of ['/drive/finish.webp','/drive/contact/aeroFormula.webp']){
     assert.throws(()=>requireDriveAssets({...files,[path]:''},catalog.records),new RegExp(path));
   }
-  assert.equal(Object.keys(files).filter(x=>x.startsWith('/drive/terrain/')).length,11);
+  const ids=tracks.map(track=>track.id).sort();
+  assert.equal(ids.length,37);
+  const forCategory=(key:string)=>Object.keys(files).filter(x=>x.startsWith('/drive/'+key+'/')).sort();
+  assert.deepEqual(forCategory('terrain'),ids.filter(id=>!/^indy-|^yas-marina-/.test(id)).map(id=>'/drive/terrain/'+id+'.webp').sort());
   assert.equal(Object.keys(files).filter(x=>x.startsWith('/drive/canopy/')).length,4);
   assert.throws(()=>requireDriveAssets({...files,'/drive/canopy/fir_tree_01.webp':''},catalog.records),/canopy\/fir_tree_01/);
-  assert.equal(Object.keys(files).filter(x=>x.startsWith('/drive/radiance/')).length,17);
+  assert.deepEqual(forCategory('radiance'),ids.map(id=>'/drive/radiance/'+id+'.webp').sort());
   assert.throws(()=>requireDriveAssets({...files,'/drive/radiance/cota-gp.webp':''},catalog.records),/radiance\/cota-gp/);
   assert.throws(()=>requireDriveAssets({...files,'/drive/terrain/cota-gp.webp':''},catalog.records),/terrain\/cota-gp/);
   assert.throws(()=>requireDriveAssets({...files,'/drive/light/cota-gp.webp':''},catalog.records),/light\/cota-gp/);
   assert.throws(()=>requireDriveAssets({...files,'/drive/glass-touringRWD.webp':''},catalog.records),/glass-touringRWD/);
   assert.throws(()=>requireDriveAssets({...files,'/drive/models/touringRWD-ink.webp':''},catalog.records),/touringRWD-ink/);
-  assert.equal(Object.keys(files).filter(x=>x.startsWith('/drive/acoustics/')).length,17);
+  assert.deepEqual(forCategory('acoustics'),ids.map(id=>'/drive/acoustics/'+id+'.srf').sort());
   const bank=readFileSync('public/drive/sound/paddock.srb');
   bank.write('v8',8);
   assert.throws(()=>checkDriveHeader('paddock.srb',bank),/Invalid production replay resource/);

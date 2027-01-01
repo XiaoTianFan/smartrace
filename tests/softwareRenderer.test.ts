@@ -102,3 +102,28 @@ test('software boards keep numerals over their own face while preserving depth o
   }
   road.dispose();
 });
+
+test('SVG keeps every observed DRS and SM board and paints the stripe beneath the line', () => {
+  // Singapore has three pairs of identical signs. Madrid has no confirmed
+  // stripe, so the two SM signs are the only visible cues for the zones.
+  for (const [id, direction, legend, count] of [
+    ['singapore-gp', 'forward', 'DRS', 6],
+    ['madrid-gp', 'forward', 'SM', 2],
+    ['madrid-gp', 'reverse', 'SM', 0],
+  ] as const) {
+    const track = tracks.find(t => t.id === id)!;
+    // Use the inexpensive point-mass model for this rendering test.
+    const lap = simulateLap(track, { ...vehicleProfiles[0], cgHeightM: undefined }, defaultLineSetup(direction), { spacingM: 5 });
+    const road = createTrackScene(track, lap);
+    prepareSoftwareTrack(road.group);
+    const signs = road.group.children.filter(o => o.visible && o.name.startsWith('activation-' + legend));
+    assert.equal(signs.length, count, id + ' ' + direction);
+    assert.ok(signs.every(o => o instanceof Mesh && !(o instanceof InstancedMesh)));
+    const stripe = road.group.getObjectByName('activation-stripes');
+    if (id === 'singapore-gp') {
+      assert.ok(stripe && stripe.renderOrder > road.group.getObjectByName('road')!.renderOrder);
+      assert.ok(stripe.renderOrder < road.group.getObjectByName('racing-line')!.renderOrder);
+    } else assert.equal(stripe, undefined);
+    road.dispose();
+  }
+});

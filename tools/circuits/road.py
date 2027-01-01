@@ -21,6 +21,9 @@ class Circuit:
         d=json.loads((ROOT/'qa'/'guides'/(name+'.json')).read_text())
         self.name=name;self.id=name.split('-gp')[0]
         self.L=d['length'];self.a=art.data(name,self.L)
+        self.region=art.region(name)
+        self.grid=-d.get('gridBeforeFinishM',0)
+        self.urban=getattr(self.region,'urban',lambda c:False)(self)
         self.builder=Builder(name)
         self.turns=d['turns'];self.rng=np.random.default_rng(sum(ord(c)*(i+1) for i,c in enumerate(name)))
         self.all=np.array(d['stations']);self.raw=self.all[::2];self.n=len(self.raw)
@@ -31,6 +34,16 @@ class Circuit:
         self.tangent=np.column_stack((self.raw[:,4],-self.raw[:,3],np.zeros(self.n)))
         self.xy=self.raw[:,:2]
         self.tree=cKDTree(self.xy)
+        # Distinguish the two highway levels before building the verge.
+        # The branch search is bounded to avoid a false hit at the lap seam.
+        if self.id=='suzuka':
+            a,b=(np.flatnonzero(abs(self.s-d)<45) for d in [2559,4932])
+            dist,j=cKDTree(self.xy[b]).query(self.xy[a])
+            self.lo=a[dist.argmin()]
+            self.hi=b[j[dist.argmin()]]
+            self.bottom=abs(self.s-self.s[self.lo])
+            self.top=abs(self.s-self.s[self.hi])
+            assert dist.min()<2.1 and self.path[self.hi,2]-self.path[self.lo,2]>6
         self.away={};self.obstacles=[]
         self.triangles=[]
         self.count=0
@@ -54,6 +67,26 @@ class Circuit:
             blend=np.clip((np.abs(across-d)-2)/8,0,1)
             h=h+.5*self.crossfall*d**2*(1-blend**2*(3-2*blend))
         return self.path+self.normal*self.v(x)[:,None]+up*self.v(h)[:,None]
+    def stencil(self, station, points, color):
+        """A painted quad, specified in metres across and along the road."""
+        vertices=[]
+        for x,ds in points:
+            t=(station+ds)%self.L*self.n/self.L
+            i=int(t);j=(i+1)%self.n
+            # Use the same lateral slope and crown as the asphalt.
+            p=self.coord(x,.013)
+            vertices.append(p[i]+(p[j]-p[i])*(t-i))
+        a,b,c,d=vertices
+        if np.cross(c-a,d-b)[2]<0:vertices.reverse()
+        self.builder.quad('StreetMarkings','Enamel',color,*vertices)
+    def traffic_arrow(self,station,x,direction,color):
+        # Segment the shaft to follow grade changes at the portal.
+        def section(y0,y1,a,b):
+            v=direction*y0;w=direction*y1
+            self.stencil(station,[(x-a,v),(x+a,v),(x+b,w),(x-b,w)],color)
+        section(-2.4,-1.,.086,.086)
+        section(-1.,.60,.086,.086)
+        section(.60,2.4,.52,.025)
     def stripe(self,a,b,z1,z2,mat,c,repeat=0,mask=None,step=1):
         v=self.coord(a,z1)[::step];w=self.coord(b,z2)[::step]
         spans=quads(v,w)
@@ -165,8 +198,14 @@ class Circuit:
             project=np.einsum('ijk,ik->ij',dif,q)
             lim=d2/(2*np.maximum(project,.000001))
             lim[(project<.002)|(d2<45)]=999.
+            if self.id=='suzuka':
+                for branch,opposite in [(self.top,self.bottom),(self.bottom,self.top)]:
+                    lim[np.ix_(branch[i:i+len(p)]<115,opposite<115)]=999.
             limits[i:i+len(p)]=lim.min(1)
         hard=np.minimum(112,limits*.93)
+        if self.id=='suzuka':
+            hard=np.minimum(hard,10.4+np.maximum(self.bottom-25,0)*.35)
+            hard=np.minimum(hard,10.8+np.maximum(self.top-34,0)*.38)
         # A low smooth envelope avoids zigzags when the limiting bend changes.
         for _ in range(3):hard=np.minimum(hard,blurred(hard,3.3))
         return np.maximum(self.edges[side]+.62,hard)
@@ -260,6 +299,8 @@ class Circuit:
                 tarmac=np.maximum(tarmac,7*between(s,2410,2780,70))
         if name=='jarama':rim[np.isin(abs(corner),[4,8,10,12])]=rgb('38a468')
         if name=='hockenheim' and sign==1:rim[(s>4050)&(s<4210)]=rgb('cc3632')
+        if hasattr(self.region,'shoulders'):
+            self.region.shoulders(self,sign,corner,kerb,crest,rib,rim,apron,tarmac,stones,grass)
         pitSide,p0,p1=cfg.pit;st0,st1,_=cfg.seating;pit=sign==pitSide
         if oval:
             a=3345 if self.name=='indy-f1-2000' else 3380
@@ -310,6 +351,7 @@ class Circuit:
         paint[off]=rgb(kb)
         if name=='mont-tremblant':
             ix=np.isin(abs(corner),[6,9]);paint[ix&off]=rgb('e0bb4e');paint[ix&~off]=rgb('343434')
+        if hasattr(self.region,'kerb_paint'):self.region.kerb_paint(self,sign,corner,paint)
         tooth=(k>1.7)
         h=.002+np.minimum(1,k)*crest
         col=paint*np.where(off[:,None],.99,.93)
@@ -346,6 +388,7 @@ class Circuit:
         if pit:self.pitwall(sign,edge,pitZone)
     def runoff(self,side,a,b,corner,pit):
         name=self.id;s=self.s
+        if hasattr(self.region,'runoff') and self.region.runoff(self,side,a,b,corner,pit):return
         # The painted fans are part of the paving, not coplanar decals.
         style=np.zeros(self.n,dtype=np.uint8)
         if name=='cota' and side==-1:
@@ -416,7 +459,10 @@ class Circuit:
                 self.stripe(a+(b-a)*i/6,a+(b-a)*(i+1)/6,-.028-i*.004,-.032-i*.004,'Paint',col,3.7,paint)
         else:paint=np.zeros(n,dtype=bool)
         c*=np.where((np.floor(s/8)%2)[:,None],1,.94)
-        self.stripe(a,b,-.028,-.052,'Pasture',c,6.,~paint)
+        if self.urban:
+            self.stripe(a,b,-.028,-.052,'Runoff','b4b2af',4.,~paint)
+            c=many('858886',n)
+        else:self.stripe(a,b,-.028,-.052,'Pasture',c,6.,~paint)
         # Close the raised road with a bank, keeping the toe out of nearby
         # sections. Give even a nearly vertical face a real metre-scale UV.
         reach=np.maximum(.28,np.minimum(6.5,self.away[side]['limit']-np.abs(b)-.3))
@@ -427,7 +473,66 @@ class Circuit:
         along=self.s/self.L*round(self.L/6.4)
         uv=quads(gridxy(along,0),gridxy(along,np.hypot(reach,depth)/6.4))
         uv[-1,2:,0]=round(self.L/6.4)
-        self.builder.add('Bank',quads(v,w),c,uv)
+        if self.id=='suzuka':
+            # Leave an opening through the sides of the upper road.
+            keep=self.top>34
+            self.builder.add('Bank',quads(v,w)[keep],c[keep],uv[keep])
+        else:self.builder.add('Bank',quads(v,w),c,uv)
+
+    def overpass(self):
+        """Suzuka underpass, after Degner 2. Deck follows the *upper*
+        surface. Skew abutments are perpendicular to the *lower* normal."""
+        use=self.top<=34
+        left=self.away[1]['end']
+        right=self.away[-1]['end']
+        self.stripe(right,left,-1.05,-1.05,'Bridge','454344',mask=use)
+        for side,d in ((1,left),(-1,right)):
+            self.stripe(d,d,-1.05,-.051,'Bridge','343d4a',mask=use)
+            self.stripe(d,d+side*.18,-1.05,-1.26,'Steel','414453',mask=use)
+            self.stripe(d+side*.18,d+side*.18,-1.26,.15,'Bridge','13439b',mask=use)
+            # A continuous fillet shades the fascia. Narrow horizontal
+            # flanges alias at grazing angles in the lower approach.
+            self.stripe(d+side*.18,d-side*1.03,-1.26,-1.046,'Bridge','3d4146',mask=use)
+            # The raised approach runs on an earth embankment. Lay it
+            # back only outside the lower walls. Clip each cross-section
+            # independently in the lower road's frame for the skew crossing.
+            toe=d+side*(10.6+1.9*smooth((self.top-30)/25))
+            v=self.coord(d+side*.14,-.30)
+            w=self.coord(toe,-10.5)
+            def outside(pts):
+                return (pts-self.path[self.lo])@(self.normal[self.lo]*[1,1,0])
+            dv,dw=outside(v),outside(w)
+            open_bank=(self.top<132)&(dv*dw>0)&(np.minimum(abs(dv),abs(dw))>11.75)
+            # Leave the skew wing faces clear where the outside toe
+            # would fan across the concrete on the lower approach.
+            open_bank&=(abs(dw)<=abs(dv))|(abs(dv)>15.)
+            open_bank&=roll(open_bank)
+            bank=quads(v,w)[open_bank]
+            self.builder.add('Bank',bank,'d6bc82',bank[:,:,:2]/6.4)
+        # A slab face at each side of the lower straight. Intersect parallel
+        # planes with the upper cross sections to find the skew deck corners.
+        origin=self.path[self.lo]
+        guide=self.normal[self.lo]*[1,1,0]
+        indices=np.flatnonzero(self.top<34)
+        for sign in (1,-1):
+            x=[]
+            for d in (left,right):
+                pts=self.coord(d,-.99)[indices]
+                dist=(pts-origin)@guide
+                for_sort=np.argsort(dist)
+                x.append(np.array([np.interp(sign*11.5,dist[for_sort],v[for_sort]) for v in pts.T]))
+            a,b=x
+            z=(a[2]+b[2])*.5-origin[2]+.9
+            half=guide*sign*.55
+            self.builder.solid(0,'Bridge','98938c',(a+b)*.5+half-up*z*.5,(a-b)*.5,half,up*z*.5)
+            for pt,sgn in [(a,1),(b,-1)]:
+                # Return walls bury both cut faces of each embankment.
+                # The four wings extend out of the lower road corridor.
+                wing=4.6*guide*sign+sgn*self.tangent[self.lo]*1.65
+                self.builder.solid(0,'Bridge','8a8177',pt+half+wing-up*(z-.43)*.5,
+                                   wing,self.tangent[self.lo]*.47,up*(z+.43)*.5)
+                self.builder.solid(0,'Bridge','b8b5a7',pt+half-up*z*.5,
+                                   self.tangent[self.lo]*.68,half*1.18,up*z*.5)
 
     def barrier(self,side,x,pit,corner):
         a=self.a;s=self.s;n=self.n;shape=a.rails
@@ -442,16 +547,19 @@ class Circuit:
             first,last=outer[self.name]
             hard|=(s<first)|(s>last)
         if self.id=='spa-francorchamps':hard|=((s>494)&(s<1021)&(side==1))|((s>4305)&(s<4420)&(side==1))
+        if self.id=='suzuka':hard|=(s>2230)&(s<2762)
         if self.id=='silverstone' and side==-1:hard|=(s>2350)&(s<2780)
         plaza=(s>4810)&(s<5138)&(self.id=='cota')&(side==-1)
         hard|=plaza
-        openpit=(side==a.pit[0])&(self.start>a.pit[1]-5)&(self.start<a.pit[2]+5)
-        rail=(~hard)&~openpit
-        wall=hard&~openpit
+        gap=(side==a.pit[0])&(self.start>a.pit[1]-5)&(self.start<a.pit[2]+5)
+        if hasattr(self.region,'barrier_gap'):gap|=self.region.barrier_gap(self,side,s)
+        rail=(~hard)&~gap
+        wall=hard&~gap
         height=np.where(hard,1.08,.89)
         scuff=many('f5f3ec',n).copy()
         scuff[plaza]=rgb('394477')
         scuff[plaza&(s>4940)&(s<4950)]=rgb('d76132')
+        if hasattr(self.region,'wall_paint'):self.region.wall_paint(self,side,pit,corner,scuff)
         scuff*=np.where((np.floor(s/4)%2)[:,None],.93,1)
         self.stripe(x,x,-.37,height,'Concrete',scuff,mask=wall,step=2)
         self.stripe(x,x+side*.3,height,height,'Enamel','d6d5cd',mask=wall,step=2)
@@ -478,9 +586,10 @@ class Circuit:
         foot=x-side*np.minimum(.68,np.maximum(.03,abs(x)-self.edges[side]-.25))
         self.stripe(foot,foot,-.11,1.016,'TyreWall' if tyres else 'Cushion','fffdf9' if tyres else cover,mask=stacks,step=2)
         self.stripe(foot,x,1.016,1.02,'Enamel','e8e5dc' if tyres else '4e5255',mask=stacks,step=2)
-        wire=(hard|(corner>0)|(shape not in ('forest','park')))&~openpit
+        wire=(hard|(corner>0)|(shape not in ('forest','park')))&~gap
         if shape=='oval':wire=wall
-        if self.id in ['cota','sepang','portimao']:wire|=~openpit
+        if self.id in ['cota','sepang','portimao']:wire|=~gap
+        if hasattr(self.region,'fence'):self.region.fence(self,side,wire)
         h=3.95 if shape in ('marina','oval') else 3.36
         self.stripe(x,x,.84,h,'Wire','77848a',mask=wire,step=3)
         self.stripe(x,x-side*.66,h,h+.55,'Wire','9ea3a7',mask=wire,step=3)
@@ -517,12 +626,24 @@ class Circuit:
             self.stripe(a,b,0,0,'Drive','ffffff',5.81,mask=None if curve is None else ~curve)
             if curve is not None:
                 fine=np.linspace(a,b,5)
+                # The first and last planar rows must share the exact
+                # coarse edge. T-junctions here crack when pack.mjs snaps
+                # intermediate points independently to the export grid.
+                seam=curve!=np.roll(curve,1)
+                fine[1:3,seam]=a[seam]
+                fine[3,seam]=b[seam]
                 for p,q in zip(fine[:-1],fine[1:]):
                     self.stripe(p,q,0,0,'Drive','ffffff',5.81,mask=curve)
         for sign in [-1,1]:
             edge=self.edges[sign]
-            self.boundary(sign,edge)
+            flush=getattr(self.region,'flush_kerb',lambda c,side:None)(self,sign)
+            self.boundary(sign,edge if flush is None else edge-flush)
             self.side(sign)
+            if flush is not None:
+                band=flush>.001
+                colors=self.away[sign]['bands']['paint']
+                self.stripe(sign*(edge-flush),sign*edge,.009,.002,'Paint',colors,3.1,band|roll(band))
+        if self.id=='suzuka':self.overpass()
         def line(start,length,x,w,col):
             # Interpolate BOTH ends against the same crowned road triangles.
             # A flat tangent decal can float above a sloped starting grid.
@@ -532,8 +653,11 @@ class Circuit:
                 t=(u-self.s[i])/((self.s[j] if j else self.L)-self.s[i])
                 return (self.path[i]+self.normal[i]*off)*(1-t)+(self.path[j]+self.normal[j]*off)*t+.012*up
             self.builder.quad('Grid','Enamel',col,station(start,x),station(start+length,x),station(start+length,x+w),station(start,x+w))
+        if abs(self.grid)>1:
+            ix=self.pt(self.grid)
+            line(self.grid,.18,-right[ix],left[ix]+right[ix],'e9ede6')
         for i in range(24):
-            m=-9-i*8;side=1 if i%2 else -1
+            m=self.grid-9-i*8;side=1 if i%2 else -1
             offset=side*(self.edges[side][self.pt(m)]*.50)
             line(m,.115,offset-1.33,2.66,'e8e9e8')
             for x in [-1.33,1.22]:line(m-1.06,1.06,offset+x,.109,'efedeb')

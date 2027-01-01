@@ -4,6 +4,7 @@ import type {
   SteeringEstimate, SteeringModel, TrackDefinition, TravelDirection, VehicleProfile, VehicleLineFit,
 } from './schema';
 import { PeriodicPath, PeriodicSpline, type SpatialColumns } from './periodicCurve';
+import {inConditions} from './conditions';
 import {localBank,surfaceHeight} from './crossfall';
 import {racingOffsets} from './racingSpline';
 import {rampBrakeOnsets} from './brakeRamp';
@@ -493,7 +494,7 @@ function applyPedals(points:PathPoint[], geometry:OrientedTrackGeometry, params:
 }
 
 function buildPath(geometry: OrientedTrackGeometry, vehicle: VehicleProfile, setup: LineSetup, options: SimulationOptions, shape: LineShape = DEFAULT_LINE_SHAPE,reference=geometry,
-    guard?:()=>OrientedTrackGeometry): LinePath {
+    guard?:()=>OrientedTrackGeometry,widths?:readonly CenterlineSample[]): LinePath {
   const margin = options.marginM ?? .25;
   const legacy=options.curvatureMode==='legacy-fitted';
   const anchors = makeAnchors(geometry, setup, shape), n = geometry.samples.length, L = geometry.lengthM;
@@ -523,7 +524,7 @@ function buildPath(geometry: OrientedTrackGeometry, vehicle: VehicleProfile, set
     const base=makeAnchors(geometry,guideSetup(setup.spline),DEFAULT_LINE_SHAPE);
     const moved=links.length||anchors.length!==base.length||anchors.some((a,i)=>a.s!==base[i].s||a.offset!==base[i].offset);
     const adjust=moved?(s:number)=>anchorOffset(anchors,s,L)-anchorOffset(base,s,L)+linkOffset(s):undefined;
-    offsets=racingOffsets(setup.spline,reference,geometry,leftWidths,rightWidths,adjust,adjust?guard?.():undefined);
+    offsets=racingOffsets(setup.spline,reference,geometry,leftWidths,rightWidths,adjust,guard?.(),widths);
   }else{
     const normalized=smoothPeriodic(geometry.samples.map(p=>anchorOffset(anchors,p.trackSM,L)+linkOffset(p.trackSM)),Math.max(1,Math.round(3*(4/(L/n))**2)));
     const refinedOffsets=refineOffsets(geometry,normalized.map((d,i)=>d*(d>=0?leftWidths[i]:rightWidths[i])),anchors,leftWidths,rightWidths,shape.anchorWeightScale,shape.distanceWeight,legacy);
@@ -888,6 +889,7 @@ export function retainVehicleFit(track: TrackDefinition, vehicle: VehicleProfile
     grip: number, fit?: VehicleLineFit) {
   if (!fit || fit.method !== 'bounded-vehicle-time-search' || fit.searchSpacingM !== 4 ||
       fit.candidateCount !== 10 || ![fit.apexOffset,fit.anchorWeightScale,fit.distanceWeight].every(Number.isFinite)) return;
+  vehicle=inConditions(vehicle,track.conditions);
   const {key,cache}=fitCache(track,vehicle,direction,vehicle.frictionCoefficient*clamp(grip,.75,1.15),{});
   if (cache.has(key)) return;
   if (cache.size >= 32) cache.delete(cache.keys().next().value!);
@@ -954,6 +956,7 @@ export function simulateLap(track: TrackDefinition, vehicle: VehicleProfile, set
     captureSegments?: (segments: readonly SegmentGeometry[]) => void,
     onProgress?:(completed:number)=>void): LapResult {
   validateVehicle(vehicle);
+  vehicle=inConditions(vehicle,track.conditions);
   const steeringModel = resolveSteeringParameters(vehicle);
   const mu = vehicle.frictionCoefficient * clamp(setup.gripScale ?? 1, .75, 1.15);
   if(setup.spline&&(setup.spline.trackId!==track.id||setup.spline.direction!==setup.direction))throw new Error('The racing spline belongs to another layout or direction.');
@@ -962,7 +965,7 @@ export function simulateLap(track: TrackDefinition, vehicle: VehicleProfile, set
   onProgress?.(11);
   const reference=setup.spline&&geometry.samples.length!==Math.ceil(track.lengthM)?solverRoad(track,setup.direction,{spacingM:1}):geometry;
   const { points, clearance, pathCurve } = buildPath(geometry, vehicle, setup, options, vehicleLineFit,reference,
-    ()=>solverRoad(track,setup.direction,{spacingM:.5}));
+    ()=>solverRoad(track,setup.direction,{spacingM:.5}),track.centerline);
   onProgress?.(12);
   const solution = solveSpeeds(points, vehicle, mu, options), n = points.length;
   onProgress?.(13);

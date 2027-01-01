@@ -137,7 +137,7 @@ test('only matching routes display qualifying samples, and every chart has valid
       for(let i=0;i<n;i++)assert.ok(Number.isFinite(b[i])&&a[i]<=b[i]&&b[i]<=c[i]);
     }
   }
-  assert.equal(Object.keys(fields).length,27);
+  assert.equal(Object.keys(fields).length,47);
   for(const [id,zones] of Object.entries(stopTable)){
     const profile=(profiles as Record<string,QualifyingBand>)[id];
     assert.ok(profile);

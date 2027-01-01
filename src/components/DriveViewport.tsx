@@ -1,8 +1,9 @@
 import { type InspectionView, attachInspection, inspectionView, inspectionAngle, startingInspection, zoomView, rememberInspection, setInspectionPitch } from '../three/inspection';
 import type { DrivingCamera } from './ViewModeControls';
+import { slowWebGLPlayback } from '../three/graphicsMode';
 import { circuitVisibility } from '../three/visibility';
 import { driveCamera, frameViewport } from '../three/camera';
-import {DriveOptions,loadViewSettings} from './DriveOptions';
+import {DriveOptions,GraphicsChoice,loadViewSettings,type ViewSettings} from './DriveOptions';
 import {loadVehicle,stockPaint} from '../three/vehicleAsset';
 import {createGhost} from '../three/ghost';
 import {daylight} from '../three/daylight';
@@ -39,6 +40,7 @@ interface Props {
   playing: boolean;
   onMapView?: () => void;
   onPause?: () => void;
+  onReadyChange?: (ready:boolean) => void;
   onInspection?:(view:InspectionView)=>void;
 }
 
@@ -57,6 +59,7 @@ interface SceneRuntime {
   refresh:()=>void;
   contextLost: boolean;
   waiting:boolean;
+  frameReady?:()=>void;
   applySettings:()=>void;
   lap: LapResult | null;
   previousProgress: number;
@@ -70,7 +73,7 @@ const chaseViewName = 'Car-following chase perspective';
 
 /** The existing lap clock owns animation. Every frame, including a paused seek,
  * places the car and its rigidly attached camera from that exact sample. */
-export function DriveViewport({ onInspection,baseline,baselineFrame,showBaseline,onBaselineVisibility,track, lap, frame, vehicle, cameraMode, playing, onPause, onMapView,transportHeight=0,useCameraLink=true }: Props) {
+export function DriveViewport({ onReadyChange,onInspection,baseline,baselineFrame,showBaseline,onBaselineVisibility,track, lap, frame, vehicle, cameraMode, playing, onPause, onMapView,transportHeight=0,useCameraLink=true }: Props) {
   const {t} = useI18n();
   const canvasHost = useRef<HTMLDivElement>(null);
   const [initialOrbit]=useState(()=>startingInspection(useCameraLink));
@@ -94,11 +97,30 @@ export function DriveViewport({ onInspection,baseline,baselineFrame,showBaseline
   const clean=photoOpen&&cameraMode==='orbit'&&!playing;
   const settings=useMemo(()=>clean?{...preferences,guides:false,instruments:false}:preferences,[preferences,clean]);
   const [retry,setRetry]=useState(0);
-  const vectorOnly=useRef(false);
-  const latest = useRef({ lap, frame, cameraMode, playing,baseline,baselineFrame,showBaseline,settings,trackLengthM:track.lengthM,transportHeight });
+  const skipCanvas=useRef(false);
+  // A local pacing decision never overwrites the user's saved graphics mode.
+  const preferWorker=useRef(false);
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
+  useLayoutEffect(()=>{
+    if(status!=='ready')return;
+    onReadyChange?.(true);
+    return ()=>onReadyChange?.(false);
+  },[onReadyChange,status]);
   const [rendererKind, setRendererKind] = useState<DriveRenderer['kind'] | null>(null);
-  latest.current = { lap, frame, cameraMode, playing,baseline,baselineFrame,showBaseline,settings,trackLengthM:track.lengthM,transportHeight };
+  const applyPreferences=useCallback((value:ViewSettings)=>{
+    if(value.graphics!==preferences.graphics){
+      // Pinning the renderer already chosen by Auto should not reload the
+      // car and circuit. Re-probe on a return to Auto or after a failure.
+      const requested=value.graphics==='cpu'?'canvas':value.graphics;
+      skipCanvas.current=false;
+      preferWorker.current=false;
+      if(status!=='ready'||requested!==rendererKind)setRetry(v=>v+1);
+    }
+    changeSettings(value);
+  },[preferences.graphics,rendererKind,status]);
+  const wing=hasDeployment(lap,vehicle)?wingStatus(lap,vehicle,frame.trackSM,track.lengthM):undefined;
+  const latest = useRef({ lap, frame, cameraMode, playing,baseline,baselineFrame,showBaseline,settings,trackLengthM:track.lengthM,transportHeight,wing });
+  latest.current = { lap, frame, cameraMode, playing,baseline,baselineFrame,showBaseline,settings,trackLengthM:track.lengthM,transportHeight,wing };
 
   useLayoutEffect(()=>{
     if(cameraMode!=='orbit'||playing||status!=='ready')setPhotoOpen(false);
@@ -109,7 +131,8 @@ export function DriveViewport({ onInspection,baseline,baselineFrame,showBaseline
     if (!host) return;
     let renderer: DriveRenderer;
     try {
-      renderer = createDriveRenderer(vectorOnly.current,()=>refresh());
+      const graphics=preferWorker.current?'cpu':preferences.graphics;
+      renderer = createDriveRenderer(graphics,()=>refresh(),skipCanvas.current);
     } catch (error) {
       console.error('SmartRace could not initialize the 3D renderer.', error);
       setStatus('unavailable');
@@ -134,6 +157,9 @@ export function DriveViewport({ onInspection,baseline,baselineFrame,showBaseline
     const refresh=()=>{
       if(!queued&&runtime.current===current)queued=requestAnimationFrame(()=>{queued=0;if(runtime.current===current)current.draw()});
     };
+    const slow=renderer.kind==='webgl'&&!preferWorker.current&&!skipCanvas.current
+      &&typeof Worker==='function'&&typeof WebAssembly!=='undefined'&&typeof WebAssembly.instantiate==='function'
+      ?slowWebGLPlayback():undefined;
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
     const current: SceneRuntime = {
       refresh,lighting:renderer.kind==='svg'?undefined:daylight(scene,sun,refresh),
@@ -157,6 +183,15 @@ export function DriveViewport({ onInspection,baseline,baselineFrame,showBaseline
       // same draw. This draw includes all textures that have arrived.
       if(queued){cancelAnimationFrame(queued);queued=0}
       const input = latest.current;
+      // Check the interval before submitting another expensive WebGL frame.
+      // Some software drivers hide their names. Try the worker once and let
+      // the normal recovery path handle a failure without a remount loop.
+      if(slow?.(performance.now(),input.frame.progress,input.playing&&input.settings.graphics==='auto'&&!document.hidden)){
+        current.waiting=true;
+        preferWorker.current=true;
+        setRetry(v=>v+1);
+        return;
+      }
       const onboard=input.cameraMode==='onboard';
       const isDriver=input.cameraMode==='driver'||onboard;
       const inset=isDriver?input.transportHeight:0;
@@ -191,21 +226,34 @@ export function DriveViewport({ onInspection,baseline,baselineFrame,showBaseline
       current.road.expose?.(pose,input.frame,input.playing&&motion);
       current.road.ground?.(pose,isDriver?undefined:car.underside,input.frame.roadWheelDeg*degreesToRadians);
       if(current.surface&&current.vehicle)car.suspension?.update(pose,input.lap,input.frame,current.surface,current.vehicle,motion);
-      car.updateInstruments?.(input.frame,input.playing && motion,motion);
+      car.updateInstruments?.(input.frame,input.playing && motion,motion,input.wing);
       updateCamera(pose, car, input.frame, isDriver, input.settings.fov, input.settings.motion && !reduced.matches,
         renderer.kind === 'svg', input.cameraMode==='orbit'?orbit.current:undefined,input.lap,onboard,
         current.vehicle&&input.settings.framing[current.vehicle.id]==='track',
         input.cameraMode==='orbit'?0:input.settings.pitch[input.cameraMode]);
-      current.ghost?.update(input.baseline,input.baselineFrame,input.showBaseline,camera,current.surface,current.vehicle,motion);
+      current.ghost?.update(input.baseline,input.baselineFrame,input.showBaseline,camera,current.surface,current.vehicle,motion,
+        input.showBaseline&&current.vehicle
+          ?wingStatus(input.baseline,current.vehicle,input.baselineFrame.trackSM,input.trackLengthM):0);
       if (renderer.kind === 'svg') updateSoftwareBoardOrder(current.road.group, camera);
+      if(renderer.onNextFrame){
+        // Stamp the submitted pose when its pixels arrive, even if another
+        // camera or seek has already been requested on the main thread.
+        const ready=current.frameReady,mode=input.cameraMode,progress=input.frame.progress.toFixed(6);
+        current.frameReady=undefined;
+        renderer.onNextFrame(()=>{
+          renderer.domElement.setAttribute('data-frame-camera',mode);
+          renderer.domElement.setAttribute('data-frame-progress',progress);
+          ready?.();
+        });
+      }
       const renderStarted = performance.now();
       try{
         renderer.render(scene, camera,input.playing,isDriver?car.mirrors:undefined);
       }catch(error){
         if(renderer.kind!=='canvas')throw error;
         current.waiting=true;
-        vectorOnly.current=true;
-        console.warn('SmartRace switched to the vector view.',error);
+        skipCanvas.current=true;
+        console.warn('SmartRace is retrying without the CPU renderer.',error);
         setRetry(v=>v+1);
         return;
       }
@@ -282,7 +330,7 @@ export function DriveViewport({ onInspection,baseline,baselineFrame,showBaseline
         if(!sameVehicle&&c.status==='fulfilled')c.value.dispose();
         if(cancelled)return;
         if(engine.status==='rejected'||!engine.value){
-          vectorOnly.current=true;
+          skipCanvas.current=true;
           setRetry(v=>v+1);
           return;
         }
@@ -310,8 +358,12 @@ export function DriveViewport({ onInspection,baseline,baselineFrame,showBaseline
       current.renderer.domElement.setAttribute('data-apex-count',String(road.group.userData.apexCount??0));
       current.applySettings();
       current.waiting=false;
+      // The raster worker presents asynchronously. Keep the loading overlay
+      // until it has actually painted this scene, including after a switch.
+      const displayed=()=>{if(!cancelled)setStatus(current.contextLost?'unavailable':'ready')};
+      if(current.renderer.onNextFrame)current.frameReady=displayed;
       current.draw();
-      setStatus(current.contextLost?'unavailable':'ready');
+      if(!current.renderer.onNextFrame)displayed();
     };
     update().catch(error=>{
       if(cancelled)return;
@@ -360,7 +412,6 @@ export function DriveViewport({ onInspection,baseline,baselineFrame,showBaseline
 
   const active=runtime.current;
   const photo=photoOpen&&cameraMode==='orbit'&&!playing&&status==='ready'&&active?.car&&active.renderer.photo;
-  const wing=hasDeployment(lap,vehicle)?wingStatus(lap,vehicle,frame.trackSM,track.lengthM):undefined;
   const wheel = frame.steeringWheelDeg;
   const counter=useMemo(()=>new RevCounter(vehicle),[vehicle]);
   const {gear,rpm,box}=counter.sample(frame);
@@ -397,12 +448,15 @@ export function DriveViewport({ onInspection,baseline,baselineFrame,showBaseline
         </svg>
       </button>}
     </div>}
-    {!photo&&rendererKind&&status==='ready'&&<DriveOptions settings={settings} model={vehicle.id} change={changeSettings}
-      mode={cameraMode} basic={rendererKind==='svg'} orbitPitch={orbitPitch} onOrbitPitch={changeOrbitPitch}/>}
+    {!photo&&rendererKind&&status==='ready'&&<DriveOptions settings={settings} model={vehicle.id} change={applyPreferences}
+      mode={cameraMode} renderer={rendererKind} orbitPitch={orbitPitch} onOrbitPitch={changeOrbitPitch}/>}
     {!photo && status === 'ready' && settings.instruments && <DriveMinimap track={track} lap={lap} frame={frame} />}
     {status !== 'ready' && <div className="drive-status" role="status">
-      <span>{t(status === 'loading' ? 'Building 3D view' : '3D rendering is unavailable in this browser.')}</span>
-      {status==='unavailable'&&<button type="button" onClick={()=>setRetry(v=>v+1)}>{t('Retry 3D view')}</button>}
+      <span>{t(status === 'loading' ? 'Building 3D view' : '3D view unavailable. Retry or change the graphics mode.')}</span>
+      {status==='unavailable'&&<>
+        <GraphicsChoice settings={preferences} change={applyPreferences}/>
+        <button type="button" onClick={()=>{skipCanvas.current=false;preferWorker.current=false;setRetry(v=>v+1)}}>{t('Retry 3D view')}</button>
+      </>}
       {status === 'unavailable' && onMapView && <button type="button" onClick={onMapView}>{t("Return to map")}</button>}
     </div>}
     {rendererKind&&rendererKind!=='svg'&&status==='ready'&&<button className="ghost-toggle" type="button" title={t('Show baseline ghost when separated')} aria-pressed={showBaseline} onClick={onBaselineVisibility}>

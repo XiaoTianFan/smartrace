@@ -48,6 +48,47 @@ function harness(){
   };
 }
 
+test('a graphics switch fades frozen sound and resumes on the displayed pose without unlocking twice',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {session,events,deliveries,actions}=harness();
+  const after:ReplayInput={...input,view:'onboard'};
+  session.unlock();session.update(input,mix,true);await turns();
+  assert.equal(events.at(-1),'active');
+  session.update(input,mix,true,true);
+  session.update(after,mix,true,true);
+  t.mock.timers.tick(3000);
+  assert.equal(events.at(-1),'loading');
+  assert.deepEqual(deliveries,[input]);
+  assert.deepEqual(actions,['open','resume','fade']);
+  session.update(after,mix,true,false);
+  assert.equal(events.at(-1),'active');
+  assert.deepEqual(deliveries,[input,after]);
+  assert.deepEqual(actions,['open','resume','fade']);
+  session.dispose();
+});
+
+test('Play while loading is silent through audio initialization and can still be cancelled',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {session,events,deliveries,actions}=harness();
+  session.update(input,mix,false,true);
+  session.unlock();
+  session.update(input,mix,true,true);
+  await turns();
+  assert.deepEqual(deliveries,[]);
+  assert.deepEqual(actions,['open','resume']);
+  session.update(input,mix,true,false);
+  assert.deepEqual(deliveries,[input]);
+  assert.equal(events.at(-1),'active');
+  session.update(input,mix,true,true);
+  session.update(input,mix,false,true);
+  t.mock.timers.tick(100);
+  session.update(input,mix,false,false);
+  assert.deepEqual(deliveries,[input]);
+  assert.equal(actions.at(-1),'suspend');
+  assert.equal(events.at(-1),'idle');
+  session.dispose();
+});
+
 test('stereo levels follow the post-fader peak and unmount without disturbing the session',async t=>{
   t.mock.timers.enable({apis:['setInterval']});
   const {session,actions}=harness();

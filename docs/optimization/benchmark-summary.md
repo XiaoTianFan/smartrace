@@ -1,8 +1,8 @@
 # Optimization benchmark summary
 
-**102/102 validated combinations** across 17 tracks, 3 stock car models and both directions. Runs use `point-mass-2.0.0` with `quintic-collocation-2.1`.
+**222/222 validated combinations** across 37 tracks, 3 stock car models and both directions. Runs use `point-mass-2.0.0` with `quintic-collocation-2.1`.
 
-The catalog was generated on 2026-12-30T20:00:37.763Z. Run `npm run summarize:optimized` to check completeness and regenerate this report.
+The catalog was generated on 2027-01-01T10:10:32.802Z. Run `npm run summarize:optimized` to check completeness and regenerate this report.
 
 ## Model estimates (模型估算)
 
@@ -12,53 +12,53 @@ Reference, global and final comparisons use the 1 m production grid. Denser vali
 
 ## Overall result
 
-The final setup improves 102 cases and 0 are tied within 0.0001 s. Mean saving is **10.839 s** per modeled lap. Mean relative improvement is **9.86%** and median relative improvement is **9.14%**.
+The final setup improves 222 cases and 0 are tied within 0.0001 s. Mean saving is **10.403 s** per modeled lap. Mean relative improvement is **9.24%** and median relative improvement is **8.84%**.
 
-Across the complete matrix, saved model time totals 1105.580 s, including 209.938 s from global setup selection and 895.642 s from the subsequent spatial and fine search. The ratio of summed time saved to summed reference time is 9.64%. The mean percentage above weights every combination equally.
+Across the complete matrix, saved model time totals 2309.571 s, including 241.567 s from global setup selection and 2068.004 s from the subsequent spatial and fine search. The ratio of summed time saved to summed reference time is 9.07%. The mean percentage above weights every combination equally.
 
 ## Per-car statistics
 
 | Stock car | Cases | Improved | Mean saved (s) | Median saved (s) | Mean gain | Median gain | Gain range | Evaluations |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| GT · RWD | 34 | 34 | 10.779 | 11.141 | 9.53% | 9.12% | 6.71–16.71% | 2,362 |
-| Cup · FWD | 34 | 34 | 12.312 | 12.678 | 8.89% | 8.60% | 5.90–15.91% | 2,359 |
-| Formula · Aero | 34 | 34 | 9.426 | 9.864 | 11.14% | 11.30% | 6.86–16.80% | 2,406 |
+| GT · RWD | 74 | 74 | 10.282 | 10.288 | 8.93% | 8.62% | 4.94–16.71% | 5,139 |
+| Cup · FWD | 74 | 74 | 11.755 | 11.849 | 8.33% | 8.26% | 4.30–15.91% | 5,121 |
+| Formula · Aero | 74 | 74 | 9.173 | 9.274 | 10.45% | 10.46% | 5.92–16.80% | 5,209 |
 
 ## Search budgets and evaluations
 
-The offline solver begins with minimum curvature. It then runs 510 nonlinear searches on a total of 87,510 control points and 175,020 dynamic stations across the catalog. These searches take 14,929 nonlinear iterations and 15,461 objective evaluations.
+The offline solver begins with minimum curvature. It then runs 1,110 nonlinear searches on a total of 195,678 control points and 391,356 dynamic stations across the catalog. These searches take 31,995 nonlinear iterations and 33,153 objective evaluations.
 
-Measured side preferences inform 27 cases. The other 75 use predictions from the turn sequence. The catalog retains 50 separate fastest alternatives. [Calibration report](../pace/README.md).
+Measured side preferences inform 87 cases. The other 135 use predictions from the turn sequence. The catalog retains 127 separate fastest alternatives. [Calibration report](../pace/README.md).
 
 The following counts include only full laps evaluated in the app physics engine. The joint stage tests the curvature seed and the five nonlinear solutions.
 
 | Stage | Requested trial budget, summed | Actual evaluations |
 |---|---:|---:|
-| Global | 816 | 816 |
-| Joint | 612 | 612 |
-| Fine | 4,896 | 4,896 |
-| Validation/reference | Outside search budgets | 803 |
-| **Total** | — | **7,127** |
+| Global | 1,776 | 1,776 |
+| Joint | 1,332 | 1,332 |
+| Fine | 10,656 | 10,656 |
+| Validation/reference | Outside search budgets | 1,705 |
+| **Total** | — | **15,469** |
 
-Requested budgets for global, spatial and fine search were 8 / 6 / 48 for 102 cases. The solver rejected 0 evaluations.
+Requested budgets for global, spatial and fine search were 8 / 6 / 48 for 222 cases. The solver rejected 0 evaluations.
 
-Searches ended with `scheduled-search-complete` for 102 cases. Summed worker duration was 3.010 h. Per-case durations include offline proposal generation and scoring. Workers run concurrently.
+Searches ended with `scheduled-search-complete` for 222 cases. Summed worker duration was 10.340 h. Per-case durations include offline proposal generation and scoring. Workers run concurrently.
 
 ## Validation extrema
 
-Every case passed the current station diagnostics, resolution gate and independent continuous-trajectory audit. The audit performed 4,941,750 trajectory evaluations, including repeated endpoints at adjacent segments.
+Every case passed the current station diagnostics, resolution gate and independent continuous-trajectory audit. The audit performed 11,050,230 trajectory evaluations, including repeated endpoints at adjacent segments.
 
 | Metric | Worst value | Case |
 |---|---:|---|
-| Minimum body clearance (m) | 0.250514 | Yas Marina GP · 2021+ · Cup · FWD · reverse |
+| Minimum body clearance (m) | 0.250117 | Monaco · Formula · Aero · forward |
 | Maximum station friction-circle usage | 1.000000 | Indianapolis F1 2000–07 · GT · RWD · reverse |
 | Maximum continuous friction-circle usage (摩擦圆利用率) | 1.000000 | Indy Sport reference · Cup · FWD · reverse |
-| Maximum station force violation (m/s²) | 0.000000 | Brands Hatch GP · Formula · Aero · forward |
+| Maximum station force violation (m/s²) | 0.000000 | Albert Park · Formula · Aero · forward |
 | Maximum continuous force violation (m/s²) | 0.000013 | Circuit of the Americas · GT · RWD · forward |
-| Maximum curvature-envelope leak (1/m) | 0.000000 | Brands Hatch GP · Formula · Aero · forward |
-| Minimum forward-progress ratio | 0.783965 | Circuit of the Americas · GT · RWD · reverse |
-| Maximum final/validation time difference (s) | 0.236358 | Yas Marina GP · GRID era · GT · RWD · forward |
-| Minimum gain retained on validation grid (s) | 5.103793 | Mont-Tremblant GP · Formula · Aero · reverse |
+| Maximum curvature-envelope leak (1/m) | 0.000000 | Albert Park · Formula · Aero · forward |
+| Minimum forward-progress ratio | 0.721547 | Sakhir · Cup · FWD · forward |
+| Maximum final/validation time difference (s) | 0.269696 | Monaco · Cup · FWD · forward |
+| Minimum gain retained on validation grid (s) | 4.954200 | Interlagos · Formula · Aero · forward |
 
 ## Complete combination matrix
 
@@ -168,6 +168,126 @@ Each row is one track × stock car × direction result. CW/CCW describes physica
 | Yas Marina GP · GRID era | Cup · FWD | reverse · CW | 2:51.660 | 2:50.588 | 2:36.416 | 15.244 | 8.88% | 2:36.206 | 69 |
 | Yas Marina GP · GRID era | Formula · Aero | forward · CCW | 1:47.723 | 1:46.881 | 1:35.507 | 12.216 | 11.34% | 1:35.334 | 71 |
 | Yas Marina GP · GRID era | Formula · Aero | reverse · CW | 1:47.813 | 1:47.244 | 1:35.502 | 12.311 | 11.42% | 1:35.336 | 71 |
+| Albert Park | GT · RWD | forward · CW | 1:54.898 | 1:54.702 | 1:43.264 | 11.634 | 10.13% | 1:43.149 | 71 |
+| Albert Park | GT · RWD | reverse · CCW | 1:55.973 | 1:55.973 | 1:44.819 | 11.153 | 9.62% | 1:44.696 | 67 |
+| Albert Park | Cup · FWD | forward · CW | 2:21.173 | 2:21.173 | 2:07.492 | 13.681 | 9.69% | 2:07.380 | 67 |
+| Albert Park | Cup · FWD | reverse · CCW | 2:23.389 | 2:23.389 | 2:10.003 | 13.386 | 9.34% | 2:09.887 | 67 |
+| Albert Park | Formula · Aero | forward · CW | 1:27.120 | 1:27.120 | 1:16.173 | 10.948 | 12.57% | 1:16.092 | 69 |
+| Albert Park | Formula · Aero | reverse · CCW | 1:28.598 | 1:28.598 | 1:17.605 | 10.994 | 12.41% | 1:17.527 | 69 |
+| Shanghai | GT · RWD | forward · CW | 2:07.134 | 2:07.134 | 1:57.285 | 9.849 | 7.75% | 1:57.094 | 69 |
+| Shanghai | GT · RWD | reverse · CCW | 2:07.829 | 2:07.829 | 1:58.313 | 9.516 | 7.44% | 1:58.132 | 67 |
+| Shanghai | Cup · FWD | forward · CW | 2:35.522 | 2:35.522 | 2:24.292 | 11.229 | 7.22% | 2:24.111 | 69 |
+| Shanghai | Cup · FWD | reverse · CCW | 2:35.967 | 2:35.967 | 2:25.660 | 10.307 | 6.61% | 2:25.483 | 67 |
+| Shanghai | Formula · Aero | forward · CW | 1:39.818 | 1:39.818 | 1:31.694 | 8.124 | 8.14% | 1:31.538 | 69 |
+| Shanghai | Formula · Aero | reverse · CCW | 1:39.789 | 1:39.789 | 1:31.321 | 8.467 | 8.49% | 1:31.172 | 69 |
+| Suzuka | GT · RWD | forward · CW | 2:04.695 | 2:04.101 | 1:55.974 | 8.720 | 6.99% | 1:55.833 | 71 |
+| Suzuka | GT · RWD | reverse · CCW | 2:04.523 | 2:04.335 | 1:55.795 | 8.728 | 7.01% | 1:55.658 | 69 |
+| Suzuka | Cup · FWD | forward · CW | 2:33.210 | 2:32.596 | 2:23.752 | 9.457 | 6.17% | 2:23.615 | 71 |
+| Suzuka | Cup · FWD | reverse · CCW | 2:33.144 | 2:33.144 | 2:23.600 | 9.543 | 6.23% | 2:23.462 | 67 |
+| Suzuka | Formula · Aero | forward · CW | 1:35.151 | 1:34.850 | 1:27.827 | 7.324 | 7.70% | 1:27.720 | 71 |
+| Suzuka | Formula · Aero | reverse · CCW | 1:34.395 | 1:34.395 | 1:27.196 | 7.199 | 7.63% | 1:27.093 | 69 |
+| Sakhir | GT · RWD | forward · CW | 2:03.606 | 2:02.069 | 1:53.462 | 10.144 | 8.21% | 1:53.276 | 69 |
+| Sakhir | GT · RWD | reverse · CCW | 2:04.214 | 2:04.214 | 1:54.111 | 10.103 | 8.13% | 1:53.927 | 68 |
+| Sakhir | Cup · FWD | forward · CW | 2:31.632 | 2:31.632 | 2:20.851 | 10.782 | 7.11% | 2:20.670 | 70 |
+| Sakhir | Cup · FWD | reverse · CCW | 2:33.169 | 2:33.169 | 2:21.701 | 11.468 | 7.49% | 2:21.529 | 67 |
+| Sakhir | Formula · Aero | forward · CW | 1:37.347 | 1:37.347 | 1:28.553 | 8.794 | 9.03% | 1:28.406 | 69 |
+| Sakhir | Formula · Aero | reverse · CCW | 1:37.518 | 1:37.518 | 1:28.272 | 9.245 | 9.48% | 1:28.131 | 69 |
+| Jeddah | GT · RWD | forward · CCW | 2:10.034 | 2:09.697 | 1:56.386 | 13.648 | 10.50% | 1:56.266 | 71 |
+| Jeddah | GT · RWD | reverse · CW | 2:11.764 | 2:11.764 | 1:57.680 | 14.085 | 10.69% | 1:57.547 | 67 |
+| Jeddah | Cup · FWD | forward · CCW | 2:40.225 | 2:39.932 | 2:24.570 | 15.655 | 9.77% | 2:24.444 | 71 |
+| Jeddah | Cup · FWD | reverse · CW | 2:42.677 | 2:42.677 | 2:26.500 | 16.177 | 9.94% | 2:26.372 | 67 |
+| Jeddah | Formula · Aero | forward · CCW | 1:38.490 | 1:38.098 | 1:27.412 | 11.078 | 11.25% | 1:27.318 | 71 |
+| Jeddah | Formula · Aero | reverse · CW | 1:38.654 | 1:38.654 | 1:28.074 | 10.580 | 10.72% | 1:27.981 | 69 |
+| Miami | GT · RWD | forward · CCW | 2:01.130 | 2:00.557 | 1:51.780 | 9.350 | 7.72% | 1:51.609 | 71 |
+| Miami | GT · RWD | reverse · CW | 2:02.596 | 2:02.503 | 1:52.655 | 9.941 | 8.11% | 1:52.484 | 71 |
+| Miami | Cup · FWD | forward · CCW | 2:28.465 | 2:27.066 | 2:17.917 | 10.548 | 7.10% | 2:17.755 | 71 |
+| Miami | Cup · FWD | reverse · CW | 2:30.385 | 2:30.309 | 2:19.040 | 11.345 | 7.54% | 2:18.877 | 71 |
+| Miami | Formula · Aero | forward · CCW | 1:34.026 | 1:33.044 | 1:26.891 | 7.135 | 7.59% | 1:26.747 | 71 |
+| Miami | Formula · Aero | reverse · CW | 1:34.376 | 1:34.376 | 1:27.023 | 7.353 | 7.79% | 1:26.890 | 69 |
+| Imola | GT · RWD | forward · CCW | 1:51.466 | 1:50.364 | 1:40.847 | 10.619 | 9.53% | 1:40.706 | 71 |
+| Imola | GT · RWD | reverse · CW | 1:51.698 | 1:50.708 | 1:40.692 | 11.006 | 9.85% | 1:40.549 | 69 |
+| Imola | Cup · FWD | forward · CCW | 2:16.943 | 2:16.560 | 2:05.369 | 11.574 | 8.45% | 2:05.226 | 71 |
+| Imola | Cup · FWD | reverse · CW | 2:18.038 | 2:16.769 | 2:05.014 | 13.024 | 9.43% | 2:04.876 | 69 |
+| Imola | Formula · Aero | forward · CCW | 1:24.974 | 1:24.034 | 1:15.672 | 9.303 | 10.95% | 1:15.565 | 71 |
+| Imola | Formula · Aero | reverse · CW | 1:24.412 | 1:23.636 | 1:15.659 | 8.753 | 10.37% | 1:15.558 | 71 |
+| Monaco | GT · RWD | forward · CW | 1:41.679 | 1:40.920 | 1:29.714 | 11.964 | 11.77% | 1:29.445 | 71 |
+| Monaco | GT · RWD | reverse · CCW | 1:41.829 | 1:41.766 | 1:29.103 | 12.726 | 12.50% | 1:28.846 | 69 |
+| Monaco | Cup · FWD | forward · CW | 2:02.384 | 2:02.384 | 1:49.025 | 13.359 | 10.92% | 1:48.755 | 69 |
+| Monaco | Cup · FWD | reverse · CCW | 2:02.249 | 2:02.055 | 1:48.019 | 14.231 | 11.64% | 1:47.790 | 71 |
+| Monaco | Formula · Aero | forward · CW | 1:22.293 | 1:22.039 | 1:10.048 | 12.245 | 14.88% | 1:09.825 | 72 |
+| Monaco | Formula · Aero | reverse · CCW | 1:22.329 | 1:22.153 | 1:09.947 | 12.382 | 15.04% | 1:09.730 | 71 |
+| Barcelona | GT · RWD | forward · CW | 1:41.928 | 1:41.888 | 1:36.727 | 5.201 | 5.10% | 1:36.602 | 71 |
+| Barcelona | GT · RWD | reverse · CCW | 1:43.681 | 1:43.681 | 1:38.429 | 5.252 | 5.07% | 1:38.303 | 67 |
+| Barcelona | Cup · FWD | forward · CW | 2:04.651 | 2:04.651 | 1:58.994 | 5.657 | 4.54% | 1:58.882 | 69 |
+| Barcelona | Cup · FWD | reverse · CCW | 2:07.998 | 2:07.998 | 2:01.592 | 6.405 | 5.00% | 2:01.475 | 67 |
+| Barcelona | Formula · Aero | forward · CW | 1:16.387 | 1:16.387 | 1:11.071 | 5.316 | 6.96% | 1:10.990 | 69 |
+| Barcelona | Formula · Aero | reverse · CCW | 1:17.475 | 1:17.475 | 1:11.594 | 5.881 | 7.59% | 1:11.513 | 69 |
+| Montréal | GT · RWD | forward · CW | 1:39.903 | 1:39.423 | 1:32.590 | 7.312 | 7.32% | 1:32.430 | 71 |
+| Montréal | GT · RWD | reverse · CCW | 1:41.349 | 1:40.694 | 1:33.249 | 8.100 | 7.99% | 1:33.091 | 69 |
+| Montréal | Cup · FWD | forward · CW | 2:03.334 | 2:02.819 | 1:54.680 | 8.655 | 7.02% | 1:54.521 | 71 |
+| Montréal | Cup · FWD | reverse · CCW | 2:05.011 | 2:04.213 | 1:55.487 | 9.524 | 7.62% | 1:55.331 | 69 |
+| Montréal | Formula · Aero | forward · CW | 1:18.720 | 1:18.409 | 1:11.867 | 6.853 | 8.71% | 1:11.749 | 71 |
+| Montréal | Formula · Aero | reverse · CCW | 1:19.008 | 1:18.532 | 1:11.822 | 7.187 | 9.10% | 1:11.710 | 71 |
+| Hungaroring | GT · RWD | forward · CW | 1:47.307 | 1:47.307 | 1:41.305 | 6.002 | 5.59% | 1:41.145 | 67 |
+| Hungaroring | GT · RWD | reverse · CCW | 1:48.142 | 1:47.560 | 1:42.112 | 6.030 | 5.58% | 1:41.949 | 69 |
+| Hungaroring | Cup · FWD | forward · CW | 2:10.880 | 2:10.880 | 2:03.733 | 7.146 | 5.46% | 2:03.585 | 69 |
+| Hungaroring | Cup · FWD | reverse · CCW | 2:12.212 | 2:11.468 | 2:05.035 | 7.177 | 5.43% | 2:04.885 | 69 |
+| Hungaroring | Formula · Aero | forward · CW | 1:21.817 | 1:21.794 | 1:15.299 | 6.518 | 7.97% | 1:15.184 | 71 |
+| Hungaroring | Formula · Aero | reverse · CCW | 1:22.313 | 1:21.868 | 1:15.722 | 6.590 | 8.01% | 1:15.606 | 69 |
+| Zandvoort | GT · RWD | forward · CW | 1:39.380 | 1:39.380 | 1:30.151 | 9.229 | 9.29% | 1:29.978 | 69 |
+| Zandvoort | GT · RWD | reverse · CCW | 1:40.388 | 1:40.388 | 1:29.627 | 10.761 | 10.72% | 1:29.447 | 71 |
+| Zandvoort | Cup · FWD | forward · CW | 2:01.875 | 2:01.875 | 1:51.568 | 10.307 | 8.46% | 1:51.412 | 69 |
+| Zandvoort | Cup · FWD | reverse · CCW | 2:02.846 | 2:02.846 | 1:50.726 | 12.120 | 9.87% | 1:50.558 | 69 |
+| Zandvoort | Formula · Aero | forward · CW | 1:16.563 | 1:16.563 | 1:08.535 | 8.028 | 10.49% | 1:08.406 | 69 |
+| Zandvoort | Formula · Aero | reverse · CCW | 1:17.887 | 1:17.887 | 1:08.390 | 9.497 | 12.19% | 1:08.257 | 70 |
+| Monza | GT · RWD | forward · CW | 1:53.459 | 1:52.339 | 1:45.812 | 7.647 | 6.74% | 1:45.694 | 71 |
+| Monza | GT · RWD | reverse · CCW | 1:54.166 | 1:54.166 | 1:46.774 | 7.392 | 6.47% | 1:46.657 | 68 |
+| Monza | Cup · FWD | forward · CW | 2:20.684 | 2:19.481 | 2:11.759 | 8.925 | 6.34% | 2:11.644 | 69 |
+| Monza | Cup · FWD | reverse · CCW | 2:22.480 | 2:22.420 | 2:13.078 | 9.402 | 6.60% | 2:12.954 | 70 |
+| Monza | Formula · Aero | forward · CW | 1:27.362 | 1:26.212 | 1:19.824 | 7.538 | 8.63% | 1:19.737 | 71 |
+| Monza | Formula · Aero | reverse · CCW | 1:26.481 | 1:25.822 | 1:19.084 | 7.398 | 8.55% | 1:18.996 | 71 |
+| Madrid | GT · RWD | forward · CW | 2:10.831 | 2:10.607 | 1:56.788 | 14.043 | 10.73% | 1:56.597 | 71 |
+| Madrid | GT · RWD | reverse · CCW | 2:12.473 | 2:12.136 | 1:58.366 | 14.107 | 10.65% | 1:58.175 | 69 |
+| Madrid | Cup · FWD | forward · CW | 2:39.173 | 2:38.925 | 2:23.098 | 16.075 | 10.10% | 2:22.903 | 71 |
+| Madrid | Cup · FWD | reverse · CCW | 2:41.558 | 2:41.267 | 2:25.280 | 16.277 | 10.08% | 2:25.097 | 69 |
+| Madrid | Formula · Aero | forward · CW | 1:42.055 | 1:41.895 | 1:28.409 | 13.647 | 13.37% | 1:28.249 | 71 |
+| Madrid | Formula · Aero | reverse · CCW | 1:42.949 | 1:42.701 | 1:28.925 | 14.024 | 13.62% | 1:28.768 | 69 |
+| Baku | GT · RWD | forward · CCW | 2:23.095 | 2:23.095 | 2:07.608 | 15.487 | 10.82% | 2:07.388 | 70 |
+| Baku | GT · RWD | reverse · CW | 2:23.836 | 2:23.836 | 2:08.232 | 15.603 | 10.85% | 2:08.017 | 71 |
+| Baku | Cup · FWD | forward · CCW | 2:55.201 | 2:55.101 | 2:38.014 | 17.188 | 9.81% | 2:37.813 | 71 |
+| Baku | Cup · FWD | reverse · CW | 2:56.475 | 2:56.475 | 2:38.677 | 17.798 | 10.09% | 2:38.470 | 69 |
+| Baku | Formula · Aero | forward · CCW | 1:54.597 | 1:54.597 | 1:41.326 | 13.272 | 11.58% | 1:41.146 | 70 |
+| Baku | Formula · Aero | reverse · CW | 1:54.833 | 1:54.833 | 1:40.648 | 14.185 | 12.35% | 1:40.463 | 71 |
+| Singapore | GT · RWD | forward · CCW | 2:04.643 | 2:04.643 | 1:54.883 | 9.760 | 7.83% | 1:54.651 | 69 |
+| Singapore | GT · RWD | reverse · CW | 2:05.855 | 2:05.634 | 1:55.438 | 10.417 | 8.28% | 1:55.218 | 69 |
+| Singapore | Cup · FWD | forward · CCW | 2:32.655 | 2:32.655 | 2:20.992 | 11.663 | 7.64% | 2:20.778 | 69 |
+| Singapore | Cup · FWD | reverse · CW | 2:34.206 | 2:34.017 | 2:21.606 | 12.599 | 8.17% | 2:21.395 | 69 |
+| Singapore | Formula · Aero | forward · CCW | 1:40.426 | 1:40.426 | 1:29.215 | 11.211 | 11.16% | 1:29.031 | 69 |
+| Singapore | Formula · Aero | reverse · CW | 1:41.208 | 1:41.157 | 1:29.965 | 11.244 | 11.11% | 1:29.786 | 71 |
+| Mexico City | GT · RWD | forward · CW | 1:44.706 | 1:44.706 | 1:34.545 | 10.161 | 9.70% | 1:34.364 | 69 |
+| Mexico City | GT · RWD | reverse · CCW | 1:45.871 | 1:45.767 | 1:35.457 | 10.414 | 9.84% | 1:35.273 | 69 |
+| Mexico City | Cup · FWD | forward · CW | 2:07.021 | 2:07.021 | 1:55.403 | 11.618 | 9.15% | 1:55.242 | 69 |
+| Mexico City | Cup · FWD | reverse · CCW | 2:08.968 | 2:08.519 | 1:56.595 | 12.374 | 9.59% | 1:56.420 | 69 |
+| Mexico City | Formula · Aero | forward · CW | 1:25.405 | 1:25.206 | 1:15.020 | 10.384 | 12.16% | 1:14.866 | 71 |
+| Mexico City | Formula · Aero | reverse · CCW | 1:26.031 | 1:25.629 | 1:15.060 | 10.971 | 12.75% | 1:14.904 | 69 |
+| Interlagos | GT · RWD | forward · CCW | 1:34.030 | 1:32.993 | 1:27.788 | 6.241 | 6.64% | 1:27.638 | 71 |
+| Interlagos | GT · RWD | reverse · CW | 1:34.995 | 1:34.995 | 1:28.354 | 6.641 | 6.99% | 1:28.208 | 69 |
+| Interlagos | Cup · FWD | forward · CCW | 1:55.391 | 1:54.238 | 1:48.522 | 6.869 | 5.95% | 1:48.373 | 71 |
+| Interlagos | Cup · FWD | reverse · CW | 1:56.936 | 1:56.936 | 1:48.935 | 8.002 | 6.84% | 1:48.795 | 67 |
+| Interlagos | Formula · Aero | forward · CCW | 1:13.981 | 1:13.556 | 1:08.973 | 5.007 | 6.77% | 1:08.852 | 71 |
+| Interlagos | Formula · Aero | reverse · CW | 1:14.383 | 1:14.383 | 1:08.983 | 5.399 | 7.26% | 1:08.869 | 69 |
+| Las Vegas | GT · RWD | forward · CCW | 2:07.927 | 2:07.785 | 1:55.785 | 12.142 | 9.49% | 1:55.653 | 71 |
+| Las Vegas | GT · RWD | reverse · CW | 2:08.152 | 2:07.500 | 1:56.782 | 11.370 | 8.87% | 1:56.637 | 69 |
+| Las Vegas | Cup · FWD | forward · CCW | 2:38.387 | 2:38.134 | 2:24.435 | 13.952 | 8.81% | 2:24.307 | 71 |
+| Las Vegas | Cup · FWD | reverse · CW | 2:38.363 | 2:38.363 | 2:25.942 | 12.422 | 7.84% | 2:25.803 | 67 |
+| Las Vegas | Formula · Aero | forward · CCW | 1:39.487 | 1:39.306 | 1:31.296 | 8.192 | 8.23% | 1:31.185 | 71 |
+| Las Vegas | Formula · Aero | reverse · CW | 1:39.775 | 1:39.184 | 1:30.278 | 9.497 | 9.52% | 1:30.163 | 71 |
+| Lusail | GT · RWD | forward · CW | 1:58.485 | 1:58.485 | 1:52.636 | 5.848 | 4.94% | 1:52.508 | 69 |
+| Lusail | GT · RWD | reverse · CCW | 1:58.299 | 1:58.299 | 1:52.250 | 6.049 | 5.11% | 1:52.124 | 67 |
+| Lusail | Cup · FWD | forward · CW | 2:25.290 | 2:25.290 | 2:19.046 | 6.244 | 4.30% | 2:18.931 | 67 |
+| Lusail | Cup · FWD | reverse · CCW | 2:25.567 | 2:25.567 | 2:18.481 | 7.086 | 4.87% | 2:18.368 | 67 |
+| Lusail | Formula · Aero | forward · CW | 1:25.763 | 1:25.763 | 1:20.689 | 5.074 | 5.92% | 1:20.616 | 69 |
+| Lusail | Formula · Aero | reverse · CCW | 1:25.744 | 1:25.515 | 1:20.238 | 5.506 | 6.42% | 1:20.170 | 71 |
 
 ## Track identity
 
@@ -190,6 +310,26 @@ Each row is one track × stock car × direction result. CW/CCW describes physica
 | `spa-francorchamps-gp` | Circuit de Spa-Francorchamps — Grand Prix Circuit | 7004 | CW |
 | `yas-marina-gp` | Yas Marina Circuit — Grand Prix Circuit (2021–present) | 5281 | CCW |
 | `yas-marina-gp-2009` | Yas Marina Circuit — Historic Grand Prix Circuit (2009–2020, GRID era) | 5554 | CCW |
+| `albert-park-gp` | Albert Park Grand Prix Circuit | 5278 | CW |
+| `shanghai-gp` | Shanghai International Circuit | 5451 | CW |
+| `suzuka-gp` | Suzuka Circuit | 5807 | CW |
+| `bahrain-gp` | Bahrain International Circuit | 5412 | CW |
+| `jeddah-gp` | Jeddah Corniche Circuit | 6174 | CCW |
+| `miami-gp` | Miami International Autodrome | 5412 | CCW |
+| `imola-gp` | Autodromo Internazionale Enzo e Dino Ferrari | 4909 | CCW |
+| `monaco-gp` | Circuit de Monaco | 3337 | CW |
+| `barcelona-gp` | Circuit de Barcelona-Catalunya | 4657 | CW |
+| `montreal-gp` | Circuit Gilles-Villeneuve | 4361 | CW |
+| `hungaroring-gp` | Hungaroring | 4381 | CW |
+| `zandvoort-gp` | Circuit Zandvoort | 4259 | CW |
+| `monza-gp` | Autodromo Nazionale Monza | 5793 | CW |
+| `madrid-gp` | MADRING | 5414 | CW |
+| `baku-gp` | Baku City Circuit | 6003 | CCW |
+| `singapore-gp` | Marina Bay Street Circuit | 4927 | CCW |
+| `mexico-city-gp` | Autódromo Hermanos Rodríguez | 4304 | CW |
+| `interlagos-gp` | Autódromo José Carlos Pace | 4309 | CCW |
+| `las-vegas-gp` | Las Vegas Strip Circuit | 6201 | CCW |
+| `lusail-gp` | Lusail International Circuit | 5419 | CW |
 
 ## Reproduction
 

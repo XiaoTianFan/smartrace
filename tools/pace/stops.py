@@ -40,36 +40,31 @@ def for_laps(work, report, fetch, guides=False):
             yield layout,layout,anchor,archive,lap,year
 
 
-def build(work,report,fetch,by_year=False):
-    events = defaultdict(lambda:defaultdict(list))
-    count = defaultdict(int)
-    for key,layout,phase,feed,lap,year in for_laps(work,report,fetch,by_year):
-        if by_year:
-            key=(layout,year)
-        road = json.loads((work/"roads"/f"{layout}-forward-road.json").read_bytes())
-        length = road["length"]
-        ch = lap_channels(feed,lap,length)
-        ch["track"] = (ch["station"]-phase)%length
-        count[key] += 1
-        chosen = {}
-        for event in braking(ch):
-            # A tight chicane can place the minimum in the following turn.
-            # Label by the midpoint from brake release to minimum speed.
-            # This changes no distances, timestamps or reference samples.
-            slow = int(np.argmin(abs(ch["track"]-event["station"])))
-            released = np.interp(ch["time"][slow]-event["releaseBeforeMin"], ch["time"], ch["station"])
-            label = event["station"] + .5*(released - ch["station"][slow])
-            def distance(turn):
-                return abs((turn["apexM"]-label+length/2)%length-length/2)
-            turn = min(road["corners"],key=distance)
-            if distance(turn) > 90:
-                continue
-            name = turn["id"]
-            drop = event["approachKph"] - event["minKph"]
-            if name not in chosen or drop>chosen[name][0]:
-                chosen[name] = (drop,event)
-        for name,(_,event) in chosen.items():
-            events[key][name].append(event)
+def collect_events(events, key, road, ch):
+    """Associate one braking interval per corner and lap in track metres."""
+    length = road["length"]
+    chosen = {}
+    for event in braking(ch):
+        # A tight chicane can place the minimum in the following turn.
+        # Label by the midpoint from brake release to minimum speed.
+        # This changes no distances, timestamps or reference samples.
+        slow = int(np.argmin(abs(ch["track"]-event["station"])))
+        released = np.interp(ch["time"][slow]-event["releaseBeforeMin"], ch["time"], ch["station"])
+        label = event["station"] + .5*(released - ch["station"][slow])
+        def distance(turn):
+            return abs((turn["apexM"]-label+length/2)%length-length/2)
+        turn = min(road["corners"],key=distance)
+        if distance(turn) > 90:
+            continue
+        name = turn["id"]
+        drop = event["approachKph"] - event["minKph"]
+        if name not in chosen or drop>chosen[name][0]:
+            chosen[name] = (drop,event)
+    for name,(_,event) in chosen.items():
+        events[key][name].append(event)
+
+
+def summarize_stops(events, count):
     result,table = {},[]
     for key,turns in events.items():
         result[key] = {}
@@ -96,6 +91,22 @@ def build(work,report,fetch,by_year=False):
                 if metric=="recovery":
                     medians["returns"] = len(values)
             result[key][name] = medians
+    return result,table
+
+
+def build(work,report,fetch,by_year=False):
+    events = defaultdict(lambda:defaultdict(list))
+    count = defaultdict(int)
+    for key,layout,phase,feed,lap,year in for_laps(work,report,fetch,by_year):
+        if by_year:
+            key=(layout,year)
+        road = json.loads((work/"roads"/f"{layout}-forward-road.json").read_bytes())
+        length = road["length"]
+        ch = lap_channels(feed,lap,length)
+        ch["track"] = (ch["station"]-phase)%length
+        count[key] += 1
+        collect_events(events, key, road, ch)
+    result,table = summarize_stops(events, count)
     if by_year:
         return result
     save_csv(report/"stops.csv",table)

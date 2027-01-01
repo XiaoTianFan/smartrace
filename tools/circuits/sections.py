@@ -72,6 +72,9 @@ def measure(circuit, track):
 def page(circuit, track, table):
     width, a, b = circuit.a.kerb
     extra = {
+        'monaco': ' Road widths at T15 and T16 include about 0.57 m and 0.76 m of flush inside kerb at the apex. Kerb widths below measure the remaining part beyond the driving edge.',
+        'monza': ' The kerbs alternate green, white and red.',
+        'imola': ' The kerbs alternate green, white and red.',
         'mont-tremblant': ' Turns 6 and 9 use dark grey and yellow (#343434 and #E0BB4E).',
         'red-bull-ring': ' Wide kerbs have a navy outer strip (#223968) with white triangular teeth.',
         'brands-hatch': ' Straight bends B0 and B6 have no separate kerb assignment.',
@@ -101,7 +104,7 @@ def page(circuit, track, table):
 
 
 def main():
-    tracks = [track for name in ('tracks', 'tracks-grandprix')
+    tracks = [track for name in ('tracks', 'tracks-grandprix', 'tracks-season26')
               for track in json.loads((ROOT / 'src' / 'data' / (name + '.json')).read_text())]
     rows = []
     directory = DEST / 'sections'

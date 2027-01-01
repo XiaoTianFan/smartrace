@@ -80,6 +80,30 @@ test('car and configuration switches update searched baselines while preserving 
   assert.deepEqual(restored.setupsByDirection.forward.base,catalog.records[2].setup,'renaming an otherwise stock configuration still selects its searched baseline');
 });
 
+test('car switches recognize stock lines through pending, configured and restored intermediate cars',()=>{
+  const catalog=fixture(),displayed=vehicleProfiles[2],seed=record(displayed,'forward');
+  seed.setup.global.apexShift=.30;
+  catalog.records.push(seed);
+  const initial=freshOptimizedStudy(track,displayed,null,catalog);
+  const edit=initial.setupsByDirection.reverse.candidate;
+  edit.global.exitWidth=.63;
+  const saved=configurationFromVehicle(firstVehicle,'My stock car'),custom=structuredClone(saved);
+  custom.parameters.massKg+=5;
+  for(const preference of [undefined,saved,custom]){
+    const pending=switchStudyVehicle(initial,track,displayed,firstVehicle,preference,catalog);
+    // The picker still displays the initial car until the first replay resolves.
+    for(const visible of [displayed,firstVehicle]){
+      const result=switchStudyVehicle(pending,track,visible,secondVehicle,null,catalog);
+      assert.deepEqual(result.setupsByDirection.forward.candidate,catalog.records[2].setup);
+      assert.equal(result.setupsByDirection.reverse.candidate,edit);
+    }
+    const restored=validateSession(JSON.parse(JSON.stringify(pending)),tracks,vehicleProfiles);
+    const result=switchStudyVehicle(restored,track,firstVehicle,secondVehicle,null,catalog);
+    assert.deepEqual(result.setupsByDirection.forward.candidate,catalog.records[2].setup);
+    assert.equal(result.setupsByDirection.reverse.candidate,restored.setupsByDirection.reverse.candidate);
+  }
+});
+
 test('corner reset restores searched offsets while retaining global and other corner edits',()=>{
   const catalog=fixture(),setup=optimizedSetupFor(track,firstVehicle,'forward',catalog),other=track.corners[1].id;
   setup.global.entryWidth=.91;setup.corners[cornerId]={entryWidth:.05};setup.corners[other]={lineBias:.15};
@@ -159,7 +183,7 @@ test('unsearched custom physics never inherits a validated stock baseline by ide
   assert.equal(normalizeStudyBaselines(stock,elevated,firstVehicle,catalog),stock,'changed elevation invalidates the old searched reference');
 });
 
-test('all 102 installed track, stock car and direction combinations use their exact searched baseline',()=>{
+test('all 222 installed track, stock car and direction combinations use their exact searched baseline',()=>{
   let checked=0;
   for(const installedTrack of tracks)for(const vehicle of vehicleProfiles){
     const session=freshOptimizedStudy(installedTrack,vehicle);
@@ -176,7 +200,7 @@ test('all 102 installed track, stock car and direction combinations use their ex
       checked++;
     }
   }
-  assert.equal(checked,102);
+  assert.equal(checked,222);
 });
 
 test('a stock draft keeps its exact line across a JSON round trip, while a steering change drops eligibility',()=>{

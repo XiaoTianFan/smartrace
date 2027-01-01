@@ -428,23 +428,50 @@ class Plan:
         )
 
     def solve(self, z):
-        seed = self.seed(z)
+        initial = seed = self.seed(z)
+        params = None
         candidates = []
         for weight, influence in self.profiles:
-            result = self.solver(x0=seed, p=[weight, influence], **self.bounds)
-            stats = self.solver.stats()
-            if not stats["success"]:
-                print(self.vehicle["id"], weight, stats["return_status"], flush=True)
-                continue
-            values = np.asarray(result["x"]).ravel()
+            target = np.array([weight, influence])
+            iterations = evaluations = 0
+
+            def attempt(start, p):
+                nonlocal iterations, evaluations
+                result = self.solver(x0=start, p=p.tolist(), **self.bounds)
+                stats = self.solver.stats()
+                iterations += stats["iter_count"]
+                evaluations += stats["n_call_nlp_f"]
+                if stats["success"]:
+                    return np.asarray(result["x"]).ravel()
+                print(self.vehicle["id"], *p, stats["return_status"], flush=True)
+                return None
+
+            values = attempt(seed, target)
+            # A sudden change in penalty can stall the active-set transition
+            # on a narrow street course. Continue via a halfway penalty or
+            # restart from the original geometric line. An intermediate solve
+            # is never eligible for ranking. Keep the original bounds, final
+            # objective and convergence criteria for every retry.
+            if values is None and params is not None:
+                bridge = attempt(seed, .5 * (params + target))
+                if bridge is not None:
+                    values = attempt(bridge, target)
+            if values is None and seed is not initial:
+                values = attempt(initial, target)
+            if values is None:
+                slower = initial.copy()
+                slower[self.n:self.n + self.dofs] *= .96
+                values = attempt(slower, target)
+            if values is None:
+                raise RuntimeError(f"Could not converge profile {weight}, {influence}")
             if weight == 1:
-                seed = values
+                seed, params = values, target
             lap = float(self.time(values))
             print(
                 self.vehicle["id"],
                 weight,
                 influence,
-                stats["iter_count"],
+                iterations,
                 round(lap, 3),
                 flush=True,
             )
@@ -453,8 +480,8 @@ class Plan:
                     weight=weight,
                     side=influence,
                     controls=values[: self.n].tolist(),
-                    iterations=stats["iter_count"],
-                    evaluations=stats["n_call_nlp_f"],
+                    iterations=iterations,
+                    evaluations=evaluations,
                     timeS=lap,
                 )
             )
@@ -467,6 +494,10 @@ def generate(work, layout, direction, vehicle, step, padding, output, reuse=Fals
     t0 = perf_counter()
     road = json.loads((work / "roads" / f"{layout}-{direction}-road.json").read_bytes())
     v = json.loads((work / "vehicles.json").read_bytes())[vehicle]
+    # Effective tyre coefficient and density-adjusted areas are calculated
+    # once by the same TypeScript implementation used during playback.
+    if "effective" in road:
+        v.update(road["effective"][vehicle])
     priors = json.loads((ROOT / "docs/pace/priors.json").read_bytes())
     priors["wheel"] = json.loads((ROOT / "docs/pace/wheel-prior.json").read_bytes())
     dest = output or work / "solutions" / f"{layout}-{direction}-{vehicle}.json"

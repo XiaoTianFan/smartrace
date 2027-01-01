@@ -29,6 +29,12 @@ for name in files(root/'models','vehicleId','models'):
     if name=='aeroFormula':
         for part in ('HaloArch','HaloPost'):
             assert len(b.data.objects[part].children)>0
+        hinge=b.data.objects['RearFlap']
+        assert hinge.parent==frame and tuple(hinge.rotation_euler)==(0,0,0)
+        assert tuple(hinge['axis'])==(1,0,0) and 0<hinge['travelRad']<math.pi/2
+        assert {o.active_material.name for o in hinge.children}=={'Lacquer','Flash','Pin'}
+    else:
+        assert 'RearFlap' not in b.data.objects
     for scene in b.data.scenes:
         assert scene.camera is not None
         assert len(scene.objects)>60

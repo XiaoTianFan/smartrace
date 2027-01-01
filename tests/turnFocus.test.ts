@@ -24,10 +24,15 @@ test('turn focus follows continuous occupied bends, then the next connector targ
           `${track.id} ${direction} connector after ${corner.physicalId}`);
       }
     }
+    // Suzuka T18 and Las Vegas T17 continue beyond the timing line. A
+    // crossing bend still occupies the finish in either direction, even
+    // when its oriented start sorts last. Elsewhere target the next bend.
+    const across = track.corners.find(c => c.startU > c.endU);
+    const finish = across ?? track.corners[direction === 'forward' ? 0 : track.corners.length - 1];
     for (const progress of [.999999, 0, .000001]) {
       const frame = sampleLapAtProgress(lap, progress);
-      assert.equal(focusedCornerId(lap, frame, track.lengthM), lap.corners[0].physicalId,
-        `${track.id} ${direction} finish straight`);
+      assert.equal(focusedCornerId(lap, frame, track.lengthM), finish.id,
+        `${track.id} ${direction} finish timing line`);
     }
   }
 });

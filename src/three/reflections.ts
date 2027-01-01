@@ -70,7 +70,7 @@ const lighting=`
     clouds=mix(clouds,vec3(.84,.92,1.)*(.38+.62*clouds.g),haze);
     vec3 solar=mix(vec3(1.,.958,.878),vec3(1.,.59,.24),dusk);
     float mu=max(dot(ray,skySun),0.);
-    clouds+=solar*(.21*pow(mu,28.)+1.1*pow(mu,750.))*(1.-haze);
+    clouds+=solar*(.21*pow(mu,28.)+1.1*pow(mu,750.))*(1.-haze)*step(-1.5,trackDome.w);
     float altitude=smoothstep(0.,.19,ray.y);
     // The direct GGX sun lobe is already present. Add only sky radiance.
     radiance=mix(radiance,clouds,.45*altitude*(1.-smoothstep(.2,.48,material.roughness)));

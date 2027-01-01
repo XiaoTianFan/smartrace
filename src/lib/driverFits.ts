@@ -1,8 +1,20 @@
 import {studyData} from './studyData';
 import {setupFingerprint} from '../model/optimizationCatalog';
-import type {LineSetup} from '../model/schema';
+import type {LineSetup,LineParameters} from '../model/schema';
+
+interface Zone {
+  fit:string;
+  turn:string;
+  change:Partial<LineParameters>;
+  before:number;
+  after:number;
+  observed:number;
+  seconds:number;
+  delay:number;
+}
 
 interface Fit {
+  zones?:Zone[];
   year:number;
   driver:string;
   base:string;
@@ -27,7 +39,12 @@ export function matchedFits(stock?:LineSetup) {
   return (catalog[id]??[]).flatMap(r=>{
     if(r.base!==base||!definedCorners(r.corners))return [];
     const setup={...stock,corners:r.corners};
-    return setupFingerprint(setup)===r.fit?[{...r,setup}]:[];
+    if(setupFingerprint(setup)!==r.fit)return [];
+    const turns=(r.zones??[]).flatMap(z=>{
+      const edited={...stock,corners:{...stock.corners,[z.turn]:z.change}};
+      return setupFingerprint(edited)===z.fit?[{...z,setup:edited}]:[];
+    });
+    return [{...r,setup,turns}];
   });
 }
 

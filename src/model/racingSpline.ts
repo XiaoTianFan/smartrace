@@ -1,4 +1,4 @@
-import type {LineSetup, OrientedTrackGeometry, TravelDirection} from './schema';
+import type {CenterlineSample, LineSetup, OrientedTrackGeometry, TravelDirection} from './schema';
 
 type Guide=NonNullable<LineSetup['spline']>;
 const scale=100_000;
@@ -30,12 +30,38 @@ export function unpackGuide(guide:Guide,lengthM?:number):Float64Array {
   return values;
 }
 
+type Width=Pick<CenterlineSample,'u'|'widthLeftM'|'widthRightM'>;
+
+/** Widths are piecewise linear in the source, unlike the smoothed road
+ * centre. A pointed edge can lie strictly between two solver stations.
+ * Recover the line offset at the actual vertex using the four surrounding
+ * half-metre stations. Use the measured edge there, without rounding its
+ * distance or interpolating across the corner of the width profile. */
+export function edgeContacts(widths:readonly Width[],direction:TravelDirection,
+    offsets:readonly number[],reserve:number,report?:(progress:number,shift:number)=>void):number {
+  const reverse=direction==='reverse',m=offsets.length;
+  let count=0;
+  for(const w of widths){
+    const u=reverse&&w.u>0?1-w.u:w.u;
+    const t=u*m,j=Math.floor(t)%m,f=t-Math.floor(t);
+    const a=offsets[j===0?m-1:j-1],b=offsets[j],c=offsets[(j+1)%m],d=offsets[(j+2)%m];
+    const offset=b+.5*f*(c-a+f*(2*a-5*b+4*c-d+f*(3*(b-c)+d-a)));
+    const right=reverse?w.widthLeftM:w.widthRightM,left=reverse?w.widthRightM:w.widthLeftM;
+    const shift=Math.max(0,reserve-right-offset)-Math.max(0,reserve+offset-left);
+    if(Math.abs(shift)>1e-7){
+      count++;
+      report?.(u,shift);
+    }
+  }
+  return count;
+}
+
 /** World-space control polygon. The reference frame always uses the 1 m road
  * grid, irrespective of the dynamics or validation grid. A scalar spline of
  * offsets multiplied by a noisy road normal would inherit its steering kinks. */
 export function racingOffsets(guide:Guide,reference:OrientedTrackGeometry,road:OrientedTrackGeometry,
     left:number[],right:number[],adjust?:(station:number)=>number,
-    guard?:OrientedTrackGeometry):number[] {
+    guard?:OrientedTrackGeometry,widths?:readonly Width[]):number[] {
   const {samples:base,lengthM:L}=reference, z=unpackGuide(guide,L), n=z.length;
   const x=new Float64Array(n),y=new Float64Array(n),nx=new Float64Array(n),ny=new Float64Array(n);
   const px=new Float64Array(n),py=new Float64Array(n);
@@ -107,44 +133,79 @@ export function racingOffsets(guide:Guide,reference:OrientedTrackGeometry,road:O
   // A change can still reach the edge between two controls. Clipping the
   // intersection at individual stations introduces a kink into an otherwise
   // smooth path. Move several nearby spline controls together, then intersect
-  // the new curve again. Edited lines also contact the road between metre
-  // samples. The two solvers use the same half-metre stations to move the
-  // same knots, without clipping or interpolating either replay.
+  // the new curve again. Check unedited proposals too. Even a smooth,
+  // unedited spline can touch an asymmetric verge between metre samples.
+  // Both resolutions must move the same knots using the same half-metre
+  // stations. No clipping or interpolation of the resulting replay.
   const checks=guard?.samples??base;
   const project=(points:typeof base)=>points.map((p,index)=>intersect(p,index*n/points.length));
-  let offsets=project(adjust?checks:road.samples);
-  if(!adjust && offsets.every((z,i)=>z>=-right[i]&&z<=left[i]))return offsets;
-  if(!adjust&&checks!==road.samples)offsets=project(checks);
   const radius=Math.max(3, Math.ceil(26*n/L));
-  for(let pass=0;pass<8;pass++){
-    const residual=new Float64Array(n);
-    const cushion=pass===0?.009:.007;
-    let contacts=0;
-    for(let i=0;i<checks.length;i++){
-      const shift=Math.max(reserve+cushion-checks[i].widthRightM-offsets[i],0)
-                 - Math.max(reserve+cushion+offsets[i]-checks[i].widthLeftM,0);
-      if(Math.abs(shift)<1e-5)continue;
-      const j=Math.round(i*n/checks.length)%n;
-      if(Math.abs(shift)>Math.abs(residual[j]))residual[j]=shift;
-      contacts++;
-    }
-    if(!contacts)break;
-    const moves=new Float64Array(n);
-    const order=Array.from(residual.keys()).filter(j=>residual[j]!==0)
-      .sort((a,b)=>Math.abs(residual[b])-Math.abs(residual[a]));
-    for(const j of order){
-      const missing=residual[j]-moves[j];
-      if(missing*residual[j]<=0)continue;
-      for(let d=1-radius;d<radius;d++){
-        // Compact bump with zero first and second derivatives at both ends.
-        const w=(1-(d/radius)**2)**3;
-        moves[wrap(j+d,n)]+=1.08*missing*w;
+  function constrain(checks:typeof base,offsets:number[],vertices?:readonly Width[]){
+    for(let pass=0;pass<8;pass++){
+      const residual=new Float64Array(n);
+      const cushion=pass===0?.009:.007;
+      let contacts=0;
+      // When the ordinary station guard already fits, confine further
+      // movement to the source vertices that actually miss the margin.
+      if(vertices){
+        contacts=edgeContacts(vertices,guide.direction,offsets,reserve,(u,shift)=>{
+          const j=Math.round(u*n)%n;
+          const delta=shift+Math.sign(shift)*cushion;
+          if(Math.abs(delta)>Math.abs(residual[j]))residual[j]=delta;
+        });
       }
+      if(!vertices||!fits(checks,offsets))for(let i=0;i<checks.length;i++){
+        const shift=Math.max(reserve+cushion-checks[i].widthRightM-offsets[i],0)
+                   - Math.max(reserve+cushion+offsets[i]-checks[i].widthLeftM,0);
+        if(Math.abs(shift)<1e-5)continue;
+        const j=Math.round(i*n/checks.length)%n;
+        if(Math.abs(shift)>Math.abs(residual[j]))residual[j]=shift;
+        contacts++;
+      }
+      if(!contacts)break;
+      const moves=new Float64Array(n);
+      const order=Array.from(residual.keys()).filter(j=>residual[j]!==0)
+        .sort((a,b)=>Math.abs(residual[b])-Math.abs(residual[a]));
+      for(const j of order){
+        const missing=residual[j]-moves[j];
+        if(missing*residual[j]<=0)continue;
+        for(let d=1-radius;d<radius;d++){
+          // Compact bump with zero first and second derivatives at both ends.
+          const w=(1-(d/radius)**2)**3;
+          moves[wrap(j+d,n)]+=1.08*missing*w;
+        }
+      }
+      for(let i=0;i<n;i++){x[i]+=nx[i]*moves[i];y[i]+=ny[i]*moves[i];}
+      offsets=project(checks);
     }
-    for(let i=0;i<n;i++){x[i]+=nx[i]*moves[i];y[i]+=ny[i]*moves[i];}
-    offsets=project(checks);
+    return offsets;
   }
-  if(checks!==road.samples)offsets=project(road.samples);
+  const fits=(grid:typeof base,z:number[])=>z.every((v,i)=>
+    v>=reserve-grid[i].widthRightM&&v<=grid[i].widthLeftM-reserve);
+  // Keep the original control fit at the reference resolution. Use the
+  // denser grid only to correct any remaining contact between its samples.
+  // Reuse the reference projection when these controls did not move.
+  let referenceOffsets:number[]|undefined;
+  if(!adjust&&checks!==base){
+    referenceOffsets=project(base);
+    if(!fits(base,referenceOffsets))referenceOffsets=constrain(base,referenceOffsets);
+  }
+  let offsets=project(checks);
+  if(adjust||!fits(checks,offsets)){
+    offsets=constrain(checks,offsets);
+    referenceOffsets=undefined;
+  }
+  // A narrow verge can change slope at 2155.64 m, for example, between
+  // two half-metre samples. Use its true station for every resolution.
+  if(widths&&edgeContacts(widths,guide.direction,offsets,reserve)){
+    offsets=constrain(checks,offsets,widths);
+    referenceOffsets=undefined;
+    if(!fits(checks,offsets)||edgeContacts(widths,guide.direction,offsets,reserve))
+      throw new Error('Racing spline does not fit inside the road.');
+  }
+  if(checks!==road.samples){
+    offsets=road.samples===base&&referenceOffsets?referenceOffsets:project(road.samples);
+  }
   if(offsets.some((z,i)=>z< -right[i] || z>left[i]))throw new Error('Racing spline does not fit inside the road.');
   return offsets;
 }

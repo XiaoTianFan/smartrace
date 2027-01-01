@@ -12,10 +12,10 @@ import {optimizationRecordFor} from '../src/lib/optimizedDefaults';
 import {vehicleProfiles} from '../src/model/vehicles';
 import {simulateLap} from '../src/model/engine';
 
-test('eight multi-season layouts separate the main reference field and earlier controls by season',async()=>{
+test('multi-season layouts separate the main reference field and earlier controls by season',async()=>{
   assert.equal(await qualifyingYears('../onboards'),undefined);
   assert.equal(await qualifyingYears('istanbul-gp'),undefined);
-  assert.equal(index.length,8);
+  assert.equal(index.length,26);
   let count=0,independent=0;
   for(const id of index){
     const reference=profiles[id as keyof typeof profiles];
@@ -25,7 +25,8 @@ test('eight multi-season layouts separate the main reference field and earlier c
     for(const [year,v] of Object.entries(fields)){
       count++;
       if(v.separate){
-        assert.ok((id==='spa-francorchamps-gp'&&year==='2020')||(id==='silverstone-gp'&&year==='2024'));
+        if(tracks.find(t=>t.id===id)?.conditions)assert.equal(year,'2023');
+        else assert.ok((id==='spa-francorchamps-gp'&&year==='2020')||(id==='silverstone-gp'&&year==='2024'));
         assert.equal(v.profile.count,6);
         independent+=v.profile.count;
       }
@@ -40,8 +41,8 @@ test('eight multi-season layouts separate the main reference field and earlier c
     if(id==='portimao-gp')assert.deepEqual([fields[2020].activations,fields[2021].activations],[1,2]);
     if(id==='hockenheim-gp')assert.deepEqual([fields[2018].activations,fields[2019].activations],[3,2]);
   }
-  assert.equal(count,18);
-  assert.equal(independent,12);
+  assert.equal(count,67);
+  assert.equal(independent,108);
 });
 
 test('a field link selects that year alone, can switch to a driver and does not reconfigure the car',async()=>{
@@ -53,7 +54,10 @@ test('a field link selects that year alone, can switch to a driver and does not 
   const target=readReplayLink(tracks,{search,hash:''})!;
   assert.deepEqual(target.paceTarget,{channel:'wing',year:2024,yearField:true});
   assert.equal(readReplayLink(tracks,{search:search+'&dir=reverse',hash:''})?.paceTarget,undefined);
-  assert.equal(readReplayLink(tracks,{search:search.replace('2024','2026'),hash:''})?.paceTarget?.yearField,undefined);
+  assert.equal(readReplayLink(tracks,{search:search.replace('2024','2026'),hash:''})?.paceTarget?.yearField,true);
+  const madrid='?track=madrid-gp&car=aeroFormula&panel=pace&year=2026&turn=T5a';
+  assert.equal(readReplayLink(tracks,{search:madrid+'&field=q3',hash:''})?.paceTarget?.yearField,true);
+  assert.equal(readReplayLink(tracks,{search:madrid,hash:''})?.paceTarget?.yearField,undefined);
   const props:ProfileProps={lap,vehicle,stock,length:track.lengthM,year:'2023–25',eraChanged:false,
     paceTarget:target.paceTarget,paceSection:target.paceSection,progress:0,
     seasons:await qualifyingYears(track.id),onSeek:()=>assert.fail(),onApplyDriver:()=>assert.fail()};

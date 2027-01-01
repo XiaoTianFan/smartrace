@@ -1,0 +1,566 @@
+{
+  "record": {
+    "id": "las-vegas-gp/touringRWD/forward",
+    "trackId": "las-vegas-gp",
+    "vehicleId": "touringRWD",
+    "direction": "forward",
+    "trackFingerprint": "content-73b18b3be01c0413",
+    "vehicleFingerprint": "content-a7fe2b87e9ae1ac4",
+    "setup": {
+      "direction": "forward",
+      "global": {
+        "apexShift": 0,
+        "entryWidth": 0.92,
+        "exitWidth": 0.92,
+        "apexWidth": 0.92,
+        "turnInShift": 0,
+        "exitShift": 0,
+        "straightBias": 0,
+        "lineBias": 0,
+        "brakeUtilization": 1,
+        "throttleUtilization": 1,
+        "liftDistanceM": 0,
+        "throttleRiseS": 0.28,
+        "brakeReleaseS": 0.25
+      },
+      "corners": {},
+      "spline": {
+        "trackId": "las-vegas-gp",
+        "direction": "forward",
+        "knots": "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"
+      }
+    },
+    "globalSetup": {
+      "direction": "forward",
+      "global": {
+        "apexShift": 0.13,
+        "entryWidth": 0.8,
+        "exitWidth": 0.76,
+        "apexWidth": 0.74,
+        "turnInShift": -0.01,
+        "exitShift": -0.02,
+        "straightBias": 0,
+        "lineBias": 0.01,
+        "brakeUtilization": 1,
+        "throttleUtilization": 1,
+        "liftDistanceM": 0,
+        "throttleRiseS": 0.28,
+        "brakeReleaseS": 0.25
+      },
+      "corners": {}
+    },
+    "legacyReferenceTimeS": null,
+    "referenceTimeS": 127.92670630661766,
+    "globalTimeS": 127.78548824794282,
+    "optimizedTimeS": 115.78467435369504,
+    "validation": {
+      "passed": true,
+      "spacingM": 0.5,
+      "referenceTimeS": 127.70975144608555,
+      "globalTimeS": 127.61455739566112,
+      "optimizedTimeS": 115.65262330294485,
+      "retainedGainS": 12.057128143140702,
+      "resolutionDifferenceS": 0.1320510507501922,
+      "minimumClearanceM": 0.28586536343767643,
+      "maximumGripUsage": 0.9999477970084367,
+      "maximumForceViolation": 0,
+      "converged": true,
+      "continuous": {
+        "minimumClearanceM": 0.2856781550535554,
+        "maximumGripUsage": 0.9999997449293272,
+        "maximumForceViolationMps2": 9.999993721976352e-9,
+        "maximumCurvatureEnvelopeLeak1pm": 0,
+        "minimumForwardProgressRatio": 0.851750772023596,
+        "sampleCount": 62010,
+        "passed": true
+      }
+    },
+    "search": {
+      "spatial": {
+        "authoringId": "72c11f9ef628f13344d669415c19c841c047b50358e49dd9fd06d32cc7b38eac",
+        "knots": 1098,
+        "stepM": 5.647540983606557,
+        "collocation": 2196,
+        "paddingM": 0.325,
+        "warmIterations": 39150,
+        "warmTimeS": 118.3201465965246,
+        "guidance": {
+          "kind": "observed",
+          "laps": 1,
+          "windows": 73,
+          "lengthM": 6125
+        },
+        "contenders": [
+          {
+            "sideWeight": 0,
+            "regularization": 1,
+            "iterations": 49,
+            "evaluations": 50,
+            "collocationTimeS": 115.40761762816759,
+            "timeS": 115.76404745077564
+          },
+          {
+            "sideWeight": 0,
+            "regularization": 0.35,
+            "iterations": 30,
+            "evaluations": 31,
+            "collocationTimeS": 115.40174315271214,
+            "timeS": 115.76514795403725
+          },
+          {
+            "sideWeight": 0,
+            "regularization": 2.8,
+            "iterations": 35,
+            "evaluations": 36,
+            "collocationTimeS": 115.42387118814769,
+            "timeS": 115.7523912055772
+          },
+          {
+            "sideWeight": 0.009,
+            "regularization": 1,
+            "iterations": 31,
+            "evaluations": 32,
+            "collocationTimeS": 115.41872512310977,
+            "timeS": 115.77410932890724
+          },
+          {
+            "sideWeight": 0.045,
+            "regularization": 1,
+            "iterations": 34,
+            "evaluations": 35,
+            "collocationTimeS": 115.43881355644054,
+            "timeS": 115.79141299509043
+          }
+        ],
+        "penaltyS": 0.11372967450898075,
+        "source": "refinement-44",
+        "fastest": {
+          "setup": {
+            "direction": "forward",
+            "global": {
+              "apexShift": 0,
+              "entryWidth": 0.92,
+              "exitWidth": 0.92,
+              "apexWidth": 0.92,
+              "turnInShift": 0,
+              "exitShift": 0,
+              "straightBias": 0,
+              "lineBias": 0,
+              "brakeUtilization": 1,
+              "throttleUtilization": 1,
+              "liftDistanceM": 0,
+              "throttleRiseS": 0.28,
+              "brakeReleaseS": 0.25
+            },
+            "corners": {},
+            "spline": {
+              "trackId": "las-vegas-gp",
+              "direction": "forward",
+              "knots": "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"
+            }
+          },
+          "lapTimeS": 115.7523912055772,
+          "validationTimeS": 115.61906659930348,
+          "minimumClearanceM": 0.2858795817955959
+        }
+      },
+      "algorithmVersion": "quintic-collocation-2.1",
+      "requestedBudgets": {
+        "global": 8,
+        "joint": 6,
+        "fine": 48
+      },
+      "evaluations": 71,
+      "globalEvaluations": 8,
+      "jointEvaluations": 6,
+      "fineEvaluations": 48,
+      "validationEvaluations": 9,
+      "rejected": 0,
+      "elapsedMs": 240288,
+      "stopReason": "scheduled-search-complete"
+    }
+  },
+  "result": {
+    "algorithmVersion": "quintic-collocation-2.1",
+    "trackId": "las-vegas-gp",
+    "vehicleId": "touringRWD",
+    "direction": "forward",
+    "reference": {
+      "setup": {
+        "direction": "forward",
+        "global": {
+          "apexShift": 0.05,
+          "entryWidth": 0.82,
+          "exitWidth": 0.82,
+          "apexWidth": 0.78,
+          "turnInShift": 0,
+          "exitShift": 0,
+          "straightBias": 0,
+          "lineBias": 0,
+          "brakeUtilization": 1,
+          "throttleUtilization": 1,
+          "liftDistanceM": 0,
+          "throttleRiseS": 0.28,
+          "brakeReleaseS": 0.25
+        },
+        "corners": {}
+      },
+      "lapTimeS": 127.92670630661766,
+      "pathLengthM": 6164.161582530085,
+      "meanSpeedKph": 173.4663725643061,
+      "diagnostics": {
+        "converged": true,
+        "iterations": 34,
+        "maximumConstraintViolationMps2": 0,
+        "maximumGripUsage": 0.9999773071418946,
+        "minimumBoundaryClearanceM": 0.46710948404639097
+      }
+    },
+    "global": {
+      "setup": {
+        "direction": "forward",
+        "global": {
+          "apexShift": 0.13,
+          "entryWidth": 0.8,
+          "exitWidth": 0.76,
+          "apexWidth": 0.74,
+          "turnInShift": -0.01,
+          "exitShift": -0.02,
+          "straightBias": 0,
+          "lineBias": 0.01,
+          "brakeUtilization": 1,
+          "throttleUtilization": 1,
+          "liftDistanceM": 0,
+          "throttleRiseS": 0.28,
+          "brakeReleaseS": 0.25
+        },
+        "corners": {}
+      },
+      "lapTimeS": 127.78548824794282,
+      "pathLengthM": 6162.707367501124,
+      "meanSpeedKph": 173.61710494040554,
+      "diagnostics": {
+        "converged": true,
+        "iterations": 26,
+        "maximumConstraintViolationMps2": 0,
+        "maximumGripUsage": 0.9998946322886471,
+        "minimumBoundaryClearanceM": 0.46414858030512796
+      }
+    },
+    "optimized": {
+      "setup": {
+        "direction": "forward",
+        "global": {
+          "apexShift": 0,
+          "entryWidth": 0.92,
+          "exitWidth": 0.92,
+          "apexWidth": 0.92,
+          "turnInShift": 0,
+          "exitShift": 0,
+          "straightBias": 0,
+          "lineBias": 0,
+          "brakeUtilization": 1,
+          "throttleUtilization": 1,
+          "liftDistanceM": 0,
+          "throttleRiseS": 0.28,
+          "brakeReleaseS": 0.25
+        },
+        "corners": {},
+        "spline": {
+          "trackId": "las-vegas-gp",
+          "direction": "forward",
+          "knots": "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"
+        }
+      },
+      "lapTimeS": 115.78467435369504,
+      "pathLengthM": 6131.722162541131,
+      "meanSpeedKph": 190.64871847993084,
+      "diagnostics": {
+        "converged": true,
+        "iterations": 8,
+        "maximumConstraintViolationMps2": 0,
+        "maximumGripUsage": 0.9998891126352715,
+        "minimumBoundaryClearanceM": 0.28622287068738816
+      }
+    },
+    "spatial": {
+      "authoringId": "72c11f9ef628f13344d669415c19c841c047b50358e49dd9fd06d32cc7b38eac",
+      "knots": 1098,
+      "stepM": 5.647540983606557,
+      "collocation": 2196,
+      "paddingM": 0.325,
+      "warmIterations": 39150,
+      "warmTimeS": 118.3201465965246,
+      "guidance": {
+        "kind": "observed",
+        "laps": 1,
+        "windows": 73,
+        "lengthM": 6125
+      },
+      "contenders": [
+        {
+          "sideWeight": 0,
+          "regularization": 1,
+          "iterations": 49,
+          "evaluations": 50,
+          "collocationTimeS": 115.40761762816759,
+          "timeS": 115.76404745077564
+        },
+        {
+          "sideWeight": 0,
+          "regularization": 0.35,
+          "iterations": 30,
+          "evaluations": 31,
+          "collocationTimeS": 115.40174315271214,
+          "timeS": 115.76514795403725
+        },
+        {
+          "sideWeight": 0,
+          "regularization": 2.8,
+          "iterations": 35,
+          "evaluations": 36,
+          "collocationTimeS": 115.42387118814769,
+          "timeS": 115.7523912055772
+        },
+        {
+          "sideWeight": 0.009,
+          "regularization": 1,
+          "iterations": 31,
+          "evaluations": 32,
+          "collocationTimeS": 115.41872512310977,
+          "timeS": 115.77410932890724
+        },
+        {
+          "sideWeight": 0.045,
+          "regularization": 1,
+          "iterations": 34,
+          "evaluations": 35,
+          "collocationTimeS": 115.43881355644054,
+          "timeS": 115.79141299509043
+        }
+      ],
+      "penaltyS": 0.11372967450898075,
+      "source": "refinement-44",
+      "fastest": {
+        "setup": {
+          "direction": "forward",
+          "global": {
+            "apexShift": 0,
+            "entryWidth": 0.92,
+            "exitWidth": 0.92,
+            "apexWidth": 0.92,
+            "turnInShift": 0,
+            "exitShift": 0,
+            "straightBias": 0,
+            "lineBias": 0,
+            "brakeUtilization": 1,
+            "throttleUtilization": 1,
+            "liftDistanceM": 0,
+            "throttleRiseS": 0.28,
+            "brakeReleaseS": 0.25
+          },
+          "corners": {},
+          "spline": {
+            "trackId": "las-vegas-gp",
+            "direction": "forward",
+            "knots": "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"
+          }
+        },
+        "lapTimeS": 115.7523912055772,
+        "validationTimeS": 115.61906659930348,
+        "minimumClearanceM": 0.2858795817955959
+      }
+    },
+    "history": [
+      {
+        "stage": "global",
+        "spacingM": 1,
+        "evaluations": 12,
+        "bestLapTimeS": 127.78548824794282,
+        "improvementS": 0.14121805867483772
+      },
+      {
+        "stage": "joint",
+        "spacingM": 1,
+        "evaluations": 18,
+        "bestLapTimeS": 115.79141299509043,
+        "improvementS": 12.135293311527235
+      },
+      {
+        "stage": "fine",
+        "spacingM": 1,
+        "evaluations": 27,
+        "bestLapTimeS": 115.79141299509043,
+        "improvementS": 12.135293311527235
+      },
+      {
+        "stage": "fine",
+        "spacingM": 1,
+        "evaluations": 35,
+        "bestLapTimeS": 115.78995032005832,
+        "improvementS": 12.136755986559336
+      },
+      {
+        "stage": "fine",
+        "spacingM": 1,
+        "evaluations": 43,
+        "bestLapTimeS": 115.7886379078655,
+        "improvementS": 12.138068398752154
+      },
+      {
+        "stage": "fine",
+        "spacingM": 1,
+        "evaluations": 51,
+        "bestLapTimeS": 115.78762733076195,
+        "improvementS": 12.13907897585571
+      },
+      {
+        "stage": "fine",
+        "spacingM": 1,
+        "evaluations": 59,
+        "bestLapTimeS": 115.78762278638294,
+        "improvementS": 12.13908352023472
+      },
+      {
+        "stage": "fine",
+        "spacingM": 1,
+        "evaluations": 67,
+        "bestLapTimeS": 115.78467435369504,
+        "improvementS": 12.142031952922622
+      },
+      {
+        "stage": "validation",
+        "spacingM": 0.5,
+        "evaluations": 71,
+        "bestLapTimeS": 115.78467435369504,
+        "improvementS": 12.142031952922622
+      }
+    ],
+    "settings": {
+      "globalBudget": 8,
+      "jointBudget": 6,
+      "fineBudget": 48,
+      "validationSpacingM": 0.5,
+      "coarseSpacingM": 1,
+      "fineSpacingM": 1,
+      "shortlistSize": 8,
+      "sequenceOffset": 0,
+      "simulation": {}
+    },
+    "validation": {
+      "spacingM": 0.5,
+      "reference": {
+        "setup": {
+          "direction": "forward",
+          "global": {
+            "apexShift": 0.05,
+            "entryWidth": 0.82,
+            "exitWidth": 0.82,
+            "apexWidth": 0.78,
+            "turnInShift": 0,
+            "exitShift": 0,
+            "straightBias": 0,
+            "lineBias": 0,
+            "brakeUtilization": 1,
+            "throttleUtilization": 1,
+            "liftDistanceM": 0,
+            "throttleRiseS": 0.28,
+            "brakeReleaseS": 0.25
+          },
+          "corners": {}
+        },
+        "lapTimeS": 127.70975144608555,
+        "pathLengthM": 6164.190794248765,
+        "meanSpeedKph": 173.76188276949102,
+        "diagnostics": {
+          "converged": true,
+          "iterations": 26,
+          "maximumConstraintViolationMps2": 0,
+          "maximumGripUsage": 0.9999876962353835,
+          "minimumBoundaryClearanceM": 0.4667501107590908
+        }
+      },
+      "global": {
+        "setup": {
+          "direction": "forward",
+          "global": {
+            "apexShift": 0.13,
+            "entryWidth": 0.8,
+            "exitWidth": 0.76,
+            "apexWidth": 0.74,
+            "turnInShift": -0.01,
+            "exitShift": -0.02,
+            "straightBias": 0,
+            "lineBias": 0.01,
+            "brakeUtilization": 1,
+            "throttleUtilization": 1,
+            "liftDistanceM": 0,
+            "throttleRiseS": 0.28,
+            "brakeReleaseS": 0.25
+          },
+          "corners": {}
+        },
+        "lapTimeS": 127.61455739566112,
+        "pathLengthM": 6162.737073393487,
+        "meanSpeedKph": 173.85049101749945,
+        "diagnostics": {
+          "converged": true,
+          "iterations": 26,
+          "maximumConstraintViolationMps2": 0,
+          "maximumGripUsage": 0.9999637264076983,
+          "minimumBoundaryClearanceM": 0.4636359441883504
+        }
+      },
+      "optimized": {
+        "setup": {
+          "direction": "forward",
+          "global": {
+            "apexShift": 0,
+            "entryWidth": 0.92,
+            "exitWidth": 0.92,
+            "apexWidth": 0.92,
+            "turnInShift": 0,
+            "exitShift": 0,
+            "straightBias": 0,
+            "lineBias": 0,
+            "brakeUtilization": 1,
+            "throttleUtilization": 1,
+            "liftDistanceM": 0,
+            "throttleRiseS": 0.28,
+            "brakeReleaseS": 0.25
+          },
+          "corners": {},
+          "spline": {
+            "trackId": "las-vegas-gp",
+            "direction": "forward",
+            "knots": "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"
+          }
+        },
+        "lapTimeS": 115.65262330294485,
+        "pathLengthM": 6131.722164262922,
+        "meanSpeedKph": 190.8663994030168,
+        "diagnostics": {
+          "converged": true,
+          "iterations": 8,
+          "maximumConstraintViolationMps2": 0,
+          "maximumGripUsage": 0.9999477970084367,
+          "minimumBoundaryClearanceM": 0.28586536343767643
+        }
+      },
+      "retainedGainS": 12.057128143140702
+    },
+    "statistics": {
+      "evaluations": 71,
+      "byStage": {
+        "global": 8,
+        "joint": 6,
+        "fine": 48,
+        "validation": 9
+      },
+      "rejected": 0,
+      "cacheHits": 0,
+      "elapsedMs": 240288,
+      "stopReason": "scheduled-search-complete"
+    }
+  }
+}

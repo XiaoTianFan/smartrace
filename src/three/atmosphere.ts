@@ -6,11 +6,12 @@ import profiles from './lighting.json';
 // stop of headroom in the shadow toe reveals detail in the tub and tyres.
 export const replayExposure=1.54;
 const lighting=Object.fromEntries(Object.entries(profiles).map(([id,p])=>[
-  id,{...p,fill:p.fill*1.21,environment:p.environment*1.14},
+  id,{...p,floodlit:'floodlit' in p&&p.floodlit,fill:p.fill*1.21,environment:p.environment*1.14},
 ]));
 
 /** Art direction shared with the Blender stages. Angles in degrees measured
- * from east toward south. Two panoramas and probes cover all the layouts. */
+ * from east toward south. At night, a steep key represents the dominant
+ * floodlight bank. Setting clouds to 1 removes all atmospheric solar glare. */
 export function lightFor(id:string) {
   const venue=id.startsWith('indy-')?'indy':id.split('-gp')[0];
   return Object.hasOwn(lighting,venue)?lighting[venue as keyof typeof lighting]:lighting.indy;

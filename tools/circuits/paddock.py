@@ -12,6 +12,7 @@ METAL='c2c7ca'
 CHARCOAL='2e363a'
 
 def levels(c):
+    if hasattr(c.region,'levels'):return c.region.levels(c)
     if c.name.startswith('indy-'):return 0
     return 2 if c.id in ('cota','silverstone','istanbul','yas-marina') else 1
 
@@ -109,6 +110,7 @@ def front(q,x,w,d,i,n,z):
 
 def roof(q,x,w,d,i,n,h):
     """Return true when the roof is complete."""
+    if hasattr(q.c.region,'roof') and q.c.region.roof(q,x,w,d,i,n,h):return True
     b=q.box;r=q.rod;p=q.panel;k=q.c.id
     if k=='red-bull-ring':return True
     if q.c.name.startswith('indy-'):

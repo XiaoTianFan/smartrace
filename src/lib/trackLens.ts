@@ -48,6 +48,15 @@ export function pointInRect(point: Point2, rect: ScreenRect): boolean {
 /** Liang–Barsky clipping includes crossings whose two original endpoints are both outside. */
 export function clipSegmentToRect(a: Point2, b: Point2, rect: ScreenRect): { t0: number; t1: number; start: Point2; end: Point2 } | null {
   const dx = b.x - a.x, dy = b.y - a.y;
+  // Interior segments need no intersections. Use the same endpoint
+  // arithmetic as the clipped case to keep nearest-arc selection stable.
+  if (a.x >= rect.left && a.x <= rect.right && a.y >= rect.top && a.y <= rect.bottom &&
+      b.x >= rect.left && b.x <= rect.right && b.y >= rect.top && b.y <= rect.bottom) {
+    if (Math.abs(dx) <= EPS && Math.abs(dy) <= EPS && Math.hypot(dx, dy) <= EPS) return null;
+    return { t0: 0, t1: 1, start: { x: a.x, y: a.y }, end: { x: a.x + dx, y: a.y + dy } };
+  }
+  if ((a.x < rect.left - EPS && b.x < rect.left - EPS) || (a.x > rect.right + EPS && b.x > rect.right + EPS) ||
+      (a.y < rect.top - EPS && b.y < rect.top - EPS) || (a.y > rect.bottom + EPS && b.y > rect.bottom + EPS)) return null;
   let t0 = 0, t1 = 1;
   const constraints = [[-dx, a.x - rect.left], [dx, rect.right - a.x], [-dy, a.y - rect.top], [dy, rect.bottom - a.y]];
   for (const [p, q] of constraints) {
@@ -61,24 +70,92 @@ export function clipSegmentToRect(a: Point2, b: Point2, rect: ScreenRect): { t0:
   return { t0, t1, start: { x: a.x + t0 * dx, y: a.y + t0 * dy }, end: { x: a.x + t1 * dx, y: a.y + t1 * dy } };
 }
 
+type SegmentRange = { begin: number; end: number };
+type SegmentBounds = SegmentRange & { x: number; y: number; halfWidth: number; halfHeight: number };
+
+/**
+ * The solver publishes an immutable line. Index runs of 32 segments once per
+ * line so following the car only clips the runs that can enter the viewport.
+ * Include the endpoint after each run and the link back to sample zero.
+ */
+export function indexTrackLens(points: readonly ProgressPoint[]) {
+  const groups: SegmentBounds[] = [];
+  let regular = points.length > 1 && points[0].progress === 0;
+  let shortest = Infinity;
+  for (let begin = 0; begin < points.length; begin += 32) {
+    const end = Math.min(points.length, begin + 32);
+    let a = points[begin], x0 = a.x, y0 = a.y, x1 = a.x, y1 = a.y;
+    for (let i = begin; i < end; i++) {
+      const b = i + 1 === points.length ? points[0] : points[i + 1];
+      const span = (i + 1 === points.length ? 1 : b.progress) - a.progress;
+      if (!(span > 2 * EPS)) regular = false;
+      shortest = Math.min(shortest, Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)));
+      x0 = Math.min(x0, b.x); x1 = Math.max(x1, b.x);
+      y0 = Math.min(y0, b.y); y1 = Math.max(y1, b.y);
+      a = b;
+    }
+    groups.push({ begin, end, x: (x0 + x1) / 2, y: (y0 + y1) / 2, halfWidth: (x1 - x0) / 2, halfHeight: (y1 - y0) / 2 });
+  }
+
+  return (view: CameraView) => {
+    const { pixelsPerMeter: scale, width, height } = view;
+    const c = Math.abs(Math.cos(view.rotationRad)) * scale;
+    const s = Math.abs(Math.sin(view.rotationRad)) * scale;
+    // Enlarge the projected boxes slightly so the exact segment clipper
+    // handles boundary cases. Only a continuous line can take the shortcut.
+    const pad = 1e-6;
+    let full = regular && shortest * scale > pad;
+    const ranges: SegmentRange[] = [];
+    for (const group of groups) {
+      const { x, y } = worldToScreen(group, view);
+      const w = c * group.halfWidth + s * group.halfHeight + pad;
+      const h = s * group.halfWidth + c * group.halfHeight + pad;
+      if (x - w < 0 || x + w > width || y - h < 0 || y + h > height) full = false;
+      if (x + w < 0 || x - w > width || y + h < 0 || y - h > height) continue;
+      const previous = ranges[ranges.length - 1];
+      if (previous?.end === group.begin) previous.end = group.end;
+      else ranges.push({ begin: group.begin, end: group.end });
+    }
+    if (full) {
+      const rect = viewportRect(view);
+      return (car: ProgressPoint): TrackLens => ({
+        startProgress: 0, endProgress: 1, empty: false, fullLap: true,
+        carVisible: pointInRect(worldToScreen(car, view), rect),
+      });
+    }
+    const arcs = clipRanges(points, view, ranges);
+    return (car: ProgressPoint) => selectTrackLens(arcs, view, car);
+  };
+}
+
 /** Return actual connected portions of the CLOSED candidate polyline inside the visible SVG bounds. */
 export function clipTrackToViewport(points: readonly ProgressPoint[], view: CameraView): VisibleTrackArc[] {
-  if (points.length < 2) return [];
-  const screen = points.map(point => worldToScreen(point, view)), rect = viewportRect(view);
+  return clipRanges(points, view, [{ begin: 0, end: points.length }]);
+}
+
+function clipRanges(points: readonly ProgressPoint[], view: CameraView, ranges: readonly SegmentRange[]): VisibleTrackArc[] {
+  if (points.length < 2 || !ranges.length) return [];
+  const rect = viewportRect(view);
   const arcs: VisibleTrackArc[] = [];
-  for (let i = 0; i < points.length; i++) {
-    const j = (i + 1) % points.length;
-    const clipped = clipSegmentToRect(screen[i], screen[j], rect);
-    if (!clipped) continue;
-    const p0 = points[i].progress, p1 = points[j].progress + (j === 0 ? 1 : 0);
-    const startProgress = p0 + (p1 - p0) * clipped.t0;
-    const endProgress = p0 + (p1 - p0) * clipped.t1;
-    if (endProgress - startProgress <= EPS) continue;
-    const segment = { startProgress, endProgress, start: clipped.start, end: clipped.end };
-    const last = arcs.at(-1);
-    if (last && startProgress <= last.endProgress + EPS) {
-      last.endProgress = Math.max(last.endProgress, endProgress); last.segments.push(segment);
-    } else arcs.push({ startProgress, endProgress, segments: [segment] });
+  for (const { begin, end } of ranges) {
+    let b = worldToScreen(points[begin], view);
+    for (let i = begin; i < end; i++) {
+      const j = i + 1 === points.length ? 0 : i + 1;
+      const a = b;
+      b = worldToScreen(points[j], view);
+      const clipped = clipSegmentToRect(a, b, rect);
+      if (!clipped) continue;
+      const p0 = points[i].progress, p1 = points[j].progress + (j === 0 ? 1 : 0);
+      const startProgress = p0 + (p1 - p0) * clipped.t0;
+      const endProgress = p0 + (p1 - p0) * clipped.t1;
+      if (endProgress - startProgress <= EPS) continue;
+      const segment = { startProgress, endProgress, start: clipped.start, end: clipped.end };
+      const last = arcs[arcs.length - 1];
+      if (last && startProgress <= last.endProgress + EPS) {
+        last.endProgress = Math.max(last.endProgress, endProgress);
+        last.segments.push(segment);
+      } else arcs.push({ startProgress, endProgress, segments: [segment] });
+    }
   }
   // The finish seam is not a physical break in a visible arc.
   const first = arcs[0], last = arcs.at(-1);

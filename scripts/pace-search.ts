@@ -158,7 +158,21 @@ export function searchPace(c:Case, options:OptimizationOptions={}):Result {
   }
   function evaluate(setup:LineSetup, stage:Stage, spacingM:number) {
     byStage[stage]++;
-    const lap=simulateLap(track,vehicle,setup,{spacingM});
+    let lap:LapResult;
+    try{
+      lap=simulateLap(track,vehicle,setup,{spacingM});
+    }catch(error){
+      // A proposed spline can be infeasible between collocation stations.
+      // Reject that curve at either resolution and keep validating the
+      // shortlist. Malformed inputs and unexpected solver errors still fail.
+      if(setup.spline&&error instanceof Error&&(
+          error.message==='Racing spline does not fit inside the road.'||
+          error.message==='Racing spline does not follow the road cross-sections.')){
+        rejected++;
+        return;
+      }
+      throw error;
+    }
     if(!optimizationLapIsFeasible(lap)){rejected++;return;}
     return lap;
   }

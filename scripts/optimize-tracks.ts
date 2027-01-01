@@ -27,7 +27,9 @@ const searchOptions:OptimizationOptions={globalBudget:budget('--global-budget',q
 const requestedBudgets={global:searchOptions.globalBudget??OPTIMIZER_DEFAULT_BUDGETS.global,joint:searchOptions.jointBudget??OPTIMIZER_DEFAULT_BUDGETS.joint,fine:searchOptions.fineBudget??OPTIMIZER_DEFAULT_BUDGETS.fine};
 const caseKey=(trackId:string,vehicleId:string,d:TravelDirection)=>`${trackId}/${vehicleId}/${d}`;
 const cases=tracks.flatMap(track=>vehicleProfiles.flatMap(vehicle=>(['forward','reverse'] as const).map(d=>({track,vehicle,direction:d,key:caseKey(track.id,vehicle.id,d)}))));
-const requested=cases.filter(c=>(!value('--track')||c.track.id===value('--track'))&&(!value('--vehicle')||c.vehicle.id===value('--vehicle'))&&(!direction||direction==='all'||c.direction===direction));
+const subset=value('--track')?.split(',');
+if(subset?.some(key=>!tracks.some(t=>t.id===key)))throw new Error('Unregistered layout in --track selection.');
+const requested=cases.filter(c=>(!subset||subset.includes(c.track.id))&&(!value('--vehicle')||c.vehicle.id===value('--vehicle'))&&(!direction||direction==='all'||c.direction===direction));
 if(!requested.length)throw new Error('No registered track/car/direction matches the requested filters.');
 const catalogPath=resolve(root,'src/data/optimized-setups.json');
 const reportRoot=resolve(root,'docs/optimization');
@@ -67,7 +69,7 @@ async function writeReports(catalog:OptimizationCatalog){
   await atomicJson(resolve(reportRoot,'results.json'),catalog);
   await atomicJson(resolve(root,'public/optimization/results.json'),catalog);
   const columns=['track_id','vehicle_id','direction','previous_e31305b_s','current_default_s','global_search_s','optimized_s','saved_s','saved_percent','validation_0_5m_s','resolution_difference_s','minimum_clearance_m','maximum_grip_use','evaluations','stop_reason'];
-  const rows=catalog.records.map(r=>[r.trackId,r.vehicleId,r.direction,r.legacyReferenceTimeS,r.referenceTimeS,r.globalTimeS,r.optimizedTimeS,r.referenceTimeS-r.optimizedTimeS,(r.referenceTimeS-r.optimizedTimeS)/r.referenceTimeS*100,r.validation.optimizedTimeS,r.validation.resolutionDifferenceS,r.validation.minimumClearanceM,r.validation.maximumGripUsage,r.search.evaluations,r.search.stopReason]);
+  const rows=catalog.records.map(r=>[r.trackId,r.vehicleId,r.direction,r.legacyReferenceTimeS??'',r.referenceTimeS,r.globalTimeS,r.optimizedTimeS,r.referenceTimeS-r.optimizedTimeS,(r.referenceTimeS-r.optimizedTimeS)/r.referenceTimeS*100,r.validation.optimizedTimeS,r.validation.resolutionDifferenceS,r.validation.minimumClearanceM,r.validation.maximumGripUsage,r.search.evaluations,r.search.stopReason]);
   const csv=[columns,...rows].map(row=>row.map(v=>typeof v==='number'?v.toFixed(6):`"${String(v).replaceAll('"','""')}"`).join(',')).join('\n')+'\n';
   await writeFile(resolve(reportRoot,'results.csv'),csv);
   await writeFile(resolve(root,'public/optimization/results.csv'),csv);

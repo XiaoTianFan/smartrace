@@ -78,14 +78,14 @@ class Builder:
                 down=(np.cross(xyz[:,2]-xyz[:,0],xyz[:,3]-xyz[:,1])[:,2]<0)
             else:down=np.zeros(len(xyz),dtype=bool)
             xyz[down]=xyz[down,::-1]
-            # The shoulders fan out to shared asphalt stations. Collapse
+            # Shoulders and crowned asphalt share transition fans. Collapse
             # coincident edge endpoints before normal and AO evaluation so
             # each wedge has one valid triangle instead of a collapsed quad.
             n=len(xyz)
-            if key=='Paint':
+            if key in ('Paint','Drive'):
                 corners=(xyz!=np.roll(xyz,1,axis=1)).any(axis=2)
                 lengths=corners.sum(1)
-                if lengths.min()<3:raise ValueError('Invalid kerb on '+self.name)
+                if lengths.min()<3:raise ValueError('Invalid '+key+' face on '+self.name)
                 starts=np.cumsum(lengths,dtype=np.int32)-lengths.astype(np.int32)
                 size=int(lengths.sum())
             else:

@@ -1,3 +1,4 @@
+import {LinkArrow} from './Icons';
 import {useI18n} from '../i18n';
 import {vehicleProfiles} from '../model/vehicles';
 import sources from '../data/spec-sources.json';
@@ -40,10 +41,10 @@ export function VehicleEvidence({id}:{id:string}){
     <p>{t(info.study)}</p>
     <p>{t(info.cost)}</p>
     <div className="reference-links">
-      <a href="/optimization/SmartRace-Physics-and-Racing-Lines.pdf" target="_blank" rel="noreferrer">{t('Physics and racing lines · PDF')} ↗</a>
+      <a href="/optimization/SmartRace-Physics-and-Racing-Lines.pdf" target="_blank" rel="noreferrer">{t('Physics and racing lines · PDF')} <LinkArrow/></a>
       {info.links.map(([key,name])=>
-      <a key={key} href={sources[key]} target="_blank" rel="noreferrer">{name} ↗</a>)}
-      <a href="https://github.com/XiaoTianFan/smartrace/blob/master/docs/pace/README.md#choosing-representative-cars" target="_blank" rel="noreferrer">{t('Calibration study')} ↗</a>
+      <a key={key} href={sources[key]} target="_blank" rel="noreferrer">{name} <LinkArrow/></a>)}
+      <a href="https://github.com/XiaoTianFan/smartrace/blob/master/docs/pace/README.md#choosing-representative-cars" target="_blank" rel="noreferrer">{t('Calibration study')} <LinkArrow/></a>
     </div>
   </details>;
 }

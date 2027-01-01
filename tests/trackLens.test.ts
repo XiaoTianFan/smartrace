@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyTwoPointerGesture, cameraView, clipSegmentToRect, clipTrackToViewport,
-  deriveTrackLens, followPanStep, followSafetyRect, pointInRect, progressInLens,
+  deriveTrackLens, indexTrackLens, followPanStep, followSafetyRect, pointInRect, progressInLens,
   screenToWorld, selectTrackLens, transformCameraAt, viewportRect, worldToScreen,
   type CameraPose, type CameraView, type Point2, type ProgressPoint,
 } from '../src/lib/trackLens';
@@ -148,5 +148,44 @@ test('playback follow tracks a moving car near the map center before it reaches 
     car = { x: car.x - step.delta.x, y: car.y - step.delta.y }; velocity = step.velocity;
     assert.ok(Math.abs(car.x - size.width / 2) < 55);
     assert.ok(Math.abs(car.y - size.height * .47) < 40);
+  }
+});
+
+test('the line index preserves disjoint windows, offscreen selection and continuity at block and lap seams', () => {
+  for (const count of [2, 31, 32, 33, 97, 875]) {
+    const points = Array.from({length:count}, (_,i) => {
+      const p=i/count;
+      return {x:115*Math.sin(p*2*Math.PI),y:62*Math.sin(p*4*Math.PI),progress:p};
+    });
+    const read = indexTrackLens(points);
+    for(let k=0;k<28;k++){
+      const focus = points[(k*31)%count];
+      const view = {
+        x: k===0 ? 0 : k===1 ? 350 : focus.x+4,
+        y: k===0 ? 0 : focus.y+3, width:190,height:142,
+        rotationRad:Math.PI*k/14, pixelsPerMeter:[.45,1.4,3.6,8][k%4],
+      };
+      const lookup=read(view);
+      const arcs=clipTrackToViewport(points,view);
+      for(const car of [points[0],focus,points.at(-1)!,{x:130,y:72,progress:.25}]){
+        assert.deepEqual(lookup(car),selectTrackLens(arcs,view,car));
+      }
+    }
+  }
+});
+
+test('a run cannot be culled by its end points or gain progress from zero-length segments',()=>{
+  const points=Array.from({length:64},(_,i)=>({x:240+i,y:40,progress:i/64}));
+  points[11].x=2;
+  points.at(-1)!.x=-200;
+  const view = {x:0,y:40,width:120,height:90,rotationRad:0,pixelsPerMeter:1};
+  const car={x:0,y:40,progress:.997};
+  const expected=deriveTrackLens(points,view,car);
+  assert.ok(!expected.empty && !expected.fullLap);
+  assert.deepEqual(indexTrackLens(points)(view)(car),expected);
+  const flat=points.map(p=>({...p,x:10}));
+  for(const sample of [[],[points[0]],flat,[points[0],...flat],points]){
+    const wide={...view,width:1000};
+    assert.deepEqual(indexTrackLens(sample)(wide)(car),deriveTrackLens(sample,wide,car));
   }
 });

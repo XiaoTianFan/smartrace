@@ -5,6 +5,7 @@ import type {RoadHeight} from './roadHeight';
 import type {CarModel} from './carModel';
 import {poseAtFrame} from './driveMath';
 import {lookIntoTurn} from './onboard';
+import {bindRearFlap} from './rearFlap';
 
 // Geometry belongs to the candidate. Clone only transforms so the comparison
 // car can roll and steer independently without a second upload.
@@ -15,7 +16,7 @@ export function createGhost(car:CarModel){
   for(const name of ['Interior','Column','SleeveL','SleeveR']){
     group.getObjectByName(name)?.removeFromParent();
   }
-  for(const name of ['Exterior','HaloPost','HaloArch','Seat','Helmet']){
+  for(const name of ['Exterior','HaloPost','HaloArch','Seat','Helmet','RearFlap']){
     const node=group.getObjectByName(name);if(node)node.visible=true;
   }
   group.name='baseline-ghost';
@@ -42,8 +43,8 @@ export function createGhost(car:CarModel){
   const pivots:T.Object3D[]=[],wheels:T.Object3D[]=[];
   group.traverse(o=>{
     if(o instanceof T.Mesh){
-      // A clone taken in driver view inherits the hidden rear wheel skins.
-      if(o.parent?.name.startsWith('rear-')||o.parent?.name.startsWith('front-'))o.visible=true;
+      // A driver-view clone inherits the hidden rear wheel and flap skins.
+      if(o.parent?.name.startsWith('rear-')||o.parent?.name.startsWith('front-')||o.parent?.name==='RearFlap')o.visible=true;
       o.castShadow=false;o.receiveShadow=false;
       if(o.layers.isEnabled(1)){
         o.name='Distant-'+o.parent!.name;
@@ -63,18 +64,20 @@ export function createGhost(car:CarModel){
     }
   });
   const ride=suspension(group);
+  const flap=bindRearFlap(group);
   const helmet=group.getObjectByName('Helmet');
   const outsideRim=group.getObjectByName('RimOutside');
   group.visible=false;
   return {group,
     update(lap:LapResult,f:LapFrame,enabled:boolean,camera?:T.PerspectiveCamera,
-      surface?:RoadHeight,vehicle?:VehicleProfile,motion=true){
+      surface?:RoadHeight,vehicle?:VehicleProfile,motion=true,opening=0){
       if(!enabled){group.visible=false;return}
       const d2=group.position.set(f.x,f.elevationM,-f.y).distanceToSquared(car.group.position);
       group.visible=d2>5.76&&d2<22500;
       if(!group.visible)return;
       const pose=poseAtFrame(lap,f);
       group.quaternion.copy(pose.quaternion);
+      flap?.(opening);
       if(helmet)lookIntoTurn(helmet,f,motion);
       if(outsideRim)outsideRim.rotation.z=T.MathUtils.degToRad(f.steeringWheelDeg);
       if(surface&&vehicle)ride?.update(pose,lap,f,surface,vehicle,motion);

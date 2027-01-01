@@ -21,16 +21,38 @@ export function Icon({ name, ...props }: SVGProps<SVGSVGElement> & { name: IconN
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" strokeLinejoin="miter" aria-hidden="true" {...props}>{paths[name]}</svg>;
 }
 
+// Round once, before splitting into minutes and seconds. A median of two
+// classified laps can land exactly halfway between displayed milliseconds.
+function timerTicks(seconds: number, scale: number) {
+  const ticks = Math.abs(seconds) * scale;
+  return Math.round(ticks + ticks * Number.EPSILON);
+}
+
 export function formatTime(seconds: number, digits = 3) {
   if (!Number.isFinite(seconds)) return '—';
-  const minutes = Math.floor(Math.abs(seconds) / 60);
-  const remainder = Math.abs(seconds) % 60;
-  return `${seconds < 0 ? '−' : ''}${minutes}:${remainder.toFixed(digits).padStart(digits ? digits + 3 : 2, '0')}`;
+  const scale = 10 ** digits;
+  const ticks = timerTicks(seconds, scale);
+  const minutes = Math.floor(ticks / (60 * scale));
+  const remainder = (ticks % (60 * scale)) / scale;
+  return `${seconds < 0 && ticks ? '−' : ''}${minutes}:${remainder.toFixed(digits).padStart(digits ? digits + 3 : 2, '0')}`;
 }
 
-export function formatDelta(seconds: number) {
+export function elapsedSeconds(seconds: number) {
+  return Number.isFinite(seconds) ? (timerTicks(seconds, 1000) / 1000).toFixed(3) : '—';
+}
+
+export function formatDelta(seconds: number, minus = '−') {
   if (!Number.isFinite(seconds)) return '—';
-  return `${seconds > 0.0005 ? '+' : seconds < -0.0005 ? '−' : ''}${Math.abs(seconds).toFixed(3)}`;
+  const ms = timerTicks(seconds, 1000);
+  return `${!ms ? '' : seconds < 0 ? minus : '+'}${(ms / 1000).toFixed(3)}`;
 }
 
-export function deltaClass(value: number) { return Math.abs(value) < .0005 ? '' : value < 0 ? 'faster' : 'slower'; }
+export function deltaClass(value: number) { return !timerTicks(value,1000) ? '' : value < 0 ? 'faster' : 'slower'; }
+
+/** Inline mark independent of the reader's symbol fonts. */
+export function LinkArrow() {
+  return <svg className="link-arrow" viewBox="0 0 12 12" width=".88em" height=".88em"
+    fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+    <path d="M2 10 10 2M3 2h7v7"/>
+  </svg>;
+}

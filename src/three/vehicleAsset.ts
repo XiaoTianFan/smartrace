@@ -17,6 +17,7 @@ import {mountMirrors} from './mirrors';
 import {fitWindscreen} from './windscreen';
 import {positionHand} from './driverHands';
 import {mountDisplay} from './wheel';
+import {bindRearFlap} from './rearFlap';
 
 export type Paint=[string,string,string];
 export const stockPaint:Record<string,Paint>={
@@ -101,6 +102,7 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     const inverse=new T.Matrix4().copy(frame.matrixWorld).invert();
     const proxies=new Set<T.Object3D>();
     const rearDetail:T.Mesh[]=[];
+    const flap=bindRearFlap(group);
     const bound=new Set<T.BufferGeometry>(),linked=new Set<T.BufferGeometry>();
     group.traverse(o=>{
       if(o.layers.isEnabled(1)&&o.parent)proxies.add(o.parent);
@@ -111,9 +113,10 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
     });
     group.traverse(o=>{
       if(!(o instanceof T.Mesh)||o.layers.isEnabled(1))return;
-      // The rear hubs and tread stay behind the eye even at full head
+      // The rear hubs, tread and wing stay behind the eye even at full head
       // travel. Only skip the wheel skins if a dedicated caster remains.
-      if(o.parent?.name.startsWith('rear-')&&proxies.has(o.parent))rearDetail.push(o);
+      if(o.parent&&proxies.has(o.parent)&&(o.parent.name.startsWith('rear-')||o.parent.name==='RearFlap'))
+        rearDetail.push(o);
       const m:T.MeshStandardMaterial=o.material;
       if(expandAmbient(o.geometry))m.vertexColors=true;
       if(o.parent?.name==='Interior'||o.parent?.name==='LapSuit')cockpitBounds(o);
@@ -235,13 +238,14 @@ export async function loadVehicle(vehicle:VehicleProfile,source?:ArrayBuffer,ref
           poseArms[i](steer+hand.rotation.z);
         }
       },
-      updateInstruments(f,playing=false,motion=true){
+      updateInstruments(f,playing=false,motion=true,opening=0){
+        flap?.(opening);
         if(helmet.visible)lookIntoTurn(helmet,f,motion);
         const distance=playing?f.speedMps*exposureSeconds:0;
         rims?.(column.visible,distance);
         const integrate=!!tread?.update(distance);
         if(integrate!==printing){printing=integrate;showPrint(column.visible)}
-        if(column.visible)lcd(f);
+        if(column.visible)lcd(f,opening);
         if(light)light.emissiveIntensity=.4+.033*f.brakePct;
       },
       dispose(){mask.dispose();field.dispose();mirrors.dispose();disposeGroup(group)}

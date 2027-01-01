@@ -75,7 +75,7 @@ def surfaces():
         if tint:tint.data.foreach_get('color',col.ravel())
         material=col[tris].mean(axis=1)
         if key in average:material[:,:3]*=average[key]
-        material[:,3]=1.9 if key=='Lamp' else 0.
+        material[:,3]=1.9 if key=='Lamp' else 1.5 if key=='Neon' else 0.
         vertices.append(xyz);faces.append(tris+first);colors.append(material)
         coords.append(opacity_uv(ob,tris,cutouts))
         first+=len(xyz)

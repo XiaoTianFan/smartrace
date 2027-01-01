@@ -1,5 +1,6 @@
 import {horizon} from './horizon';
 import {driveUrl} from '../lib/driveUrl';
+import {startedProbe} from '../lib/driveFetch';
 import * as T from 'three';
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
 import {imageMap} from './venues';
@@ -29,13 +30,22 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,refresh:()=>void){
     // A compact trackside HDR supplies ground bounce and detailed reflections.
     // Ignore a failed download from a previous visit to the same sky.
     const owner=sky;
-    env=typeof document==='undefined'?new T.Texture():new HDRLoader().load(
-      driveUrl('/drive/probe-'+(evening?'dusk':'day')+'.hdr'),refresh,undefined,()=>{
-        if(owner!==sky)return;
-        env?.dispose();env=imageMap(key+'-env',refresh);
-        env.mapping=T.EquirectangularReflectionMapping;
-        scene.environment=env;
-      });
+    const url=driveUrl('/drive/probe-'+(evening?'dusk':'day')+'.hdr');
+    const replace=(next:T.Texture)=>{
+      env?.dispose();
+      next.mapping=T.EquirectangularReflectionMapping;
+      scene.environment=env=next;
+      refresh();
+    };
+    const fallback=()=>{if(owner===sky)replace(imageMap(key+'-env',refresh))};
+    const data=startedProbe(url);
+    if(typeof document==='undefined')env=new T.Texture();
+    else if(data){
+      env=new T.DataTexture();
+      data.then(bytes=>{
+        if(owner===sky)replace(new HDRLoader().createDataTexture(bytes));
+      }).catch(fallback);
+    }else env=new HDRLoader().load(url,refresh,undefined,fallback);
     env.mapping=T.EquirectangularReflectionMapping;
     scene.background=null;scene.environment=env;
   }
@@ -49,9 +59,9 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,refresh:()=>void){
       band=imageMap('radiance/'+id,refresh);
       band.flipY=false;band.generateMipmaps=false;
       band.minFilter=T.LinearFilter;
-      const evening=id.startsWith('yas-marina');
-      loadSky(evening?'evening':'sky',evening);
       const style=lightFor(id);
+      const evening=style.floodlit||style.elevation<=12;
+      loadSky(evening?'evening':'sky',evening);
       const az=T.MathUtils.degToRad(style.azimuth);
       scene.environmentRotation.y=(evening?-1.25:-.22)+T.MathUtils.degToRad(34)-az;
       scene.environmentIntensity=style.environment;
@@ -64,6 +74,9 @@ export function daylight(scene:T.Scene,sun:T.DirectionalLight,refresh:()=>void){
       dome.set(sky!,fog.color,direction,evening,style);
       if(ambient)ambient.intensity=style.fill;
       sun.color.set('#'+style.sun);sun.intensity=style.power;
+      // At night the key represents one bank among opposing floodlights.
+      // A gantry blocking that bank must not eclipse every other fixture.
+      sun.shadow.intensity=style.floodlit ? .46 : 1;
     },
     follow(position:T.Vector3,forward:T.Vector3,view:'driver'|'onboard'|'chase'|'orbit'='driver'){
       // The ground has a baked field beyond the shadow footprint. In

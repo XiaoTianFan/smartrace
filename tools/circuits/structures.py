@@ -35,6 +35,12 @@ class Station:
         self.wall=abs(c.away[side]['end'][i])
         self.color=c.a.theme;self.accent=c.a.secondary
     def pos(self,x,y,z):return self.base+self.x*x+self.y*y+up*z
+    def flood(self,x,y,z):
+        # A luminaire position and its aim on the road, in Blender XYZ.
+        # The renderer draws the lens. The ground pass bakes all light pools.
+        if not hasattr(self.c,'lights'):self.c.lights=[]
+        aim=self.pos(min(3.6,self.edge*.48),y,0.)
+        self.c.lights.extend(np.r_[self.pos(x,y,z),aim].round(2).tolist())
     def clear(self,x,y,w,d,gap=1.7):
         points=np.array([self.pos(a,b,0)[:2] for a in np.linspace(x-w*.5,x+w*.5,4) for b in np.linspace(y-d*.5,y+d*.5,5)])
         dist,j=self.c.tree.query(points)
@@ -131,6 +137,10 @@ def grandstand(c,center,side,length,style,main=False):
     texas=c.id=='cota' and center==5032
     n=max(1,round(length/(20 if main else 17)))
     L=length/n
+    bays={}
+    def end_panel(q,dx,w,h,total,y):
+        q.panel([(dx,y,h),(dx+w,y,total),(dx+w,y,h-.46),(dx,y,h-.46)],'8f9396')
+        q.rod((dx,y,h+.99),(dx+w,y,total+.99),.06,WHITE)
     for i in range(n):
         st=center+(i+.5)*L-length*.5
         zone='MainStand' if main else 'Tribune'+str(round(center))
@@ -211,16 +221,23 @@ def grandstand(c,center,side,length,style,main=False):
                 q.rod((dx-.1,-.685,h+1.2),(dx+w,-.685,total+1.2),.039,METAL)
                 q.rod((dx-.1,.685,h+1.2),(dx+w,.685,total+1.2),.039,METAL)
             for j in [-.46,0,.46]:b(dx-.35,L*j,h+.42,.11,.11,1.29,METAL,'Steel')
-            if i in (0,n-1):
+            if c.region:
+                bays.setdefault(i,[]).append((q,dx,w,h,total))
+            elif i in (0,n-1):
                 for y in [-L/2,L/2]:
-                    p([(dx,y,h),(dx+w,y,total),(dx+w,y,h-.46),(dx,y,h-.46)],'8f9396')
-                    q.rod((dx,y,h+.99),(dx+w,y,total+.99),.06,WHITE)
+                    end_panel(q,dx,w,h,total,y)
             h=total+1.7
         if style!='open' and (style!='low' or abs(i-n*.5)<2.8):
             q.canopy(x-2.5,0,h+2.3+(1 if main else 0),w+4.7,L+.42,style)
         elif i%4==0 and not texas:
             b(x+w,0,h+1.7,.099,.099,4.77,METAL,'Steel')
             p([(x+w,0,h+4.04),(x+w,2.29,h+3.92),(x+w,2.29,h+2.57),(x+w,0,h+2.66)],q.accent)
+    # The clearance check can remove either extremity or an interior bay.
+    # Close the real outside faces of the remaining runs, including upper decks.
+    for i,decks in bays.items():
+        for direction in (-1,1):
+            if i+direction not in bays:
+                for deck in decks:end_panel(*deck,direction*L/2)
 
 def pitbuildings(c):
     side,start,end=c.a.pit
@@ -235,6 +252,7 @@ def pitbuildings(c):
     for i in range(n):
         st=start+(i+.5)*d
         q=Station(c,st,side,'Paddock')
+        if hasattr(c.region,'pit_bay') and c.region.pit_bay(q,d,i,n):continue
         x=q.wall+.1
         w=10.5 if short else 15.8
         if not q.clear(x+w/2,0,w,d):continue
@@ -305,6 +323,37 @@ titles={'cota':'A U S T I N','spa-francorchamps':'S P A   F R A N C O R C H A M 
   'sepang':'S E P A N G','istanbul':'I S T A N B U L','yas-marina':'Y A S   M A R I N A',
   'mont-tremblant':'M O N T   T R E M B L A N T'}
 
+def banner(q,mid,width,depth,z,fascia):
+    """Blend the local colour bands on the bridge surface itself. The
+    road-facing colour changes use vertices rather than textures or decals.
+    x increases towards the driver's left in the forward direction."""
+    if isinstance(fascia,str):
+        q.box(mid,0,z,width,depth,1.36,fascia,'Bridge')
+        return
+    bands=[rgb(tint) for tint in fascia]
+    dx=np.linspace(mid+width*.5,mid-width*.5,len(bands))
+    back,front=depth*.5,-depth*.5
+    y0,y1=z-.68,z+.68
+    faces=[];colors=[]
+    for j,(left,right) in enumerate(zip(dx,dx[1:])):
+        a,b=bands[j:j+2]
+        for y,low,high in ((front,y0,y1),(back,y1,y0)):
+            faces.append([q.pos(right,y,low),q.pos(left,y,low),
+                          q.pos(left,y,high),q.pos(right,y,high)])
+            colors.append([b,a,a,b])
+        for h,near,far in ((y1,front,back),(y0,back,front)):
+            faces.append([q.pos(right,near,h),q.pos(left,near,h),
+                          q.pos(left,far,h),q.pos(right,far,h)])
+            colors.append([b,a,a,b])
+    for x,col,near,far in ((dx[0],bands[0],front,back),(dx[-1],bands[-1],back,front)):
+        faces.append([q.pos(x,near,y0),q.pos(x,far,y0),q.pos(x,far,y1),q.pos(x,near,y1)])
+        colors.append([col]*4)
+    if np.dot(np.cross(q.x,q.y),up)<0:
+        faces=[quad[::-1] for quad in faces]
+        colors=[quad[::-1] for quad in colors]
+    q.b.add('Bridge',faces,colors,zone=q.zone)
+
+
 def gantry(c,station,index=0):
     q=Station(c,station,1,'Gantry'+str(index))
     a,b=abs(c.away[1]['end'][q.i]),abs(c.away[-1]['end'][q.i])
@@ -321,16 +370,19 @@ def gantry(c,station,index=0):
         q.box(x,0,deck/2-.95,.36,thickness-.19,deck+2.8,METAL,'Bridge')
         q.box(x,0,1,.7,thickness,2.5,ROCK)
         q.rod((x,0,deck-2.),(x*.71,0,deck),.13,METAL,'Bridge')
-    q.box(mid,0,deck+.57,length+.85,thickness,1.36,INK,'Bridge')
+    paint=getattr(c.region,'BRIDGE_PAINT',{})
+    fascia,letter=paint.get((c.id,station),(INK,WHITE))
+    banner(q,mid,length+.85,thickness,deck+.57,fascia)
     if walk:
         q.box(mid,0,deck+1.74,length+.79,thickness-.12,1.46,'455763','Glass')
         q.box(mid,0,deck+2.54,length+.93,thickness+.32,.26,'b8c4ca','Roof')
         for j in np.arange(-b,a,2.8):q.box(j,-thickness/2,deck+1.7,.1,.1,1.48,WHITE,'Bridge')
     text=titles.get(c.id,'I N D I A N A P O L I S') if not index else 'S M A R T R A C E'
+    if not index and c.region:text=c.region.title(c)
     size=min(1.17,length*.052)
     for sign in [-1,1]:
         # Text faces oncoming drivers independently in the two directions.
-        q.sign(text,(mid,(thickness/2+.038)*sign,deck+.58),size,sign==-1)
+        q.sign(text,(mid,(thickness/2+.038)*sign,deck+.58),size,sign==-1,letter)
         for edge,facing in [(a,-1),(-b,1)]:
             for j in range(3):
                 x=edge+facing*(j*.74+.13)
@@ -352,7 +404,7 @@ def gantry(c,station,index=0):
 
 def structures(c):
     pitbuildings(c)
-    gantry(c,38)
+    gantry(c,c.grid+38)
     for i,s in enumerate(c.a.bridges):
         if c.id=='jarama' and s>c.L-78:continue
         gantry(c,s,i+1)

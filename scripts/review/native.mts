@@ -14,6 +14,7 @@ import {width,height,gl,surface as fake,pending,createCanvas,textureFiles} from 
 import {loadVehicle, stockPaint} from '../../src/three/vehicleAsset.ts';
 import {loadCircuit} from '../../src/three/venues.ts';
 import {roadHeight} from '../../src/three/roadHeight.ts';
+import {wingStatus} from '../../src/lib/wingStatus';
 import {createTrackScene} from '../../src/three/trackScene.ts';
 import {daylight,replayExposure} from '../../src/three/daylight.ts';
 import {poseAtFrame} from '../../src/three/driveMath.ts';
@@ -75,13 +76,18 @@ console.log('started',gl.getParameter(gl.VERSION),track.id,vehicle.id);
 // Benchmark moving frames on a fixed virtual clock. Keep shader compilation,
 // I/O, JPEG encoding and readback out of the timed portion. The explicit
 // fence measures completed work rather than just enqueuing a draw.
-const sequence=Number(process.env.BENCH_FRAMES||0);
-if(!Number.isInteger(sequence)||sequence<0||sequence>0&&sequence%4!==0)
- throw new Error('Use a multiple of four frames for the 15 Hz rear feed');
+const targetClip=process.env.CLIP;
+if(targetClip&&(specs.length!==1||process.env.BENCH_FRAMES))
+  throw new Error('Use a single view and CLIP_FRAMES when recording a clip');
+const sequence=Number(targetClip?process.env.CLIP_FRAMES||120:process.env.BENCH_FRAMES||0);
+const cadence=targetClip?2:4;
+if(!Number.isInteger(sequence)||sequence<0||sequence>0&&sequence%cadence!==0)
+ throw new Error('Use a multiple of '+cadence+' frames for the 15 Hz rear feed');
+const clip=targetClip?(await import('./clip.mts')).captureClip(targetClip,sequence,specs[0],track,vehicle,lap,width,height):undefined;
 const elapsed:number[]=[],cpu:number[]=[];
 for(const spec of specs)for(let step=sequence?-4:0;step<(sequence||1);step++){
  const [m,mode]=spec.split('_');
- const time=sampleLapAtProgress(lap,Number(m)/track.lengthM).timeS+Math.max(0,step)/60;
+ const time=sampleLapAtProgress(lap,Number(m)/track.lengthM).timeS+Math.max(0,step)/(cadence*15);
  const before=sequence?process.cpuUsage():undefined;
  const began=sequence?performance.now():0;
  const f=sampleLapAtTime(lap,time),pose=poseAtFrame(lap,f);
@@ -95,7 +101,7 @@ for(const spec of specs)for(let step=sequence?-4:0;step<(sequence||1);step++){
  const moving=(sequence>0||spec.endsWith('_move')||!!process.env.PLAYING)&&!process.env.STILL;
  environment.expose?.(pose,f,moving);
  environment.ground?.(pose,isDriver||process.env.NO_CONTACT?undefined:car.underside,f.roadWheelDeg*Math.PI/180);
- car.updateInstruments?.(f,moving,!process.env.STILL);
+ car.updateInstruments?.(f,moving,!process.env.STILL,wingStatus(lap,vehicle,f.trackSM,track.lengthM));
  car.setReflections?.(process.env.NO_BAND?undefined:sky.band,f.canonicalSM/track.lengthM,process.env.NO_SKY_COAT?undefined:sky.reflection);
  sky.follow(pose.position,pose.forward,isDriver?'driver':mode==='chase'?'chase':'orbit');
  if(mode && !isDriver && mode!=='chase' && !Object.hasOwn(lenses,mode))throw new Error('Unknown camera '+mode);
@@ -113,7 +119,8 @@ for(const spec of specs)for(let step=sequence?-4:0;step<(sequence||1);step++){
  if(ghost){
    const fraction=(Number(m)+Number(process.env.GHOST_M))/track.lengthM;
    const lead=sampleLapAtProgress(lap,fraction-Math.floor(fraction));
-   ghost.update(lap,lead,true,process.env.FULL_GHOST?undefined:camera,surface,vehicle,!process.env.STILL);
+   ghost.update(lap,lead,true,process.env.FULL_GHOST?undefined:camera,surface,vehicle,!process.env.STILL,
+     wingStatus(lap,vehicle,lead.trackSM,track.lengthM));
    let triangles=0,draws=0,parts=0;
    ghost.group.traverseVisible(o=>{
      if(o instanceof T.Mesh){
@@ -125,12 +132,16 @@ for(const spec of specs)for(let step=sequence?-4:0;step<(sequence||1);step++){
    console.log('Comparison',JSON.stringify({spec,parts,triangles,draws}));
  }
  if(before){
-   if(isDriver&&step%4===0)car.mirrors?.render(renderer,scene,false,camera);
+   if(isDriver&&step%cadence===0)car.mirrors?.render(renderer,scene,false,camera);
    renderer.render(scene,camera);
    gl.finish();
    const duration=performance.now()-began,used=process.cpuUsage(before);
    if(gl.getError()||renderer.info.programs?.some(p=>p.diagnostics?.runnable===false))
      throw new Error('GLES draw failed');
+   if(clip){
+     if(step>=0)await clip.add(gl,f);
+     continue;
+   }
    if(step>=0){
      elapsed.push(+duration.toFixed(3));
      cpu.push((used.system+used.user)/1000);
@@ -274,5 +285,6 @@ for(const spec of specs)for(let step=sequence?-4:0;step<(sequence||1);step++){
  console.log(target,Math.round(performance.now()-start),err,renderer.info.render.calls,renderer.info.render.triangles);
  if (err || renderer.info.programs?.some(p=>p.diagnostics?.runnable===false)) throw new Error('GLES draw failed');
 }
+await clip?.finish();
 ghost?.dispose();
 renderer.dispose();gl.destroy();

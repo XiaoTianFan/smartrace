@@ -1,14 +1,28 @@
 # SmartRace · Circuit study lab
 
-[Inspect the Yas Marina T6 braking zone](https://smartrace.xiaotianfanx.com/?view=driver&track=yas-marina-gp&car=aeroFormula&at=2395&panel=pace&turn=T6&year=2024&channel=wheel) · [Illustrated study (PDF)](public/optimization/SmartRace-Physics-and-Racing-Lines.pdf) · [Vehicle and qualifying data](docs/pace/README.md) · [102 optimized laps](docs/optimization/benchmark-summary.md)
+[Inspect the Yas Marina T6 braking zone](https://smartrace.xiaotianfanx.com/?view=driver&track=yas-marina-gp&car=aeroFormula&at=2395&panel=pace&turn=T6&year=2024&channel=wheel) · [Illustrated study (PDF)](public/optimization/SmartRace-Physics-and-Racing-Lines.pdf) · [Vehicle and qualifying data](docs/pace/README.md) · [222 optimized laps](docs/optimization/benchmark-summary.md)
 
-Open **Model / sources** and choose **Compare by distance**. Pick a corner, scrub through the speed, gear, throttle, brake switch, DRS or steering estimate, then jump to the same point in the replay. The strip underneath shows the car and the asphalt edges. It distinguishes a side favoured in qualifying from a prediction based on the bends. **Inspect track use** is available on routes without a qualifying curve.
+Choose **2025**, **2026** or **2027** in the circuit picker to see the grands prix in calendar order. The [season study](docs/pace/season26/README.md) adds 20 circuits and covers the 2025 and 2026 races plus the announced 2027 schedule. The 2027 entries use the latest available layouts. [Open any of the new laps](docs/pace/season26/results.md), [download the circuit guide](public/optimization/SmartRace-Grand-Prix.pdf) or try the [Monaco tunnel](https://smartrace.xiaotianfanx.com/?view=driver&track=monaco-gp&car=aeroFormula&at=1520) and [Suzuka crossing](https://smartrace.xiaotianfanx.com/?view=driver&track=suzuka-gp&car=aeroFormula&at=2505). Each car has independent forward and reverse solutions. Only the racing direction has real qualifying comparisons.
+
+Select a turn in the Formula replay and use **Turn telemetry** to open a qualifying lap at that corner. The button shows whose lap you will see. On 29 layouts you can compare an individual driver's trace with your line. For the field, open **Model / sources** and choose **Compare by distance**. Pick a corner, scrub through the speed, gear, throttle, brake switch, DRS or steering estimate, then jump to the same point in the replay. The strip underneath shows the car and the asphalt edges. It distinguishes a side favoured in qualifying from a prediction based on the bends. **Inspect track use** is available on routes without a qualifying curve.
+
+On the 20 new circuits, open **Model / sources** and expand **Check this lap against Q2**. Each row shows your time and peak-speed gaps to another set of qualifying laps from that race weekend. These laps stayed out of the search. [See the setup and line checks](docs/pace/season26/results.md#does-the-result-carry-over-to-q2).
 
 At Yas Marina, **Formula · Aero** reaches 330.6 km/h and completes a dry lap in 1:22.064. The reference field of 18 Q3 laps from 2023–25 had a median peak of 328 km/h and a median time of 1:22.894. Use [Model / sources](https://smartrace.xiaotianfanx.com/?track=yas-marina-gp&car=aeroFormula&panel=pace&timing=q3) to compare the car with a particular season. The 2026 data show how the field changed under different regulations.
 
 Use **Follow this channel in 3D** to watch the selected driver or field alongside the car. Both readings use the same roughly 20 m track sections. Select the readout to return to the chart. At [Yas in 2025](https://smartrace.xiaotianfanx.com/?view=driver&track=yas-marina-gp&car=aeroFormula&panel=pace&turn=T6&at=2395&field=q3&year=2025&channel=braking), **Try NOR 2024 fit** applies an earlier driver's inputs without changing the reference year.
 
-**Three experiments to try**
+**Try the new circuits**
+
+* [Albert Park, Turn 3](https://smartrace.xiaotianfanx.com/?view=map&track=albert-park-gp&car=aeroFormula&panel=pace&turn=T3&at=1105&year=2025&channel=speed). Choose **Try rounder line**. The Formula car carries 130.1 km/h through the corner instead of 117.7 km/h, yet takes 0.401 s longer over the lap. Restore the previous candidate and compare the two approaches with Lando Norris’s qualifying lap.
+* [Las Vegas, final chicane](https://smartrace.xiaotianfanx.com/?track=las-vegas-gp&car=aeroFormula&view=map&panel=pace&year=2024&turn=T15&channel=speed). Check Russell’s braking point, then try his editable setup. The table explains when the model assigns a slowdown to the adjacent turn.
+* [Suzuka, Degner](https://smartrace.xiaotianfanx.com/?view=onboard&track=suzuka-gp&car=aeroFormula&at=2450). Follow the road under the return leg of the figure eight. Both decks use the same elevation data as the solver.
+* [Zandvoort, Hugenholtz](https://smartrace.xiaotianfanx.com/?track=zandvoort-gp&panel=surface&at=850&car=aeroFormula). Inspect the bank under your line and across the road, then choose **View this point in 3D**. The outside edge is nearly 19° here. See the [measurements and limitations](docs/reference/surfaces.md).
+* [Madrid, La Monumental](https://smartrace.xiaotianfanx.com/?view=chase&track=madrid-gp&car=aeroFormula&at=2520). Bank into the long right-hander. Madrid’s reference is from 2026. The simulation uses the earlier Formula car.
+
+In **Model / sources**, **Compare the two lines** shows the lap time, use of the track edges and agreement with an onboard lap for the default and quickest verified Formula lines. **Try fastest line** loads the quicker setup. **Apply optimized** returns to the default.
+
+**Experiments with the original circuits**
 
 * [Inspect the straight at Yas](https://smartrace.xiaotianfanx.com/?view=driver&track=yas-marina-gp&car=aeroFormula&at=1880&panel=pace&after=T5&year=2024&channel=wing). The dry Formula default reaches 330.6 km/h. In vehicle configuration, **Wing closed** and **Test on this line** isolate the effect on the same path. You can discard the draft.
 * [Take a different arc through T1](https://smartrace.xiaotianfanx.com/?view=driver&track=yas-marina-gp&car=aeroFormula&at=269&panel=pace&turn=T1). **Try rounder line** raises minimum speed here by about 10 km/h and costs 0.23 s per lap. You can also place the car at a specific station and test whether the new line is feasible.
@@ -18,13 +32,13 @@ Use **Follow this channel in 3D** to watch the selected driver or field alongsid
 
 Press **Play** to hear the car. Use the speaker or **M** to mute, then open the arrow beside the speaker for the [stereo mixer](docs/drive-3d.md#replay-sound). Engine, rolling noise, brake bite, tyre scrub, the crowd and the other car follow the replay.
 
-Open **View and livery** to adjust pitch in any 3D view. **Onboard** looks straight down the centre of the car. In **Driver** and **Onboard**, turn off **Halo** for an unobstructed Formula view. The Driver lens defaults to 59°. Camera settings and audio levels stay in this browser.
+Open **View and livery** to adjust pitch in any 3D view. **Onboard** looks straight down the centre of the car. In **Driver** and **Onboard**, turn off **Halo** for an unobstructed Formula view. The Driver lens defaults to 59°. The **Graphics** menu lets you choose WebGL for full materials and photos, or CPU for simpler shading on the same track and vehicle meshes. **Auto** detects common software renderers. Camera settings, graphics and audio levels stay in this browser.
 
 [Open the track map](https://smartrace.xiaotianfanx.com/?view=map) · [Ride through Austin](https://smartrace.xiaotianfanx.com/?view=driver&track=cota-gp&car=aeroFormula&at=680) · [Inspect the GT](https://smartrace.xiaotianfanx.com/?view=orbit&track=yas-marina-gp&car=touringRWD&at=4180)
 
 [Try the Formula onboard camera](https://smartrace.xiaotianfanx.com/?view=onboard&track=spa-francorchamps-gp&car=aeroFormula&at=819) or [try the centred GT camera](https://smartrace.xiaotianfanx.com/?view=onboard&track=spa-francorchamps-gp&car=touringRWD&at=819). Both cameras share the lap clock and work in fullscreen.
 
-[Browse the 17 layouts by cockpit view](docs/circuit-index.md) and open each corner in either direction. The index includes chase and orbit views of other parts of each circuit.
+[Browse the 37 layouts by cockpit view](docs/circuit-index.md) and open each corner in either direction. The index includes chase and orbit views of other parts of each circuit.
 
 [Vehicle measurements and design references](docs/reference/coachwork.md) include pairs of Blender renders at a common scale.
 
@@ -36,7 +50,7 @@ SmartRace is a persistent, bidirectional circuit study app. It combines reconstr
 
 This native Three.js render shows the optimized study at 680 m with the virtual line hidden. The web app adds a minimap, pedal meters, timing and playback controls. Try **3D → Driver** to follow the lap or **Orbit** to inspect the car. Use the sliders button for paint, patterns and camera options. Double-click the road to enter fullscreen. With the 3D view focused, press **F** to toggle fullscreen or **Space** to play and pause.
 
-The repository contains [three editable cars and 17 circuit layouts](models), the [Blender build and review tools](tools/README.md), and versioned [web assets](public/drive). See the [replay guide](docs/drive-3d.md) for track sources, model limits, screenshots and measured preparation times.
+The repository contains [three editable cars and 37 circuit layouts](models), the [Blender build and review tools](tools/README.md), and versioned [web assets](public/drive). See the [replay guide](docs/drive-3d.md) for track sources, model limits, screenshots and measured preparation times.
 
 ## Run and build
 
@@ -64,9 +78,9 @@ Vercel deploys the `master` branch to [smartrace.xiaotianfanx.com](https://smart
 - `docs/schema.md`: coordinates, direction transforms, units, parameter semantics and dynamics assumptions.
 - `src/data/NOTICE.md`: source and licensing attribution.
 
-Track IDs and physical corner IDs remain stable when direction changes. A reverse study reverses encounter order and handedness and re-solves the entire lap; it does not replay the original pedals backwards. Both directions keep independent baseline and candidate setups. Section timing partitions the lap and includes the connector following each corner. This makes exit-speed benefits visible beyond the corner itself.
+Track IDs and physical corner IDs remain stable when direction changes. A reverse study swaps left and right, reverses the corner order and solves the entire lap again. Both directions keep independent baseline and candidate setups. Section timing partitions the lap and includes the connector following each corner. This makes exit-speed benefits visible beyond the corner itself.
 
-The map's coordinates use meters and positive Y up. Display projection preserves handedness; wide viewports rotate the map to fill the available space. Cars share elapsed time. Plots share physical track progress, so traces can be compared at the same location even when the cars complete the lap at different times.
+The map uses metres and positive Y up. It draws the two pavement edges from the widths used by the solver, including changes within each turn. Zoom in to inspect the racing line against them. The car symbol stays the same size on screen for visibility. Wide viewports rotate the map to fill the available space while preserving handedness. Cars share elapsed time. Plots share physical track progress, so traces can be compared at the same location even when the cars complete the lap at different times.
 
 ## Included layout references
 
@@ -89,10 +103,30 @@ The map's coordinates use meters and positive Y up. Display projection preserves
 | Yas Marina GP, 2021 onward | 5,281 m | Counterclockwise | 16 |
 | Yas Marina GP, 2009–2020 | 5,554 m | Counterclockwise | 21 |
 | Silverstone GP | 5,891 m | Clockwise | 18 |
+| Albert Park Grand Prix Circuit | 5,278 m | Clockwise | 14 |
+| Shanghai International Circuit | 5,451 m | Clockwise | 16 |
+| Suzuka Circuit | 5,807 m | Clockwise | 18 |
+| Bahrain International Circuit | 5,412 m | Clockwise | 15 |
+| Jeddah Corniche Circuit | 6,174 m | Counterclockwise | 27 |
+| Miami International Autodrome | 5,412 m | Counterclockwise | 19 |
+| Autodromo Internazionale Enzo e Dino Ferrari (Imola) | 4,909 m | Counterclockwise | 19 |
+| Circuit de Monaco | 3,337 m | Clockwise | 19 |
+| Circuit de Barcelona-Catalunya | 4,657 m | Clockwise | 14 |
+| Circuit Gilles-Villeneuve | 4,361 m | Clockwise | 14 |
+| Hungaroring | 4,381 m | Clockwise | 14 + 2 study bends |
+| Circuit Zandvoort | 4,259 m | Clockwise | 14 |
+| Autodromo Nazionale Monza | 5,793 m | Clockwise | 11 |
+| MADRING (Madrid) | 5,414 m | Clockwise | 22 + 2 study bends |
+| Baku City Circuit | 6,003 m | Counterclockwise | 20 |
+| Marina Bay Street Circuit | 4,927 m | Counterclockwise | 19 |
+| Autódromo Hermanos Rodríguez | 4,304 m | Clockwise | 17 |
+| Autódromo José Carlos Pace | 4,309 m | Counterclockwise | 15 |
+| Las Vegas Strip Circuit | 6,201 m | Counterclockwise | 17 |
+| Lusail International Circuit | 5,419 m | Clockwise | 16 |
 
 The GP dataset follows the 2009 iRacing reference map's 13 physical labels; other documents group the route as 12 turns. The stable ID `indy-gp-historic` is retained for schema compatibility and refers to the post-2008 route, not the 2000–07 F1 double-hairpin route.
 
-Published maps and GPS traces supply the base layouts. Widths and transitions are estimates. The solver and Blender share the same ribbon, including the wider Yas hairpin, the cambered Yas Turn 9 and the Indianapolis oval sections. The 13 non-Indianapolis references include estimated elevation. Indianapolis retains a level centreline. See [circuit research](docs/circuits/RESEARCH.md) and [attribution](src/data/NOTICE.md) for layout eras and source limitations.
+Published maps and GPS traces supply the base layouts. Widths and transitions are estimates. The solver and Blender share the same ribbon, including the wider Yas hairpin, the cambered Yas Turn 9 and the Indianapolis oval sections. The 33 non-Indianapolis references include estimated elevation. Indianapolis retains a level centreline. See [circuit research](docs/circuits/RESEARCH.md) and [attribution](src/data/NOTICE.md) for layout eras and source limitations.
 
 ## Model interpretation
 
@@ -115,6 +149,8 @@ The header's language control switches the interface between English and Simplif
 New UI and dataset prose use canonical English source keys with Chinese display dictionaries. [Internationalization and its extension contract](docs/internationalization-v9.md) describes the provider, dynamic messages, accessible labels, bilingual search and coverage checks.
 
 ## Extending the track library
+
+For the 20 calendar additions see the [offline build stages](scripts/pace-calendar.sh), [circuit inputs](data-sources/season26) and [measurement notes](docs/pace/season26/README.md). Their longitudinal coordinates start at each timing line. The starting grid may sit on either side of it.
 
 1. Add a source-backed `TrackDefinition` with a closed, ordered centerline and explicit data quality flags. Do not duplicate the start point at `u = 1`.
 2. Add stable physical corner IDs and canonical entry/apex/exit positions. Record a source for layout, length and numbering separately where needed.

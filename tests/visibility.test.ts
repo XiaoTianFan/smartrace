@@ -57,7 +57,7 @@ test('only a small ghost switches to shared coarse geometry and it recovers on z
     camera.position.copy(car.group.position);
     ghost.update(lap,f,true,camera);
     const distant=count();
-    assert.equal(distant.coarse,vehicle.id==='aeroFormula'?9:8);
+    assert.equal(distant.coarse,vehicle.id==='aeroFormula'?10:8);
     assert.equal(distant.windows,detailed.windows);
     assert.ok(distant.triangles<detailed.triangles/4&&distant.draws<detailed.draws/2);
     console.log(vehicle.id,'ghost detail',detailed,distant);
@@ -194,7 +194,7 @@ test('cockpit bands select the correct eye and fall back outside the certified p
       object.onAfterRender(...call);
       assert.equal(g.drawRange.count,Infinity);
     });
-    assert.equal(proxyCount,vehicle.id==='aeroFormula'?17:16);
+    assert.equal(proxyCount,vehicle.id==='aeroFormula'?18:16);
     assert.ok(skipped>0,vehicle.id+' must also cull individual shared-panel triangles');
     assert.ok(skipped+behindInHiddenBody>30000,vehicle.id+' must omit more than 10,000 triangles behind the eye');
     console.log(vehicle.id,'triangles omitted by cockpit band / rear panel',skipped/3,behindInHiddenBody/3);

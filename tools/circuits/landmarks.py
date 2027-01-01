@@ -357,6 +357,7 @@ def lotus(c):
     palms(c)
 
 def landmarks(c):
+    if c.region:return c.region.landmarks(c)
     if c.name.startswith('indy-'):indy(c)
     elif c.id=='cota':austin(c)
     elif c.id=='mont-tremblant':laurentians(c)

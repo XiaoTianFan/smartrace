@@ -1,6 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
+import {readFileSync} from 'node:fs';
+import {disposeGroup} from '../src/three/assets';
+import {lightLenses} from '../src/three/floodlights';
+import sunlight from '../src/three/sunlight.json';
 import {daylight,lightFor} from '../src/three/daylight';
 import {airAxis,forwardLight} from '../src/three/atmosphere';
 import {circuitAir,ridgeMaterial} from '../src/three/relief';
@@ -92,4 +96,47 @@ test('the sky, distant relief, opaque track and instanced foliage share the sunl
   assert.ok(ridge.fragmentShader.includes(forwardLight));
   assert.ok(ridge.vertexShader.indexOf('airVector = view.xyz')<ridge.vertexShader.indexOf('view.xyz *='));
   ridge.dispose();texture.dispose();
+});
+
+test('night tracks use one lens batch per circuit and release all of its GPU resources',()=>{
+  const night=tracks.filter(t=>lightFor(t.id).floodlit).map(t=>t.id).sort();
+  assert.deepEqual(night,['bahrain-gp','jeddah-gp','las-vegas-gp','lusail-gp','singapore-gp']);
+  const world=new T.Scene(),sun=new T.DirectionalLight();
+  world.add(sun);
+  const rig=daylight(world,sun,()=>{});
+  for(const id of night){
+    rig.setTrack(id);
+    assert.equal(rig.reflection.frame.w,-2);
+    assert.equal(sun.shadow.intensity,.46);
+    assert.equal(airAxis(id).w,0);
+    const bytes=readFileSync('public/drive/circuits/'+id+'.glb');
+    const nodes=JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12))).nodes;
+    const lamps:number[]=nodes.find((n:{name:string})=>n.name==='Circuit').extras.floodlights;
+    const atlas=sunlight[id as keyof typeof sunlight];
+    assert.ok(atlas&&'floodlights' in atlas&&atlas.floodlights===lamps.length/6);
+    assert.ok(lamps.every(Number.isFinite)&&lamps.length/6>=100,id);
+    for(let i=0;i<lamps.length;i+=6)assert.ok(lamps[i+2]>lamps[i+5]+3,id);
+    const draw=lightLenses(lamps,()=>1.75);
+    const pos=draw.geometry.getAttribute('position');
+    assert.equal(pos.count,lamps.length/6);
+    assert.ok(Math.abs(pos.getX(0)-lamps[0])<.001);
+    assert.ok(Math.abs(pos.getY(0)-lamps[2]-1.75)<.001);
+    assert.ok(Math.abs(pos.getZ(0)+lamps[1])<.001);
+    assert.ok(draw.material.depthTest&&!draw.material.depthWrite);
+    assert.equal(draw.material.blending,T.AdditiveBlending);
+    const group=new T.Group().add(draw);
+    world.add(group);
+    let released=0;
+    draw.geometry.addEventListener('dispose',()=>released++);
+    draw.material.addEventListener('dispose',()=>released++);
+    disposeGroup(group);
+    assert.equal(released,2);
+    assert.equal(world.getObjectByName('Floodlights'),undefined);
+  }
+  rig.setTrack('monaco-gp');
+  assert.equal(sun.shadow.intensity,1);
+  assert.notEqual(rig.reflection.frame.w,-2);
+  rig.dispose();
+  assert.throws(()=>lightLenses([]),/Invalid circuit lights/);
+  assert.throws(()=>lightLenses([1,2,3]),/Invalid circuit lights/);
 });

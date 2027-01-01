@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
-# Run the unchanged replay benchmark in two separate trees on one CPU.
+# Run the same replay benchmark in two separate trees on one CPU.
 # Compares old and new implementations and also reports cold and warm data.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
-version=e31305bc215ec1b27f048b38dba01d2d3b7a831c
+version="${PACE_BEFORE:-9bfcbd23f0546f6d5036b6e2219a2f0c0d91abac}"
+export PACE_BENCHMARK="${PACE_BENCHMARK:-docs/pace/season26/replay-paired.csv}"
 export TRIALS="${TRIALS:-9}"
 root="$PWD"
 mkdir -p qa/pace/benchmark
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
-git archive "$version" src public/drive/laps scripts/benchmark-replay.mjs package.json | tar -xf - -C "$tmp"
-cmp scripts/benchmark-replay.mjs "$tmp/scripts/benchmark-replay.mjs"
+git archive "$version" src public/drive/laps package.json | tar -xf - -C "$tmp"
+mkdir -p "$tmp/scripts"
+cp scripts/benchmark-replay.mjs "$tmp/scripts/"
 ln -s "$root/node_modules" "$tmp/node_modules"
 bench=()
 if command -v taskset >/dev/null && [[ -e /proc/self/status ]]; then
@@ -25,6 +27,7 @@ done
 python3 - <<'PY'
 import csv
 import json
+import os
 from pathlib import Path
 from statistics import median
 
@@ -46,7 +49,7 @@ assert len(rows)==4
 for name in rows[0]:
     if name.endswith('Ratio'):
         print(name,round(median(row[name] for row in rows),3))
-with Path('docs/pace/replay-benchmark.csv').open('w',newline='') as f:
+with Path(os.environ['PACE_BENCHMARK']).open('w',newline='') as f:
     table=csv.DictWriter(f,fieldnames=rows[0].keys(),lineterminator='\n')
     table.writeheader()
     table.writerows(rows)

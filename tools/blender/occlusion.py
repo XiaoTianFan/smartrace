@@ -57,6 +57,9 @@ def bake_vehicle():
         elif part.startswith(('Sleeve','UpperArm')):group=part
         elif part in ('Gloves','HandL','HandR','Column','Steering','LCD'):group='controls'
         elif part in ('Interior','LapSuit'):group='cabin'
+        # Keep the movable wing from leaving a closed-pose imprint on
+        # the mainplane. Relative motion uses the live shadow caster.
+        elif part=='RearFlap':group='flap'
         else:group='body'
         groups[group].append(obj)
     for group,objects in groups.items():

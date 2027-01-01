@@ -1,3 +1,4 @@
+import {type GraphicsMode,graphicsMode} from '../three/graphicsMode';
 import {cameraRecord,rememberCamera,PITCH_LIMIT,readPitch,type PitchTrims} from '../lib/cameraSettings';
 import type {DrivingCamera} from './ViewModeControls';
 import {finishes,type Finish} from '../three/surfaceFinish';
@@ -11,6 +12,7 @@ export interface ViewSettings {
   patterns:Record<string,Pattern>;
   finishes:Record<string,Finish>;
   framing:Record<string,'track'|'wide'>;
+  graphics:GraphicsMode;
   guides:boolean;
   instruments:boolean;
   halo:boolean;
@@ -18,12 +20,13 @@ export interface ViewSettings {
   motion:boolean;
   fov:number;
 }
-const defaults:ViewSettings={paint:{},patterns:{},finishes:{},framing:{},guides:true,instruments:true,halo:true,pitch:readPitch(null),motion:true,fov:59};
+const defaults:ViewSettings={paint:{},patterns:{},finishes:{},framing:{},graphics:'auto',guides:true,instruments:true,halo:true,pitch:readPitch(null),motion:true,fov:59};
 const key='smartrace.cockpit.v2';
 export function loadViewSettings(useLink=true):ViewSettings{
   const settings:ViewSettings={...defaults,paint:{},patterns:{},finishes:{},framing:{}};
   try{
     const saved=cameraRecord(key);
+    settings.graphics=graphicsMode(saved?.graphics);
     for(const x of ['guides','instruments','halo','motion'] as const)
       if(typeof saved?.[x]==='boolean')settings[x]=saved[x];
     // Carry forward the driver's previous centre-post preference.
@@ -59,14 +62,36 @@ type Props={
   mode:DrivingCamera;
   orbitPitch:number;
   onOrbitPitch:(degrees?:number)=>void;
-  basic?:boolean;
+  renderer?:'webgl'|'canvas'|'svg';
 };
+function save(settings:ViewSettings,change:Props['change'],patch:Partial<ViewSettings>){
+  const next={...settings,...patch};
+  change(next);
+  rememberCamera(key,next);
+}
+
+/** Also available when a previously saved renderer cannot start. */
+export function GraphicsChoice({settings,change,renderer}:Pick<Props,'settings'|'change'|'renderer'>) {
+  const {t}=useI18n();
+  const active=settings.graphics==='auto'&&renderer&&renderer!=='svg';
+  return <label className="graphics-choice">
+    {t('Graphics')}
+    <select aria-label={t('Graphics')} value={settings.graphics}
+      onChange={e=>save(settings,change,{graphics:graphicsMode(e.target.value)})}>
+      <option value="auto">{t('Auto')}{active?(renderer==='webgl'?' · WebGL':' · CPU'):''}</option>
+      <option value="webgl">WebGL</option>
+      <option value="cpu">CPU</option>
+    </select>
+  </label>;
+}
+
 const choices:Paint[]=[
   ['#072b48','#fa5342','#e2f0ec'],['#006352','#e1fa24','#cdfcf0'],
   ['#c1c7ca','#00c8b3','#212936'],['#871d32','#ffd065','#fff4dc'],
   ['#272331','#aa95fd','#e7fdff']
 ];
-export const DriveOptions=memo(function DriveOptions({model,settings,change,mode,orbitPitch,onOrbitPitch,basic}:Props){
+export const DriveOptions=memo(function DriveOptions({model,settings,change,mode,orbitPitch,onOrbitPitch,renderer='webgl'}:Props){
+  const basic=renderer==='svg';
   const driver=mode==='driver',onboard=mode==='onboard',orbit=mode==='orbit';
   const pitch=mode==='orbit'?orbitPitch:settings.pitch[mode];
   const {t}=useI18n();
@@ -82,9 +107,7 @@ export const DriveOptions=memo(function DriveOptions({model,settings,change,mode
     return ()=>{document.removeEventListener('keydown',escape);document.removeEventListener('pointerdown',click)};
   },[open]);
   function set(partial:Partial<ViewSettings>){
-    const next={...settings,...partial};
-    change(next);
-    rememberCamera(key,next);
+    save(settings,change,partial);
   }
   function resetCamera(){
     if(orbit)onOrbitPitch();
@@ -131,6 +154,10 @@ export const DriveOptions=memo(function DriveOptions({model,settings,change,mode
         ['guides','Line and apexes',true],['instruments','Telemetry overlay',true]] as const)
         .map(([k,label,visible])=>visible&&<label className="view-check" key={k}>{t(label)}
           <input type="checkbox" aria-label={t(label)} checked={settings[k]} onChange={e=>set({[k]:e.target.checked})}/></label>)}
+      <GraphicsChoice settings={settings} change={change} renderer={renderer}/>
+      {basic?<p className="graphics-help">{t('Using the basic 3D view.')}</p>:
+        renderer==='canvas'?<p className="graphics-help">{t('CPU rendering is active. Photo mode requires WebGL.')}</p>:
+        settings.graphics==='cpu'&&<p className="graphics-help">{t('CPU rendering is unavailable. Using WebGL.')}</p>}
       {!basic&&<div className="paint-settings">
         <header><strong>{t('Livery')}</strong><button type="button" onClick={()=>set({paint:{...settings.paint,[model]:stockPaint[model]},patterns:{...settings.patterns,[model]:patterns[0]},finishes:{...settings.finishes,[model]:finishes[0]}})}>{t('Factory colors')}</button></header>
         <div className="paint-palette">{[stockPaint[model],...choices].map((p,i)=>

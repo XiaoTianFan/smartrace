@@ -111,6 +111,10 @@ The [lighting profiles](../src/three/lighting.json) use degrees of azimuth east 
 
 When geometry, sun azimuth or elevation changes, run [sun.py](circuits/sun.py) after saving the edited circuit. Append `-- cota-gp` to the command above to bake just Austin. [sun.cpp](blender/sun.cpp) traces rays toward the sun from the ground in each saved Blender scene, including cutouts in the tree canopy. The build scripts compile this helper via [bake.sh](blender/bake.sh). Keep the resulting [WebP fields](../public/drive/light) and their [coordinates and light directions](../src/three/sunlight.json) together. The production build checks them against the lighting profiles.
 
+At Suzuka, keep the two decks separate when editing the crossing. The light bake finds the intersection of the two branches using the road samples and appends an 80 × 80 patch for the underpass. The lower road receives its own illumination. The shadow rays still see the bridge. See the [lookup](../src/three/groundLight.ts) for the height decision and the edge clamp.
+
+For floodlit layouts, the six values per mast are the position and aim in Blender coordinates. Regenerate the ground image after changing a mast. After exporting the [solver roads](../scripts/pace-input.ts), run `python tools/circuits/check_lights.py > docs/reference/floodlights.csv`. That check samples the published WebP from right to left across nine paths. It combines 74% key light with 26% diffuse fill for a relative contrast test and flags a four-metre stretch below 0.35. It includes the lap seam. The coefficients approximate a matte surface for regression testing and have no physical units.
+
 [probes.py](circuits/probes.py) and [probes.cpp](blender/probes.cpp) bake local reflections after a circuit edit, using the same world coordinates, sun, alpha cutouts and editable Blender geometry. Rebuild the guide first if the dry line changes. Append `-- cota-gp` to the probe command for Austin alone. The [browser shader](../src/three/reflections.ts) blends neighbouring samples by the canonical station, including when driving backwards. The rough lighting field follows the reference line. It approximates the reflected colour of the nearby landscape, buildings and kerbs. It cannot reproduce the exact parallax of a wet surface or the reflection of a moving car.
 
 The converted texture assets are included. To regenerate the two reflection probes, download the 1K HDR files named in [probes.mjs](circuits/probes.mjs) to `qa/ibl` and run the converter.
@@ -126,7 +130,9 @@ node tools/circuits/probes.mjs
 
 Run `npm run bake:replays` after updating the optimized setups, solver, tracks or vehicle definitions. Each gzip-compressed `.slp` stores a versioned header, a corner table and ten double-precision columns per station. The bake script decodes each output and checks every sample against the solver before writing it. A stale stock replay falls back to the live solver. To regenerate one layout use `npm run bake:replays -- cota-gp`.
 
-The solver worker uses the `SLAP` layout with aligned double-precision columns. For publication the [encoder](../scripts/encode-stock.ts) takes second differences modulo 2⁶⁴ on the raw bit patterns, groups bytes by significance and sets the `SLD2` signature. Both versions use the same section table and corner IDs. The [reader](../src/lib/replayCodec.ts) restores the data with pairs of 32-bit integers. Run `node --import tsx --test tests/replay-codec.test.ts tests/replay-assets.test.ts` to compare the two representations.
+The solver worker uses the `SLAP` layout with aligned double-precision columns. For publication the [encoder](../scripts/encode-stock.ts) predicts each channel independently. It differences the raw bit patterns modulo 2⁶⁴, ZigZag encodes the residuals and groups the bytes by significance. The `SLD3` signature fixes the order for each of the ten [channels](../src/lib/replayCodec.ts). Changing those orders requires a new signature. The section table and corner IDs stay in the original format. The player reconstructs each word using paired 32-bit additions, so even a negative zero survives exactly. It also reads older `SLD2` files.
+
+Run `node --import tsx --test tests/replay-codec.test.ts tests/replay-assets.test.ts` to compare the representations. Run `node --import tsx scripts/benchmark-codec.mts > docs/pace/season26/replay-bytes.csv` for a paired benchmark. Both encoders receive identical solver data and gzip settings. The script verifies bit equality, alternates decode order and records the median time including decompression. These timings characterize the local Node process. They do not measure browser startup or frame rate.
 
 To verify the website, run `npm test` and `npm run build` from the repository root. The page requires HTTP hosting. Vite adds content-based paths for all assets in production.
 
@@ -166,7 +172,7 @@ ffmpeg -v error -y -threads 1 -i qa/interiors/Club.png -i qa/interiors/Timing.pn
 node --import tsx --test tests/buildings.test.ts
 ```
 
-When a circuit or braking point moves, regenerate the clearance table and verify it against the exported meshes. Omit the first command to check the existing table.
+When a circuit or board moves, regenerate the clearance table and the [inventory of forward signs](../docs/reference/boards.csv) and verify both against the exported meshes. See the [film notes](../docs/reference/markers.md) for the distinction between filmed and generic study sequences. Omit the first command to check the existing table.
 
 ```sh
 node --import tsx tools/circuits/boards.ts --write

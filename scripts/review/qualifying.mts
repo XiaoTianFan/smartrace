@@ -10,6 +10,9 @@ import {QualifyingProfile,type ProfileProps} from '../../src/components/Qualifyi
 import {ReplayReference,traceStation,traceReading,type ReplayTrace} from '../../src/components/ReplayReference';
 import {tracks} from '../../src/data';
 import qualifying from '../../src/data/qualifying.json';
+import {elapsedSeconds} from '../../src/components/Icons';
+import {readClocks} from '../../src/lib/elapsed';
+import {activationSurvey} from '../../src/lib/activationMarks';
 import {driverChoices} from '../../src/lib/driverSections';
 import {optimizationRecordFor} from '../../src/lib/optimizedDefaults';
 import {qualifyingYears} from '../../src/lib/qualifyingYears';
@@ -21,7 +24,7 @@ test('every published qualifying channel retains its source, station and display
   Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
   const car=vehicleProfiles.find(v=>v.id==='aeroFormula')!;
   const fields:Record<string,{year:string;curveYears?:string}>=qualifying;
-  const total={tables:0,sources:0,channels:0,stations:0,bins:0,gaps:0};
+  const total={tables:0,sources:0,channels:0,stations:0,bins:0,gaps:0,approaches:0,clocks:0};
   const unused=()=>assert.fail('Inspecting a channel must not change the lap');
   for(const [name,curve] of Object.entries(studyData.curves)){
     const next=name.endsWith('-2026'),id=name.replace(/-2026$/,'');
@@ -41,7 +44,7 @@ test('every published qualifying channel retains its source, station and display
     const props:ProfileProps={lap,stock:record.setup,length:track.lengthM,vehicle:car,
       year:next?'2026':field.curveYears??field.year,eraChanged:next,progress:0,paceSection:'',
       seasons:await qualifyingYears(id),onSeek:unused,onApplyDriver:unused,
-      onWatch:(trace,p)=>{pinned={trace,bin:traceStation(p,trace.model.length)};}};
+      onWatch:(trace,p)=>{pinned={trace,bin:traceStation(p,trace.model.length,trace.clock?.origin)};}};
     const options=(label:string)=>chart!.root.findAllByProps({'aria-label':label})
       .flatMap(s=>s.findAllByType('option').map(o=>String(o.props.value)));
     const select=(label:string,value:string|number)=>act(async()=>{
@@ -62,8 +65,25 @@ test('every published qualifying channel retains its source, station and display
           // A visible wheel option selects its own driver, so exercise it once, under that year.
           if(channel.startsWith('wheel-')&&channel!=='wheel-'+year)continue;
           const key=channel.startsWith('wheel-')?'wheel':channel;
+          // Resolve the lazy data module before mounting the timing chart
+          // so its effect can settle within the React act() boundary.
+          if(key==='delta')await readClocks(id);
           await select('Telemetry channel',channel);
-          for(const fraction of [0,.45,.98]){
+          const survey=activationSurvey(id,'forward');
+          const opens=survey&&(key==='wing'||(id==='madrid-gp'&&key==='speed'));
+          const actions=chart!.root.findAllByType('button').filter(b=>b.props.title?.startsWith('Watch the approach to '));
+          assert.equal(actions.length,opens?survey.marks.length:0,[id,year,key].join(' '));
+          for(const [i,button] of actions.entries()){
+            await act(async()=>{button.props.onClick();});
+            const {trace,bin}=takePin();
+            const approach=(survey!.marks[i].at-105+track.lengthM)%track.lengthM;
+            assert.equal(bin,traceStation(approach/track.lengthM,trace.model.length));
+            assert.equal(trace.channel,key);
+            if(year.startsWith('field-'))assert.equal(trace.source,'Q3 '+year.slice(6));
+            else if(Number(year))assert.ok(trace.source.endsWith(year));
+            total.approaches++;
+          }
+          for(const fraction of key==='delta'?[0,.45,.98,1]:[0,.45,.98]){
             const index=Math.round(fraction*curve.speed[1].length);
             await select('Comparison distance',index);
             const readings=chart!.root.findAllByProps({className:'pace-readings'})[0]
@@ -79,14 +99,41 @@ test('every published qualifying channel retains its source, station and display
               const nextFrame=createElement(ReplayReference,{trace,bin,remove:unused,inspect:unused});
               if(hud)hud.update(nextFrame);else hud=create(nextFrame);
             });
-            assert.equal(value('trace-simulated')+trace.units,readings[0]);
-            assert.equal(value('trace-source')+(trace.observed[index]==null?'':trace.units),readings[1]);
+            // Elapsed clocks include the finish endpoint. Their replay
+            // strip displays the signed difference and its origin, while
+            // regular channels show two separate measurements.
+            if(key==='delta'){
+              assert.equal(trace.clock?.origin,0);
+              assert.equal(trace.clock?.span,curve.speed[1].length);
+              assert.equal(trace.model.at(-1),lap.lapTimeS);
+              assert.equal(elapsedSeconds(trace.model[index])+'s',readings[0]);
+              assert.equal(elapsedSeconds(trace.observed[index]!)+'s',readings[1]);
+              assert.equal(value('trace-simulated trace-gap').replaceAll(' ',''),readings[2]);
+              const kind=hud!.root.findByProps({className:'trace-kind'});
+              assert.equal(kind.children.join(''),'Time gap · '+trace.source);
+              assert.ok(hud!.root.findAllByType('span').some(e=>e.children[0]==='From 0 m'));
+            }else{
+              assert.equal(trace.clock,undefined);
+              assert.equal(value('trace-simulated')+trace.units,readings[0]);
+              assert.equal(value('trace-source')+(trace.observed[index]==null?'':trace.units),readings[1]);
+            }
             total.stations++;
             if(fraction===0){
               assert.equal(trace.observed.length,trace.model.length);
-              assert.equal(trace.model.length,curve.speed[1].length);
+              assert.equal(trace.model.length,curve.speed[1].length+(trace.clock?1:0));
+              if(trace.clock){
+                total.clocks++;
+                for(let j=0;j<trace.model.length;j++){
+                  const real=trace.observed[j];
+                  assert.ok(real!==null&&Number.isFinite(real));
+                  if(j)assert.ok(trace.model[j]>trace.model[j-1]&&real>trace.observed[j-1]!);
+                  const label=traceReading(trace.channel,trace.model[j]-real);
+                  assert.match(label,/^[+-]?\d+\.\d{3} s$/);
+                  assert.notEqual(label,'-0.000 s');
+                }
+              }
               assert.ok(trace.model.every(Number.isFinite));
-              for(const values of [trace.model,trace.observed])for(const v of values){
+              if(!trace.clock)for(const values of [trace.model,trace.observed])for(const v of values){
                 const display=traceReading(trace.channel,v);
                 if(display==='—'){assert.equal(v,null);total.gaps++;}
                 else assert.ok(Number.isFinite(v)&&!Object.is(Number(display),-0));

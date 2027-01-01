@@ -6,6 +6,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {tracks} from '../src/data';
 import {packCatalog} from '../scripts/pack-catalog';
 import {expandCatalog} from '../src/lib/trackWire';
+import {lightFor} from '../src/three/atmosphere';
 import {preloadDrive} from '../src/lib/drivePreload';
 import {trackOptimizationFingerprint} from '../src/model/optimizationCatalog';
 
@@ -38,14 +39,19 @@ test('only a GPU driving view hints the selected geometry and matching illuminat
     }));
   assert.equal(hints('map'),'');
   assert.equal(hints('drive',false),'');
-  for(const id of ['cota-gp','yas-marina-gp','yas-marina-gp-2009']){
+  for(const {id} of tracks){
+    const light=lightFor(id);
+    const dusk=light.floodlit||light.elevation<=12;
     const tags=hints('drive',true,id);
     const paths=Array.from(tags.matchAll(/href="([^"]+)"/g),match=>match[1]);
     assert.equal(paths.length,new Set(paths).size);
     assert.deepEqual(paths.filter(url=>url.endsWith('.glb')).sort(),
       ['/drive/circuits/'+id+'.glb','/drive/models/aeroFormula.glb']);
     assert.deepEqual(paths.filter(url=>url.endsWith('.hdr')),
-      ['/drive/probe-'+(id==='cota-gp'?'day':'dusk')+'.hdr']);
+      ['/drive/probe-'+(dusk?'dusk':'day')+'.hdr'],id);
+    assert.deepEqual(paths.filter(url=>/\/(?:sky|evening)\.webp$/.test(url)),[dusk?'/drive/evening.webp':'/drive/sky.webp'],id);
+    assert.deepEqual(paths.filter(url=>url.includes('/drive/light/')),
+      light.floodlit?['/drive/light/'+id+'.webp']:[],id);
     assert.equal(paths.length,(tags.match(/crossorigin=/g)||[]).length);
     for(const path of paths)assert.ok(existsSync('public'+path),path);
   }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import importedData from '../src/data/tracks-grandprix.json';
+import worldData from '../src/data/tracks-season26.json';
 import originalData from '../src/data/tracks.json';
 import { tracks } from '../src/data';
 import { validateElevationProfile } from '../src/model/elevation';
@@ -34,7 +35,7 @@ test('the imported catalog covers all 13 venues and keeps 14 exact GP layouts di
   assert.deepEqual(imported.map(t => t.id).sort(), Object.keys(expected).sort());
   assert.equal(new Set(imported.map(t => t.id.replace(/-2009$/, ''))).size, 13);
   assert.equal(new Set(tracks.map(t => t.id)).size, tracks.length, 'Registry IDs must be unique across old and new layouts.');
-  assert.equal(tracks.length, original.length + imported.length);
+  assert.equal(tracks.length, original.length + imported.length + worldData.length);
   for (const track of imported) {
     const reference = expected[track.id];
     assert.equal(track.lengthM, reference.lengthM, `${track.id}: published layout length`);

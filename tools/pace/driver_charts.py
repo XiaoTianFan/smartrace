@@ -16,13 +16,19 @@ from driver_inputs import brake_targets
 from film import INPUT, ROOT, Feed, FilmArchive, channels
 
 
-def summarize(ch, length, phase, corners, year):
+def summarize(ch, length, phase, corners, year, *, omit_terminal=False):
     n = round(length / 20)
     s = ch["track"] = (ch["station"] - phase) % length
     bins = (np.arange(n)[:, None] + (np.arange(20) - 9.5) / 20) * length / n
 
+    # Registered calendar laps include both gates. At the seam, prefer
+    # the opening sample just as in the field profile and the 5 m fit.
+    span = slice(None, -1 if omit_terminal else None)
+    if omit_terminal:
+        assert np.isclose(ch["station"][-1] - ch["station"][0], length)
+
     def at(name):
-        return np.interp(bins, s, ch[name], period=length)
+        return np.interp(bins, s[span], ch[name][span], period=length)
 
     values = {
         "speed": at("speed").mean(axis=1),

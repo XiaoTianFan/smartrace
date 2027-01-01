@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync,readdirSync} from 'node:fs';
 import {coastingZones,pedalEnvelope} from '../src/model/pedalEnvelope';
 import {estimateSteering,resolveSteeringParameters} from '../src/model/engine';
 import {vehicleProfiles} from '../src/model/vehicles';
@@ -75,6 +76,17 @@ test('pedal rate envelopes tighten the next force solution independently and wra
 
 test('visible wheel samples stay attached to the matching clip and never bridge missing data',()=>{
   let clips=0,checks=0,newRules=0,training=0,observed=0;
+  const sourceFolder='data-sources/season26';
+  const sources=new Map<string,{driver:string;year:number;angles:Array<number|null>;step:number}>();
+  for(const file of readdirSync(sourceFolder).filter(f=>f.startsWith('wheels-')&&f.endsWith('.json'))){
+    const entries=JSON.parse(readFileSync(sourceFolder+'/'+file,'utf8'));
+    for(const k of Object.keys(entries))for(const row of entries[k]){
+      const id=k+'/'+row.year;
+      assert.ok(!sources.has(id));
+      sources.set(id,row);
+    }
+  }
+  const expected=4+sources.size;
   const seen=new Set<string>();
   for(const track of tracks){
     const trackId=track.id;
@@ -90,7 +102,12 @@ test('visible wheel samples stay attached to the matching clip and never bridge 
       assert.ok(!seen.has(c.url));
       seen.add(c.url);
       if(c.role==='newRules'){newRules++;assert.equal(c.year,2026);}
-      if(c.role==='guide'){training++;assert.ok(c.year<2025);}
+      if(c.role==='guide'){
+        training++;
+        if(track.id==='madrid-gp')assert.equal(c.year,2026);
+        else if(track.conditions)assert.ok(c.year===2024||c.year===2025);
+        else assert.ok(c.year<2025);
+      }
       if(c.role==='check')checks++;
       let last=-1;
       for(const [s,side,tenths] of c.points){
@@ -99,17 +116,33 @@ test('visible wheel samples stay attached to the matching clip and never bridge 
         last=s;
       }
     }
-    assert.deepEqual(wheelChoices(lap,true),[]);
-    assert.deepEqual(wheelChoices({...lap,direction:'reverse'}),[]);
-    assert.deepEqual(wheelChoices({...lap,vehicleId:'touringRWD'}),[]);
-    for(const row of wheelChoices(lap)){
-      clips++;
-      assert.equal(row.values.length,(profiles as Record<string,QualifyingBand>)[trackId].speed[1].length);
-      assert.ok(choices.some(c=>row.year===c.year&&row.driver===c.driver));
-      assert.ok(row.values.includes(null)&&row.values.some(p=>p&&Math.abs(p[0])>25));
+    for(const nextEra of [false,true]){
+      assert.deepEqual(wheelChoices({...lap,direction:'reverse'},nextEra),[]);
+      assert.deepEqual(wheelChoices({...lap,vehicleId:'touringRWD'},nextEra),[]);
+      for(const row of wheelChoices(lap,nextEra)){
+        clips++;
+        assert.equal(row.year===2026,nextEra);
+        const key=trackId+(nextEra?'-2026':'');
+        assert.equal(row.values.length,(profiles as Record<string,QualifyingBand>)[key].speed[1].length);
+        assert.ok(choices.some(c=>row.year===c.year&&row.driver===c.driver));
+        if(!track.conditions){
+          assert.ok(row.values.includes(null)&&row.values.some(p=>p&&Math.abs(p[0])>25));
+          continue;
+        }
+        const tag=trackId+'/'+row.year,source=sources.get(tag);
+        assert.ok(source&&source.driver===row.driver,tag);
+        assert.ok(source.angles.includes(null)&&row.values.includes(null),tag);
+        const visible=row.values.filter(p=>p!==null);
+        assert.ok(visible.some(p=>p[0]>=10)&&visible.some(p=>p[0]<=-10),tag);
+        assert.ok(visible.every(([d,t])=>Number.isInteger(d)&&Math.abs(d)<=360&&Number.isInteger(t)&&t>=0),tag);
+        // At least half the frames in each displayed bin must be visible.
+        assert.ok(visible.length<=source.angles.filter(a=>a!==null).length);
+        sources.delete(tag);
+      }
     }
   }
-  assert.deepEqual([observed,clips,checks,newRules,training],[9,4,8,5,10]);
+  assert.deepEqual([observed,clips,checks,newRules,training],[29,expected,27,5,30]);
+  assert.equal(sources.size,0);
   assert.equal(clipStamp(610),'1:01.0');
   const path=visiblePath([[8,2],null,[42,0],[34,2]],0,3,i=>i,v=>v);
   assert.match(path,/^M0\.00 8\.00l0 0M2\.00 42\.00l0 0L3\.00 34\.00$/);
@@ -141,7 +174,7 @@ test('individual lap channels, stop times and lane observations follow the same 
           assert.ok(axis.every(x=>Number.isFinite(x)&&x>=0&&x<=(channel==='gear'?8:channel==='speed'?370:100)));
         }
         for(const [turn,stop] of Object.entries(d.stops)){
-          assert.ok(track.corners.some(c=>c.id===turn));
+          assert.ok(stop&&track.corners.some(c=>c.id===turn));
           assert.ok(stop.onset>=0&&stop.onset<track.lengthM);
           assert.ok(stop.brakeSeconds>=.24&&stop.n===1&&stop.minKph>20);
           assert.equal(stop.returns,+(stop.recovery!==undefined));
@@ -149,5 +182,5 @@ test('individual lap channels, stop times and lane observations follow the same 
       }
     }
   }
-  assert.deepEqual([laps,training,checks,newRules],[23,10,8,5]);
+  assert.deepEqual([laps,training,checks,newRules],[62,30,27,5]);
 });

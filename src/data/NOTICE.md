@@ -94,3 +94,13 @@ Official circuit/operator, FIA, Formula 1, race-organizer, timing-provider, and 
 ### Limits of the reconstructed catalog
 
 Modern Grand Prix configurations are preferred, but historical F1 status does not imply that the present layout equals the one raced by Formula 1. Yas Marina’s two epochs are separate; the modern Jarama and Brands Hatch routes differ from their final historical F1 layouts. Heights, widths, corner reference points, timing origins, and normalized lap stations have different levels of source precision. Banking is not inferred from centerline elevation. The data is for comparative simulation and study; generated lap estimates are not measured GRID telemetry or calibrated real-car predictions.
+
+## 2025 and 2026 Formula 1 calendar expansion
+
+The 20 additional plan-view paths adapt Tomislav Bacinger’s f1-circuits data at https://github.com/bacinger/f1-circuits/tree/fda4a2f74728fa033c81ba8d3b628966a4a095d2/circuits . Copyright (c) 2019-2025 Tomislav Bacinger. The MIT notice and permission above apply to these paths. The source files and mapping are in data-sources/season26. Each circuit lists its individual file in Model / sources. The changes include local projection, smoothing, correction against FIA drawings, length scaling, a control-line origin, turn references and estimated profiles for width, banking and relative height.
+
+The new circuits cover Melbourne, Shanghai, Suzuka, Sakhir, Jeddah, Miami, Imola, Monaco, Barcelona, Montréal, Budapest, Zandvoort, Monza, Madrid, Baku, Singapore, Mexico City, São Paulo, Las Vegas and Lusail. The 2027 list uses the published schedule for browsing. It does not predict the exact configuration of future events.
+
+Qualifying statistics are calculations from OpenF1 (https://openf1.org/docs/), F1Archive (https://f1archive.org/docs), FIA timing maps and the linked championship results. Video observations refer to the original qualifying onboards published by Formula 1. The browser presents numeric summaries, coarse lane estimates and links to the original footage. Separate sessions are identified in docs/pace/season26. The films, map artwork, photographs, timekeeping sheets and logos remain with their respective publishers.
+
+Copernicus DEM and ESA WorldCover credits above also apply to the surrounding terrain here. The road surface and structures are independent reconstructions. The designs, estimates and timing simulations are unofficial and unsuitable for real driving guidance. SmartRace is unaffiliated with the FIA, Formula 1, teams, drivers and venues.

@@ -12,9 +12,10 @@ root=Path(__file__).resolve().parents[2]
 scene=b.context.scene
 master=b.data.objects['Circuit']
 name=master['layout']
-dusk=name.startswith('yas-marina')
 venue='indy' if name.startswith('indy-') else name.split('-gp')[0]
 lighting=json.loads((root/'src'/'three'/'lighting.json').read_text())[venue]
+floodlit=lighting.get('floodlit',False)
+dusk=floodlit or lighting['elevation']<=12
 guide=json.loads((root/'qa'/'guides'/(name+'.json')).read_text())
 scene.name='Circuit  /  '+name
 scene.render.engine='CYCLES'
@@ -161,6 +162,9 @@ def material(mat):
     if name=='Wire':
         puncture=photo('mesh.png',70,True)
         link(puncture.outputs['Color'],inp['Alpha'])
+    if name=='Neon':
+        link(base,inp['Emission Color'])
+        inp['Emission Strength'].default_value=1.5
     if name=='Lamp':
         inp['Emission Color'].default_value=(1,.841,.793,1)
         inp['Emission Strength'].default_value=2.8
@@ -197,7 +201,15 @@ camera_ray=add(nodes,'ShaderNodeLightPath',(-685,420))
 mix=add(nodes,'ShaderNodeMixRGB',(-312,204))
 link(camera_ray.outputs['Is Camera Ray'],mix.inputs[0])
 link(probe.outputs['Color'],mix.inputs[1])
-link(sky.outputs['Color'],mix.inputs[2])
+if floodlit:
+    # Separate the exposure of the sky from the light reflected off the
+    # track, grandstands and paddock in the local lighting probe.
+    exposure=add(nodes,'ShaderNodeVectorMath',(-510,-84))
+    exposure.operation='SCALE'
+    exposure.inputs['Scale'].default_value=lighting['sky']/lighting['environment']
+    link(sky.outputs['Color'],exposure.inputs[0])
+    link(exposure.outputs[0],mix.inputs[2])
+else:link(sky.outputs['Color'],mix.inputs[2])
 link(mix.outputs[0],nodes['Background'].inputs['Color'])
 nodes['Background'].inputs['Strength'].default_value=lighting['environment']
 sun=b.data.lights.new('Circuit sun','SUN')

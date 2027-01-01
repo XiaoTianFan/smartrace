@@ -1,7 +1,8 @@
+import {turnName} from '../lib/turnName';
 import {useState} from 'react';
 import {useI18n} from '../i18n';
 import {effectiveParameters,straightAfter} from '../model/engine';
-import {studyWindow} from '../lib/roadPosition';
+import {chartStation,studyWindow} from '../lib/roadPosition';
 import type {LapResult,LineSetup} from '../model/schema';
 import {setupFingerprint} from '../model/optimizationCatalog';
 import type {ArcOption} from '../lib/cornerArc';
@@ -23,11 +24,11 @@ export function StudySection({lap,length,count,focus,move,select,cursor,arcs,sto
   return <select value={value} aria-label={t('Replay section')} onChange={e=>{
     const id=e.target.value;
     select(id);
-    move(id?studyWindow(lap,length,count,id).centre:(cursor%count+count)%count);
+    move(id?studyWindow(lap,length,count,id).centre:chartStation(cursor,studyWindow(lap,length,count,focus).start,count));
   }}>
     <option value="">{t('Whole lap')}</option>
     <optgroup label={t('Turns')}>{lap.corners.map(c=><option key={c.id} value={c.id}>
-      {t(c.label)}{stops?.[c.id]?' · '+t('Brake'):''}{arcs.has(c.id)?' · '+t('Arc'):''}
+      {turnName(c.physicalId,c.label,t)}{stops?.[c.id]?' · '+t('Brake'):''}{arcs.has(c.id)?' · '+t('Arc'):''}
     </option>)}</optgroup>
     {!!links.length&&<optgroup label={t('Between turns')}>{links}</optgroup>}
   </select>;

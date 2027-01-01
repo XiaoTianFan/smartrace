@@ -49,7 +49,7 @@ for(const track of tracks)for(const direction of ['forward','reverse'] as const)
       const {turn,setup}=item;
       assert.ok(setup?.spline);
       assert.equal(setupFingerprint(setup),setupFingerprint(guideSetup(setup.spline)));
-      const values=racingOffsets(setup.spline,reference,road,left,right);
+      const values=racingOffsets(setup.spline,reference,road,left,right,undefined,road,track.centerline);
       assert.ok(values.every((x,k)=>x<=left[k]&&x>=-right[k]),record.id+' '+turn);
       pack.set(values,n*i);
       return {turn,fit:setupFingerprint(setup)};

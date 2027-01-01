@@ -31,7 +31,7 @@ test('every shipped replay records the original X, Y and height iteration counts
     const size=raw.readUInt32LE(4);
     const header:ReplayHeader=JSON.parse(raw.toString('utf8',8,8+size));
     const offset=8+Math.ceil(size/8)*8,n=header.count;
-    const data=restoreColumns(raw.subarray(offset,offset+n*(replayStride-1)));
+    const data=restoreColumns(raw.subarray(offset,offset+n*(replayStride-1)),raw.readUInt32BE(0));
     const points=Array.from({length:n},(_,i)=>({x:data[i],y:data[n+i],elevationM:data[2*n+i]}));
     const reference=new PeriodicPath(points);
     const {x,y,z}=reference;
@@ -43,5 +43,5 @@ test('every shipped replay records the original X, Y and height iteration counts
     }
     count++;
   }
-  assert.equal(count,102);
+  assert.equal(count,222);
 });

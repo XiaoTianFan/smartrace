@@ -2,12 +2,15 @@
 import numpy as np
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
-from mesh import rgb,up
+from mesh import ROOT,rgb,up
+from os import environ
 from road import smooth
 
 def landscape(c):
     a=c.a;id=c.id;r=c.rng
     registered=not c.name.startswith(('indy-','yas-marina'))
+    if c.region and environ.get('DRAFT'):
+        registered=all((ROOT/'qa'/'relief'/(c.name+ext)).exists() for ext in ('.npz','-annual.npy'))
     padding=426 if registered else 856
     lo=c.xy.min(0)-padding;hi=c.xy.max(0)+padding
     # Adaptive resolution. The pace of falloff varies for the airfields,
@@ -35,10 +38,12 @@ def landscape(c):
     z=np.minimum(z,(np.minimum(low,z0-1.3))*(1-smooth((behind-31)/62))+(z+3)*smooth((behind-31)/62))
     z=gaussian_filter(z,.49)
     z=np.where(behind<37,np.minimum(z,np.minimum(low,z0-1.4)),z)
+    if hasattr(c.region,'bed'):c.region.bed(c,x,y,z,behind)
     vertices=np.stack([x,y,z],2)
     if registered:distant(vertices)
     tile=np.stack([vertices[:-1,:-1],vertices[:-1,1:],vertices[1:,1:],vertices[1:,:-1]],axis=2).reshape(-1,4,3)
     shade=rgb({'cool':'76cc89','meadow':'99d778','parched':'f3ddac','desert':'e9e1ce'}[a.turf])
+    if c.urban:shade=rgb('bbb9b8')
     tint=shade*(.92+.077*np.sin(x*.032)+.046*np.cos(y*.053))[:,:,None]
     if registered:
         m=smooth((behind-25)/94)[:,:,None]
@@ -62,7 +67,7 @@ def landscape(c):
     if a.tree in ('pine_tree_01','fir_tree_01'):h+=3.
     if a.turf=='desert':h*=.62
     ok=(ds-width>np.maximum(6,h*.56))
-    if a.rails=='marina':
+    if a.rails=='marina' and (not c.region or c.urban):
         ok&=(ds>85)
     # Preserve spectator sightlines, garage roofs, lake and tower setbacks.
     if c.obstacles:
@@ -86,6 +91,9 @@ def landscape(c):
     w=h*r.uniform(.83,1.31,len(h))
     if a.tree=='tree_small_02':w*=.72
     data=np.column_stack([f,base-.8,h,w]).round(2).ravel()
+    if hasattr(c.region,'grove'):
+        data=np.asarray(c.region.grove(c,data)).round(2).ravel()
+        assert len(data)%5==0 and np.isfinite(data).all()
     if len(data):c.meta['grove']=data.tolist()
-    c.meta['canopyCount']=len(h)
-    print('Planted',len(h),'tree groups')
+    c.meta['canopyCount']=len(data)//5
+    print('Planted',len(data)//5,'tree groups')

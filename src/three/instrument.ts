@@ -3,7 +3,7 @@ import * as T from 'three';
 /** Physical screen dimensions relative to the LCD anchor, in metres. */
 export const panel={width:.14,height:.085,z:.0013} as const;
 
-// One immutable glyph sheet per cockpit. The LCD takes six scalars per
+// One immutable glyph sheet per cockpit. The LCD takes seven scalars per
 // update, including arbitrary jumps while seeking. LEDs are independent.
 export function mountLCD(lcd:T.Object3D){
   if(typeof document==='undefined')return;
@@ -15,13 +15,13 @@ export function mountLCD(lcd:T.Object3D){
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#fff';
   ctx.font='bold 112px monospace';
   for(let i=0;i<=10;i++)ctx.fillText(i===10?'°':String(i),44+88*i,64);
-  ctx.font='bold 46px monospace';
-  ['KM/H','LEFT','RIGHT','CTR','BRK','THR'].forEach((s,i)=>ctx.fillText(s,84+168*i,194));
+  ctx.font='bold 42px monospace';
+  ['KM/H','LEFT','RIGHT','CTR','BRK','THR','DRS'].forEach((s,i)=>ctx.fillText(s,73+146*i,194));
   const sheet=new T.CanvasTexture(canvas);
   sheet.name='instrument glyphs';
   sheet.colorSpace=T.NoColorSpace;
   const display=new T.Vector4();
-  const shift=new T.Vector2(1,0);
+  const shift=new T.Vector3(1,0,0);
   const mat=new T.MeshBasicMaterial({map:sheet,toneMapped:false});
   mat.onBeforeCompile=shader=>{
     shader.uniforms.display={value:display};
@@ -42,17 +42,17 @@ export function mountLCD(lcd:T.Object3D){
 // derivatives avoid smearing adjacent glyphs when the wheel rotates.
 const lcdSource=`
   uniform vec4 display;
-  uniform vec2 shiftReading;
+  uniform vec3 shiftReading;
   vec2 ddx,ddy;
   float coverage(vec2 at,vec2 scale){
     vec2 unit=vec2(1./1024.,-1./256.);
     return textureGrad(map,vec2(0.,1.)+at*unit,ddx*scale*unit,ddy*scale*unit).r;
   }
   float labelAt(vec2 p,float id,float height){
-    vec2 size=vec2(46./height);
+    vec2 size=vec2(42./height);
     vec2 q=p*size;
-    if(abs(q.x)>80.||abs(q.y)>40.)return 0.;
-    return coverage(vec2(84.+168.*id,194.)+q,size);
+    if(abs(q.x)>70.||abs(q.y)>40.)return 0.;
+    return coverage(vec2(73.+146.*id,194.)+q,size);
   }
   float digitsAt(vec2 p,float n,float width,float height,float suffix){
     float count=n>=1000.?4.:n>=100.?3.:n>=10.?2.:1.;
@@ -86,9 +86,14 @@ const lcdFragment=`
         face+=paper*digitsAt(p-vec2(171.,109.),abs(steer),13.,23.,1.);
       }
     }else if(p.x<316.&&p.y>19.&&p.y<120.){
-      float coverageGear=digitsAt(p-vec2(264.,69.),shiftReading.x,65.,110.,0.);
-      vec3 tint=mix(vec3(.72,.96,.16),vec3(1.,.43,.085),smoothstep(.958,.996,shiftReading.y));
-      face+=tint*(1.-coverageGear);
+      bool wing=shiftReading.z>.5;
+      if(wing&&p.y>=91.){
+        face+=vec3(.08,.87,1.)*(1.-labelAt(p-vec2(264.,106.),6.,27.));
+      }else if(!wing||p.y<88.){
+        float gear=digitsAt(p-vec2(264.,wing?54.:69.),shiftReading.x,wing?54.:65.,wing?84.:110.,0.);
+        vec3 tint=mix(vec3(.72,.96,.16),vec3(1.,.43,.085),smoothstep(.958,.996,shiftReading.y));
+        face+=tint*(1.-gear);
+      }
     }
   }else{
     bool first=p.y<158.;
